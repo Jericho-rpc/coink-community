@@ -1,0 +1,10 @@
+# Changelog / 更新日志
+
+## 1.4.0 · 2026-12-16 · Research preview
+
+- On-demand browser reads and version 3 research messages; version 2 studies remain readable. 按需补查，保留旧版记录。
+- Historical samples, price distributions, venue series and explicit gaps. 分级资金流、鲸鱼均价、价位与交易所历史。
+- Claw402 catalog, gated quotes and private support. 数据市场默认仅免费；实际付款需单独核准。
+- English and Chinese guides, privacy and risk information. 中英文使用与合规说明。
+
+Known limits: live model and settlement acceptance are separate. No multi-agent mode or trading. See docs/v1.4.md.

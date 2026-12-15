@@ -1,0 +1,38 @@
+.wire-public,.wire{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--page-bg);color:var(--text-body);font:13px/1.6 'Geist','Segoe UI','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums}
+.wire-public{height:100dvh}.wire-public>header,.wire-public>header a,.wire .wire-head,.wire-head nav,.wire-tools,.wire-tags,.wire-editor form{display:flex;align-items:center;gap:8px;min-width:0}
+.wire-public>header{padding:8px 16px;border-bottom:1px solid var(--border);background:var(--surface)}
+.wire-public>header a{margin-right:auto;font-size:18px;font-weight:650;text-decoration:none;color:var(--text-heading)}
+.wire{container-type:inline-size;flex:1;overflow:hidden;--wire-fill:linear-gradient(175deg,#ffffff06,transparent 64px),var(--surface);gap:8px;padding:10px}
+.wire .wire-head{flex:none;flex-wrap:wrap;padding:4px 6px;gap:6px 14px}
+.wire-filters{display:flex;align-items:center;flex-wrap:wrap;gap:5px;flex:none;padding:0 4px}
+.wire .wire-filters :is(button,select){font:inherit;font-size:12px;line-height:1.35;width:auto;max-width:100%;border:1px solid var(--border);border-radius:6px;color:var(--text-body);background:var(--surface);min-height:27px;padding:4px 6px}
+.wire .wire-filters button[aria-pressed=true]{color:var(--accent);background:var(--surface-active);border-color:var(--accent)}
+.wire-filters a{display:flex;padding:5px;color:var(--text-heading);margin-left:auto}.wire .wire-tools{flex-wrap:wrap}.wire .wire-tools button{font-size:12px;padding:4px 6px}
+.wire-head strong{font-size:16px;color:var(--text-heading)}.wire-head small{margin-left:auto}.wire-head nav{flex-wrap:wrap;gap:4px}
+.wire .wire-head nav button{padding:5px 10px;line-height:1.4;font-size:12px;white-space:nowrap;flex:none}
+.wire .wire-head nav button[aria-pressed=true]{color:var(--text-heading);border-color:var(--border-emphasis);box-shadow:inset 0 -2px var(--accent)}
+.wire :is(small,time,.wire-meta,.wire-update span){font-size:12px;color:var(--text-muted);font-weight:400}
+.wire button,.wire-public>header :is(button,select){display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border);background:var(--surface);padding:5px 10px;border-radius:7px;color:var(--text-body);width:auto;min-height:30px;font:inherit;line-height:1.5;cursor:pointer}
+.wire button:disabled{opacity:.48;cursor:wait}.wire button:enabled:hover,.wire-public>header button:hover,.wire a.wire-update:hover{background-color:var(--surface-soft);color:var(--text-heading);border-color:var(--border-emphasis)}
+.wire button[aria-pressed=true],.wire button[aria-expanded=true]{background:linear-gradient(#ffffff0b,transparent),var(--surface-active);border-color:var(--border-emphasis);color:var(--text-heading)}
+.wire-body,.wire-editor{flex:1;display:grid;min-height:0;grid-template-columns:minmax(325px,35%) minmax(0,1fr);gap:10px;grid-template-rows:minmax(0,1fr)}
+.wire .wire-body>:is(.wire-list,.wire-story),.wire-editor>*,.wire-no-selection{background:var(--wire-fill);border:1px solid var(--border);border-radius:12px;overflow:auto;min-width:0;scrollbar-width:thin;scrollbar-color:var(--border-emphasis) transparent;overscroll-behavior:contain}
+.wire .wire-list{padding:4px}.wire .wire-story{padding:clamp(15px,2.5cqw,44px)}
+.wire button.wire-row,.wire .wire-update{display:flex;align-items:baseline;justify-content:flex-start;width:100%;height:auto;text-align:left;padding:14px 12px;border:1px solid transparent;border-bottom-color:var(--border);border-radius:7px;gap:12px;background:transparent;white-space:normal;overflow-wrap:anywhere;font-weight:500;line-height:1.65;color:var(--text-body);text-decoration:none}
+.wire button.wire-row[aria-pressed=true],.wire .wire-update[aria-pressed=true]{box-shadow:inset 2px 0 var(--accent);background:var(--surface-active)}
+.wire-row time{flex:none}.wire-row span>small:last-child{display:block;margin-top:5px}.wire .wire-update{display:block}.wire .wire-update span{display:block;margin-bottom:3px}
+.wire-tools{justify-content:flex-end;flex-wrap:wrap;margin-bottom:12px}.wire-tools .wire-back{display:none;margin-right:auto}.wire .wire-story h1{font-family:inherit;font-size:clamp(20px,2cqw,29px);font-weight:600;line-height:1.5;margin:10px 0;letter-spacing:0;color:var(--text-heading);overflow-wrap:anywhere}
+.wire .wire-tags{flex-wrap:wrap;gap:6px 12px;margin:12px 0 20px}.wire-tags span{background:var(--surface-active);border-radius:4px;padding:1px 7px;font:500 12px/1.8 monospace}
+.wire-story :is(p,blockquote){font-size:15px;line-height:1.95;color:var(--text-body);white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0}
+.wire-story blockquote{font-size:14px;padding:14px 18px;background:var(--surface-soft);border-radius:0 8px 8px 0;border-left:2px solid var(--border-emphasis)}.wire-story blockquote small{display:block;margin-bottom:6px}
+.wire-story a{color:var(--accent);text-decoration:none}.wire-story a:hover{text-decoration:underline}.wire-story a svg{vertical-align:middle}
+.wire-note{border-bottom:1px solid var(--border);padding:16px 0 22px;margin-bottom:20px}.wire-note>div{padding-top:10px}.wire-note button+button{margin-left:6px}
+.wire .wire-stale,.wire [role=alert]{color:var(--text-warning);padding:8px 12px}.wire .wire-status{display:flex;align-items:center;justify-content:center;gap:10px;padding:32px 8px;color:var(--text-muted)}
+.wire .wire-new{margin:12px}.wire-editor{grid-template-columns:minmax(0,1fr) minmax(280px,34%)}.wire-editor>*{padding:18px}.wire-editor>div{display:flex;flex-direction:column;gap:12px}.wire-editor form{margin:12px 0}
+.wire :is(input,textarea){display:block;background:var(--page-bg);border:1px solid var(--border);border-radius:7px;color:var(--text-body);width:100%;min-width:0;padding:10px;font:inherit}.wire textarea{resize:vertical;min-height:90px;margin-bottom:10px}.wire-editor textarea{flex:1;font-size:15px;line-height:1.8}
+@container (max-width:760px){
+  .wire .wire-head{gap:5px;padding:0}.wire-head strong{font-size:14px}.wire-head nav{width:100%;order:3}.wire .wire-head button,.wire .wire-head nav button{font-size:12px;padding:4px 7px}
+  .wire-body,.wire-editor{grid-template-columns:minmax(0,1fr);gap:0}.wire .wire-body.picked .wire-list,.wire-body:not(.picked) .wire-story,.wire-body .wire-no-selection{display:none}.wire-tools .wire-back{display:flex}
+  .wire-editor{grid-template-rows:minmax(0,56%) minmax(0,1fr);gap:6px}.wire-editor>*{padding:10px}.wire button.wire-row{padding:11px 8px;gap:9px}
+}
+@media(max-width:800px){.app .main>.wire{height:calc(100dvh - 46px);flex:none;padding:6px}}

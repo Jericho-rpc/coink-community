@@ -1,0 +1,68 @@
+:where(.study-document,.study-card,.study-preview,.chat-message.assistant){
+  --sd-up:color-mix(in srgb,var(--green) 87%,white);
+  --sd-down:color-mix(in srgb,var(--red) 82%,white);
+  --sd-warn:color-mix(in srgb,var(--text-warning) 84%,white);
+  --sd-info:#8ebaff;
+}
+[data-theme=light] :where(.study-document,.study-card,.study-preview,.chat-message.assistant){
+  --sd-up:color-mix(in srgb,var(--green) 73%,black);
+  --sd-down:color-mix(in srgb,var(--red) 82%,black);
+  --sd-warn:color-mix(in srgb,var(--text-warning) 73%,black);
+  --sd-info:#2359b8;
+}
+.sd-ink.sd-up{color:var(--sd-up)}.sd-ink.sd-down{color:var(--sd-down)}
+.sd-ink.sd-risk{color:var(--sd-warn)}.sd-ink.sd-key{color:var(--sd-info)}
+.sd-prose .sd-ink{font-weight:600}
+.sd-prose .sd-amount{white-space:nowrap;font-variant-numeric:tabular-nums}
+.sd-prose.markdown .markdown-table :is(th,td){padding:7px 8px;line-height:1.55}
+.chat-message.assistant .markdown strong,.sd-prose.markdown strong{color:var(--text-heading);font-weight:600}
+.sd-prose.markdown strong.sd-label{color:var(--sd-info)}
+.study-document{font-size:13px;line-height:1.65;min-width:0;max-width:100%;margin:12px 0;color:var(--text-body);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text}
+.study-document .sd-block+.sd-block{margin-top:13px}
+.study-document .sd-block>*+*{margin-top:7px}
+.study-document .sd-prose,.study-preview .sd-prose{font:inherit;color:inherit}
+.sd-prose.markdown :is(p,blockquote,ol,ul){margin:6px 0;line-height:1.7;font-size:13px;color:inherit}
+.sd-prose.markdown :is(ul,ol){padding-left:1.4em}
+.sd-prose.markdown :is(h1,h2,h3,h4,h5,h6){margin:13px 0 5px;color:var(--text-heading);font-size:14px;font-weight:600;line-height:1.5}
+.sd-prose.markdown :is(h1,h2){font-size:15px}
+.sd-prose.markdown blockquote{border-left:2px solid var(--sd-info);padding-left:10px;color:var(--text-muted)}
+.sd-prose.markdown>:first-child{margin-top:0}.sd-prose.markdown>:last-child{margin-bottom:0}
+.study-document small,.study-document .sd-origin{display:block;margin:2px 0 0;font-size:11px;font-weight:400;line-height:1.5;color:var(--text-muted);white-space:normal}
+.study-document .sd-note,.study-document .sd-partial{color:var(--sd-warn);font-size:11px}
+.study-document .sd-partial{padding:1px 4px;background:color-mix(in srgb,var(--sd-warn) 9%,transparent);border:1px solid color-mix(in srgb,var(--sd-warn) 32%,transparent);border-radius:4px;white-space:nowrap}
+.study-document .sd-origin a{display:inline-flex;align-items:center;gap:3px;margin-left:5px;color:var(--sd-info)}
+.study-document .sd-block :where(button,a)[class]{display:flex;align-items:center;justify-content:flex-start;gap:5px;min-width:0;max-width:100%;min-height:25px;height:auto;background:transparent;border:1px solid transparent;border-radius:5px;padding:0;color:inherit;text-align:left;font:inherit;text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.study-document .sd-block :is(button,a[class]) svg{flex:none}
+.study-document .sd-links{display:flex;flex-wrap:wrap;gap:4px;max-height:160px;overflow:auto;scrollbar-width:thin}
+.study-document .sd-block :is(.sd-ref,.sd-cell){font-size:11px;line-height:1.4;color:var(--sd-info);padding:3px 6px;border-color:var(--border)}
+.study-document .sd-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;container-type:inline-size}
+.sd-metrics>.sd-measure:last-child:nth-child(odd){grid-column:1/-1}
+@container (max-width:330px){.sd-metrics>.sd-measure{grid-column:1/-1}}
+.study-document .sd-block .sd-measure{display:block;background:var(--surface-soft);border-color:var(--border);padding:8px 10px}
+.sd-measure>span{display:block;color:var(--text-muted);font-size:12px}
+.sd-measure>strong{display:block;color:var(--text-heading);font-size:14px;font-weight:600;line-height:1.55;margin:3px 0}
+.study-document .sd-table{overflow-x:auto;max-width:100%;border-radius:6px;border:1px solid var(--border);scrollbar-width:thin}
+.sd-table table{border-collapse:collapse;width:100%;font-size:12px;line-height:1.5;table-layout:auto}
+.sd-table :is(td,th){white-space:normal;padding:7px 8px;text-align:left;vertical-align:middle;min-width:100px}
+.sd-table tr+tr td,.sd-table tbody tr:first-child td{border-top:1px solid var(--border)}
+.sd-table th{color:var(--text-muted);font-size:11px;background:var(--surface-soft);font-weight:500}
+.sd-table :is(th,td):last-child{min-width:0;white-space:nowrap;width:1%}
+.study-document .sd-block .sd-cell{white-space:nowrap;justify-content:center}
+.sd-table td:nth-child(2){color:var(--text-heading)}
+.study-document .sd-block .sd-target{width:100%;padding:7px 9px;border-color:var(--border);color:var(--sd-info);gap:8px}
+.sd-target+.sd-target{margin-top:4px}
+.study-document .sd-timeline{list-style:none;margin-bottom:0;padding:0}
+.sd-timeline li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;padding:0;margin:0}
+.sd-timeline li>div{position:relative;padding:0 0 12px 13px;border-left:1px solid var(--border-emphasis)}
+.sd-timeline li:last-child>div{padding-bottom:1px;border-color:transparent}
+.sd-timeline li>div::before{position:absolute;content:'';left:-4px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--sd-info);box-shadow:0 0 0 3px var(--surface)}
+.sd-timeline li[data-tone=up]>div::before{background:var(--sd-up)}.sd-timeline li[data-tone=down]>div::before{background:var(--sd-down)}
+.sd-timeline time{font-size:11px;color:var(--text-muted);line-height:1.55;text-align:right;margin-top:2px}
+.study-document .sd-block .sd-event{display:block;font-weight:500;line-height:1.55;color:var(--text-heading)}
+.study-document .sd-news li>div{border:1px solid var(--border);background:var(--surface-soft);border-radius:6px;margin-bottom:5px;padding:7px 9px}
+.sd-news li>div::before{display:none}
+.study-document .sd-block :is(button:not(:disabled),a[class]):hover{border-color:var(--border-emphasis);background:var(--surface-active)}
+/* An in-flight or interrupted request locks navigation, not the saved evidence. */
+.study-document .sd-block button:disabled,.study-card .study-row button.study-field:disabled{opacity:1;cursor:default}
+.study-document .sd-block button:disabled svg,.study-card .study-row button.study-field:disabled svg{opacity:.45}
+.study-document .sd-block :is(button,a[class]):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}

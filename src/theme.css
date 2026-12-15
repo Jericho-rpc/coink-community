@@ -1,0 +1,42 @@
+/* Light colors remain at each declaration so the existing palette is preserved.
+   Dark mode shares these roles across the workspace, dialogs and account UI. */
+:root { color-scheme: light; }
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --page-bg: #050506;
+  --surface: #0c0c0e;
+  --surface-sidebar: #09090b;
+  --surface-soft: #141416;
+  --surface-active: #242426;
+  --surface-overlay: #0c0c0ef5;
+  --surface-loading: #0c0c0eed;
+  --text-heading: #f5f5f7;
+  --text-body: #dedee2;
+  --text-muted: #a1a1a6;
+  --text-accent: #c5cdff;
+  --text-warning: #e2bd7e;
+  --text-danger: #f0989c;
+  --text-blue: #a8c0ef;
+  --text-purple: #c7b5e7;
+  --warning-bg: #30291e;
+  --danger-bg: #322127;
+  --border: #252528;
+  --outline: #252528;
+  --border-emphasis: #64646b;
+  --focus-ring: #484d76;
+  --muted: #a1a1a6;
+  --green: #3ecf8e;
+  --red: #f4566b;
+  --accent: #9aa6ff;
+}
+
+/* A selection must remain recognizable without relying on color alone. */
+:root[data-theme=dark] :is(.sidebar nav button.active, .market-tabs>button.active,
+  .timeframes .selected, .indicator-toolbar button.selected, .deep-tabs button.selected,
+  .chart-layout-switch button.selected, .deep-list>button.selected,
+  .strategy-methods>button.selected, .engine-options>button.selected) {
+  color: var(--text-accent);
+}
+:root[data-theme=dark] :is(input, textarea)::placeholder { color: #96a7b9; }
+:root[data-theme=dark] .markdown a { color: var(--text-accent); text-decoration: underline; }
+:root[data-theme=dark] .notifications>i { border-color: var(--surface); }

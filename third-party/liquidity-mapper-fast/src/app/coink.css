@@ -1,0 +1,70 @@
+/* Coink's frame. Keep the native toolbar fit calculations, splitters and all chart hit areas. */
+#coink-terminal { display:grid; grid-template-rows:minmax(0,1fr) auto; height:100dvh; }
+#coink-terminal #app { height:100%; min-height:0; }
+#coink-terminal #coink-credit { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:2px max(8px,env(safe-area-inset-right)) 3px max(8px,env(safe-area-inset-left)); background:var(--panel); border-top:1px solid var(--line); color:var(--muted); font:11px/15px system-ui,sans-serif; }
+#coink-credit a { text-decoration:none; white-space:nowrap; }
+#coink-credit a:last-child { color:var(--text); }
+#coink-credit a:hover { text-decoration:underline; }
+#coink-terminal[data-coink-grid] #app {grid-template-rows:0 minmax(0,1fr) auto}
+#coink-terminal[data-coink-grid] .toolbar.cockpit {zoom:1;min-height:0;height:0;border:0;padding:0;overflow:visible;z-index:auto}
+#coink-terminal[data-coink-grid] :is(.splitter,.edge-tab,.deck-break,.bar-collapse,.pane-grip) {display:none!important}
+#coink-terminal[data-coink-grid] #app [data-tile]:not([hidden]) {position:fixed!important;left:var(--tile-x)!important;top:var(--tile-y)!important;width:var(--tile-w)!important;height:var(--tile-h)!important;z-index:var(--tile-z)!important;min-width:0;min-height:0;margin:0;overflow:hidden;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background-color:var(--panel)}
+#coink-terminal[data-coink-grid] #app .deck[data-tile]{overflow:auto;scrollbar-width:thin;justify-content:safe center;align-content:safe center;grid-template-columns:var(--deck-cols-fr,var(--deck-cols-px));padding:2px 6px 5px}
+#coink-terminal[data-coink-grid] .deck-row {flex-shrink:0;min-width:max-content}
+#coink-terminal[data-coink-grid] #app .deck-tools .deck-row {display:flex;align-self:center;width:min(100%,120px)}
+#coink-terminal[data-coink-grid] #app [data-tile].maxed{inset:0 0 54px 0!important;width:auto!important;height:auto!important;z-index:49!important}
+#coink-terminal[data-coink-grid] #app .side-head{flex-wrap:wrap;min-width:0}
+#coink-terminal[data-coink-grid] .pane-head{max-height:50%;overflow:auto;scrollbar-width:thin}
+#coink-terminal .statusbar{overflow-x:auto;scrollbar-width:thin;white-space:nowrap}
+#coink-tick-age { font-variant-numeric:tabular-nums; white-space:nowrap; margin-right:auto; padding:0 6px; }
+#coink-delay{white-space:nowrap;font-variant-numeric:tabular-nums}
+#coink-reference{color:var(--text);font-weight:600;overflow-wrap:anywhere}
+#coink-terminal select.market option { color:var(--text); background:var(--panel); }
+#coink-terminal :is(select.market,select.market option,.venue-list label,.chip).market-muted,
+#coink-terminal .statusbar :is(.status-venues:not([data-state="ok"]),.status-conn[data-state="down"]) { color:var(--muted); }
+#coink-terminal .market-muted input { filter:grayscale(1); }
+#coink-terminal :is(.statusbar .status-conn,.toolbar .status)[data-state="down"]::before { background:var(--muted); }
+#coink-terminal .blocked-chips .chip { cursor:default; }
+#coink-terminal .sheet-chips:has(> .blocked-chips:only-child:empty) { display:none; }
+@media(max-width:460px){#coink-terminal #coink-credit{flex-wrap:wrap;gap:2px 6px;font-size:10px}}
+:root[data-palette=obsidian] { --radius:7px; --face:#121214; --title:#111113; --edge:#2a2a2e; --well:#0b0b0d; font-family:Inter,'Segoe UI','Microsoft YaHei',system-ui,sans-serif; }
+html[data-palette=obsidian] .toolbar.cockpit { background:#08080a; gap:5px; padding:4px 6px 6px; border-color:#252528; }
+html[data-palette=obsidian] .toolbar .deck { background:linear-gradient(175deg,#171719,#101012); border:1px solid #2c2c30; border-radius:10px; box-shadow:inset 0 1px #ffffff06; }
+html[data-palette=obsidian] .toolbar .deck legend { font-size:11px; color:#bbbcc6; font-weight:550; letter-spacing:.02em; }
+html[data-palette=obsidian] :is(.toolbar,.pane-head,.statusbar,.panel) :is(button,select,input) { background-color:#101012; border-color:#303034; border-radius:6px; color:#c1c1cb; }
+html[data-palette=obsidian] :is(.toolbar,.pane-head,.statusbar,.panel) button:hover { background-color:#222226; color:#fff; }
+html[data-palette=obsidian] :is(.toolbar,.pane-head,.statusbar,.panel) button.on { background:linear-gradient(#343437,#202022); color:#fff; border-color:#48484e; box-shadow:inset 0 1px #ffffff10; }
+html[data-palette=obsidian] :is(.toolbar,.pane-head,.panel) .seg { background:#080809; border-color:#26262a; border-radius:7px; }
+html[data-palette=obsidian] .seg button:not(.on) { background:transparent; border-color:transparent; }
+html[data-palette=obsidian] .pane-head { background:linear-gradient(#171719,#101012); border-bottom:1px solid #27272a; }
+html[data-palette=obsidian] .pane-head strong { color:#f0f0f3; font-weight:600; }
+html[data-palette=obsidian] .statusbar { background:#101012; color:#a3a3ad; }
+html[data-palette=obsidian] .panel { background:#151517; border:1px solid #36363a; border-radius:12px; box-shadow:0 14px 48px #000a; }
+/* Keep all six tool groups aligned with the two action keys on the right. */
+#coink-terminal .toolbar.cockpit:not(.collapsed) {column-gap:6px; padding-inline:7px}
+#coink-terminal:not([data-coink-grid]) .toolbar.cockpit:not(.collapsed) {padding-block:3px 7px}
+#coink-terminal .toolbar.cockpit .deck {gap:4px; padding-inline:6px; border-radius:8px}
+#coink-terminal .toolbar.cockpit .deck>legend {font-size:11px; line-height:15px; font-weight:550; letter-spacing:0; text-transform:none}
+#coink-terminal .toolbar.cockpit .deck :is(.seg,button,select) {font-variant-numeric:tabular-nums}
+#coink-terminal .toolbar.cockpit .deck :is(.seg button,.split>button:first-child) {white-space:nowrap}
+#coink-terminal .toolbar.cockpit .deck .seg:not(.toggles) button:not(.on),
+#coink-terminal .toolbar.cockpit .deck-panels .seg button:not(.on) {color:color-mix(in srgb,var(--text) 78%,var(--muted))}
+#coink-terminal .toolbar.cockpit .deck .seg button.on {box-shadow:inset 0 -2px color-mix(in srgb,var(--bid) 75%,transparent);font-weight:600}
+#coink-terminal .toolbar.cockpit .deck .seg button:hover {color:var(--text);background-color:var(--face)}
+#coink-terminal .toolbar.cockpit .deck-tools .deck-row {grid-template-columns:minmax(0,1fr)}
+#coink-terminal .toolbar.cockpit .deck-tools .deck-row:not(:has(>button:nth-child(2):not([hidden])))>button:not([hidden]){grid-column:1/-1}
+#coink-terminal .toolbar.cockpit .deck-tools> .bar-collapse {right:2px;bottom:-9px;z-index:2}
+#coink-terminal .toolbar.cockpit:not(.fitting) .deck-heat select {max-width:none}
+.coink-obi:not([hidden]){display:flex;flex-direction:column;flex:0 1 clamp(110px,18vh,200px);min-height:84px;border-top:1px solid var(--line);padding:8px 10px 4px;gap:6px;background:var(--bg);font:11px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.coink-obi header,.coink-obi .readings{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.coink-obi header{font-weight:600;font-size:12px}.coink-obi small{color:var(--muted);margin-left:auto;font-weight:400}
+.coink-obi .balance{position:relative;background:linear-gradient(90deg,var(--ask),var(--line) 50%,var(--bid));height:5px;border-radius:3px;margin:3px 0}
+.coink-obi .balance i,.coink-obi .balance em{position:absolute;top:50%;transform:translate(-50%,-50%);transition:left .2s ease-out;pointer-events:none}
+.coink-obi i{width:11px;height:11px;border:2px solid var(--bg);border-radius:50%}.coink-obi em{width:1px;height:13px;background:var(--text)}
+.coink-obi .readings{justify-content:space-between;overflow:hidden;color:var(--muted);font-size:10px}.coink-obi output{overflow:hidden;text-overflow:ellipsis}
+.coink-obi .readings span:first-child{color:var(--ask)}.coink-obi .readings span:last-child{color:var(--bid)}
+.pane.ladder .coink-obi canvas{position:static;display:block;width:100%;flex:1 1 0;height:0;min-height:20px}
+@media(max-height:530px){
+  .pane.ladder:has(.coink-obi:not([hidden])){overflow-y:auto}
+  .pane.ladder .coink-obi:not([hidden]){gap:3px;flex:0 0 87px;min-height:87px;padding:4px 8px}
+}

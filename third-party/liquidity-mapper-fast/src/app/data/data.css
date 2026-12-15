@@ -1,0 +1,47 @@
+/* The Data window (data/panel.ts): the sets in a list at the left, the one chosen at the right. */
+.data-panel .panel-body { padding: 0; }
+.data-win { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 420px; }
+.data-list { display: flex; flex-direction: column; gap: 1px; padding: 12px 8px; border-right: 1px solid var(--line); background: var(--title); }
+.data-list > select { margin: 0 4px 2px; }
+.panel .data-list h4 { margin: 12px 8px 4px; padding: 0; border: 0; }
+.data-list > button { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radius); background: none; box-shadow: none; color: var(--text); text-align: left; font-size: 12px; }
+.data-list > button small { color: var(--muted); font-size: 10px; white-space: nowrap; }
+.data-list > button:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.data-panel .data-list > button.on { background: color-mix(in srgb, var(--ui) 14%, var(--panel)); box-shadow: inset 3px 0 0 var(--ui); color: var(--text); font-weight: 600; }
+.data-list > button.on small { font-weight: 400; }
+.data-detail { display: flex; flex-direction: column; min-width: 0; padding: 16px 18px 14px; }
+.panel .data-detail h3 { margin: 0; font-size: 16px; font-weight: 650; }
+.data-what { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.data-sample-head { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 6px; }
+.panel .data-sample-head h4 { margin: 0; padding: 0; border: 0; }
+.data-sample { position: relative; height: 182px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.data-sample table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.data-sample :is(th, td) { height: 24px; box-sizing: border-box; padding: 0 10px; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.data-sample th { position: sticky; top: 0; background: var(--title); color: var(--muted); font-weight: 600; }
+.data-sample .num { text-align: right; }
+.data-wait { position: absolute; inset: 24px 0 0; display: grid; place-items: center; margin: 0; color: var(--muted); }
+.data-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; min-height: 46px; margin-top: 14px; }
+.data-form label { display: grid; gap: 4px; }
+.data-form label > span { color: var(--muted); font-size: 11px; }
+.data-form :is(select, input) { box-sizing: border-box; height: 28px; font: inherit; }
+.data-form select { min-width: 132px; }
+.data-form input { padding: 0 6px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--well); color: var(--text); }
+.panel .data-quick button { box-sizing: border-box; height: 28px; }
+.data-foot { display: flex; align-items: center; gap: 14px; min-height: 32px; margin-top: auto; padding-top: 16px; }
+.data-say { flex: 1; min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+.data-say.warn { color: var(--warn); }
+.data-foot .data-go { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; box-sizing: border-box; padding: 0 18px; border: 1px solid var(--ui); border-radius: var(--radius); background: var(--ui); color: var(--on-ui, #fff); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.data-foot .data-go:hover:not(:disabled), .data-foot .data-go:active:not(:disabled) { border-color: color-mix(in srgb, var(--ui) 86%, var(--text)); background: color-mix(in srgb, var(--ui) 86%, var(--text)); color: var(--on-ui, #fff); }
+.data-login { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.data-login button { padding: 0; border: 0; background: none; box-shadow: none; color: var(--ui); font: inherit; text-decoration: underline; cursor: pointer; }
+.data-progress { flex: 1; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.data-progress i { display: block; height: 100%; background: var(--ui); transition: width .3s linear; }
+.data-figure { min-width: 108px; text-align: right; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .data-progress i { transition: none; } }
+/* A narrow window: the list above, as a strip. */
+@media (max-width: 720px) {
+  .data-win { grid-template-columns: minmax(0, 1fr); }
+  .data-list { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
+  .panel .data-list h4, .data-list > button small { display: none; }
+  .data-list > button { width: auto; }
+}

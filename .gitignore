@@ -1,0 +1,10 @@
+node_modules/
+dist/
+/data/
+third-party/liquidity-mapper-fast/build/
+.env
+.env.*
+!.env.example
+*.log
+artifacts/
+commercial/

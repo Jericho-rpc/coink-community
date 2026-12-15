@@ -1,0 +1,23 @@
+.browser-backtest,.watch-form{display:grid;gap:12px;color:var(--text-body);font-size:13px;line-height:1.55;min-width:0}
+.app .modal>:is(.browser-backtest,.watch-form){padding:16px 18px 18px;grid-template-columns:minmax(0,1fr)}
+.app .modal>.watch-form .deep-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.app .modal>.watch-form b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.app .modal>.browser-backtest .backtest-controls .button{min-height:34px}
+.browser-backtest details{min-width:0}
+.browser-backtest .backtest-controls{max-width:800px}
+.browser-backtest dl,.browser-backtest details{max-width:960px}
+.browser-backtest .bt-trades{margin-top:8px;border:1px solid var(--border);border-radius:7px}
+.browser-backtest .bt-trades table{border-collapse:collapse}
+.browser-backtest .bt-trades :is(th,td){padding:7px 9px;text-align:right}
+.browser-backtest .bt-trades :is(th,td):first-child{text-align:left}
+.browser-backtest .bt-trades th{position:sticky;top:0;background:var(--surface-soft);color:var(--text-muted);font-weight:500}
+.browser-backtest .bt-trades td{border-top:1px solid var(--border)}
+.browser-backtest .backtest-controls{display:grid;grid-template-columns:minmax(150px,1fr) minmax(100px,.55fr) auto;gap:10px;align-items:end}
+.browser-backtest label,.watch-form label{display:grid;min-width:0;gap:5px;font-size:12px}
+.browser-backtest :is(select,input),.watch-form input{min-width:0;box-sizing:border-box;width:100%;border:1px solid var(--border);background:var(--surface-soft);color:var(--text-heading);border-radius:6px;font:inherit;padding:7px 9px;height:34px}
+.browser-backtest :is(p,dl,dd),.watch-form p{margin:0}.browser-backtest small,.browser-backtest dt,.watch-form small{color:var(--text-muted);font-size:12px}
+.browser-backtest dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.browser-backtest dl>div{border:1px solid var(--border);padding:10px;border-radius:7px;background:var(--surface-soft)}
+.browser-backtest dd{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.browser-backtest summary{cursor:pointer}.browser-backtest .bt-trades{overflow:auto;max-height:220px}.bt-trades table{width:100%;font-size:12px;font-variant-numeric:tabular-nums}.bt-trades :is(th,td){white-space:nowrap;padding:5px;text-align:left}
+@media(max-width:620px){.app .modal>:is(.browser-backtest,.watch-form){padding:14px}.browser-backtest .backtest-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.backtest-controls label:first-child{grid-column:1/-1}.browser-backtest dl{grid-template-columns:repeat(2,minmax(0,1fr))}.browser-backtest dd{overflow-wrap:anywhere}}

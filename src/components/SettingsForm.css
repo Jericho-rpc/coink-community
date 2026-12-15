@@ -1,0 +1,50 @@
+.app .modal:has(>.settings-form) {
+  --gutter:20px;
+  width:678px; display:flex; flex-direction:column; overflow:hidden;
+  max-height:min(920px,calc(100dvh - 40px));
+}
+.app .modal:has(>.settings-form)>header {padding:8px var(--gutter); flex:none}
+.app .modal .settings-form {display:flex; flex-direction:column; padding:0; min-height:0; font-size:13px}
+.settings-form .settings-body {overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:0 var(--gutter)}
+.settings-form .record-form-fields {gap:0}
+.settings-form .preference-section {display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding:16px 0}
+.settings-form .preference-section+.preference-section {border-top:1px solid var(--border)}
+.app .settings-form .preference-section h3,.settings-form .research-data-controls summary {
+  display:flex; align-items:center; gap:8px; margin:0; font-size:13px; line-height:20px; font-weight:600; color:var(--text-heading)
+}
+.settings-form h3 svg,.settings-form summary svg {color:var(--text-muted); flex:none}
+.settings-form h3 small {margin-left:auto; font-weight:400}
+.app .settings-form .form-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px; align-items:start}
+.app .settings-form .display-fields {grid-template-columns:1fr 1fr 1.36fr}
+.settings-form .field {gap:5px}
+.app .settings-form .field>span {font-size:12px; color:var(--text-body)}
+.app .settings-form .field :is(input,select,.button) {
+  min-height:34px;height:34px; padding:5px 10px; border-radius:6px; background-color:var(--surface-soft); border:1px solid var(--border); font-size:13px
+}
+.app .settings-form :is(input,select,button,summary):focus-visible {outline:2px solid var(--focus-ring);outline-offset:1px}
+.app .settings-form :is(small,.field small,.research-data-controls p) {font-size:12px;line-height:1.5; color:var(--text-muted); overflow-wrap:anywhere}
+.app .settings-form .note {padding:8px 10px; margin:0; line-height:1.5; overflow-wrap:anywhere}
+.app .settings-form label.note {display:flex; align-items:flex-start; gap:9px; cursor:pointer; color:var(--text-body)}
+.app .settings-form label.note:has(:disabled) {cursor:default; color:var(--text-muted)}
+.app .settings-form label.note input[type=checkbox] {margin:2px 0; padding:0; flex:0 0 14px; width:14px; height:14px; min-height:0; accent-color:var(--accent); cursor:inherit}
+.app .settings-form .research-data-controls {margin:0;padding:0 0 2px;border-top:1px solid var(--border)}
+.settings-form .research-data-controls summary {list-style:none;cursor:pointer; padding:14px 0}
+.settings-form .research-data-controls summary svg:last-child {margin-left:auto}
+.settings-form .research-data-controls[open] {padding-bottom:14px}
+.settings-form .research-data-controls[open] summary svg:last-child {transform:rotate(180deg)}
+.settings-form .research-data-controls .button {margin:3px 6px 3px 0}
+.app .settings-form>.form-footer {margin:0; padding:12px var(--gutter); border-top:1px solid var(--border); background:var(--surface-soft); flex:none; justify-content:space-between}
+.app .settings-form>.form-footer .button {min-height:34px}
+.app .settings-form>.form-footer .primary {padding-inline:22px;font-weight:600}
+.app .settings-form>:is(.note,.form-error) {margin:0;padding:8px var(--gutter);max-height:15dvh;overflow:auto}
+@media (max-width:580px){
+  .app .modal-backdrop:has(.settings-form){padding:8px}
+  .app .modal:has(>.settings-form){--gutter:14px;max-height:calc(100dvh - 16px)}
+  .app .settings-form .display-fields>.field:last-child{grid-column:1/-1}
+  .app .settings-form .model-fields{grid-template-columns:1fr}
+  .app .settings-form .preference-section{padding:12px 0}
+  .app .settings-form .field :is(select,input){font-size:16px;height:38px}
+  .app .settings-form .field>span{margin-top:auto}
+  .app .settings-form .form-grid{align-items:stretch;gap:8px}
+  .app .settings-form .form-footer .button{padding-inline:9px}
+}

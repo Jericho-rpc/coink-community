@@ -1,0 +1,10 @@
+.mc-layer-legend{flex-shrink:0;border-top:1px solid var(--mc-border);border-bottom:1px solid var(--mc-border);color:var(--mc-text);background:var(--mc-bg);font-size:12px;line-height:1.6;min-width:0}.mc-layer-legend>summary{cursor:pointer;min-height:34px;padding:7px 12px}.mc-layer-body{max-height:194px;overflow:auto;padding:0 12px 9px;overscroll-behavior:contain}.mc-layer-body p{margin:4px 0 8px;overflow-wrap:anywhere}.mc-layer-body ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mc-layer-body li{min-width:0}.mc-layer-body button{width:100%;text-align:left;border:1px solid var(--mc-border);border-radius:4px;background:var(--mc-bg);color:var(--mc-text);padding:6px 8px;cursor:pointer;min-height:44px;font:inherit;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}.mc-layer-body button:hover,.mc-layer-body button:focus-visible{background:var(--mc-active)}.mc-layer-body button:focus-visible,.mc-layer-legend>summary:focus-visible{outline:2px solid var(--mc-link);outline-offset:1px}.mc-layer-body strong{font-weight:600}.mc-layer-body small{font-size:12px;font-variant-numeric:tabular-nums}@media(max-width:700px){.mc-layer-body ul{grid-template-columns:1fr}.mc-layer-body{max-height:194px}.mc-layer-legend>summary{min-height:38px}}
+/* Keep room for the price pane, volume and an auxiliary indicator even when
+   the workspace toolbars wrap. The workspace scrolls instead of shrinking
+   the chart; opening the object list adds space without taking it from price. */
+.workspace .chart-container:not(.multi-mode){min-height:480px;flex-shrink:0}
+.workspace .chart-container:not(.multi-mode)>.mc-panel>.mc-main{min-height:320px}
+.mc-panel:has(.mc-layer-legend[open]) .mc-main{min-height:220px}
+.chart-workspace:has(.mc-layer-legend[open]){overflow-y:auto}
+.chart-container:has(.mc-layer-legend[open]){min-height:540px;flex-shrink:0}
+.workspace .chart-container:not(.multi-mode):has(.mc-layer-legend[open]){min-height:680px}

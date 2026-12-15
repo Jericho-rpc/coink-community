@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · LiquidityMapperFast</title>
+  <meta name="description" content="What LiquidityMapperFast keeps, sends and does not collect.">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <style>
+    body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; background: #fff; color: #1b1d1e; }
+    @media (prefers-color-scheme: dark) { body { background: #111317; color: #e6e8eb; } a { color: #7fb4ff; } .muted { color: #9aa3ad; } hr { border-color: #2a2f37; } }
+    main { max-width: 760px; margin: 0 auto; padding: 28px 20px 56px; }
+    h1 { margin: 6px 0 2px; font-size: 30px; line-height: 1.2; }
+    h2 { margin: 28px 0 6px; font-size: 18px; }
+    p, li { margin: 0 0 10px; }
+    ul { padding-left: 20px; }
+    .muted { color: #5b6470; font-size: 14px; }
+    nav { font-size: 14px; }
+    hr { border: 0; border-top: 1px solid #d7dbe0; margin: 28px 0 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav><a href="../">Open the map</a> · <a href="../plus/">Plus</a> · <a href="../terms/">Terms</a> · <a href="../privacy/">Privacy</a> · <a href="../refunds/">Refunds</a></nav>
+    <h1>Privacy</h1>
+    <p class="muted">LiquidityMapperFast · last changed 7 December 2026</p>
+
+    <h2>In short</h2>
+    <p>The map has no account and shows no advertising, and the page sets no cookies of its own, except short-lived ones on plus.liquiditymapper.com while you log in to Plus with Patreon. Two counts are kept, and this site sees only their totals: visits, counted without cookies by Cloudflare Web Analytics, and requests per website on the liquidation-level server (see What is counted). Your settings, drawings and scripts are kept in your own browser. For Plus, this site keeps no name, email or payment details (see Plus).</p>
+
+    <h2>What stays in your browser</h2>
+    <p>Settings, layouts, drawings, scripts and recorded market data are stored in your browser's own storage on your device. They are not sent to this site. Clearing your browser's data for this site removes them.</p>
+
+    <h2>What your browser asks for</h2>
+    <ul>
+      <li>The page's files, from Cloudflare, which hosts the site.</li>
+      <li>Market data, straight from the exchanges' public services. Each exchange sees a request from your address, as any website you visit does.</li>
+      <li>Recorded history and liquidation levels, from this site's data servers, through Cloudflare.</li>
+      <li>Only in a browser that holds a Plus key: fresh passes, from this site's Plus server (plus.liquiditymapper.com), about once a day (more often while it cannot be reached). Logging in to Plus takes your browser to Patreon and back through the Plus server.</li>
+      <li>With Notify, only if you set it up: your alerts, sent by your browser to the service you chose (your own Telegram bot, an ntfy topic or a Discord webhook). The message holds the alert's words (a price, your drawing's label) and a link to the chart. It goes from your browser to that service and never through this site; the service handles it under its own policy, and anyone who knows an ntfy topic can read what is sent to it. Your bot token, topic and webhook address stay in your browser.</li>
+    </ul>
+    <p>These services see what any web server sees: your IP address, the time, the file asked for and your browser's description. Cloudflare keeps such logs for a short time for security and to count traffic. This site does not combine them into profiles and does not track you across visits.</p>
+
+    <h2>What is counted</h2>
+    <ul>
+      <li>Visits. Cloudflare Web Analytics, from Cloudflare, which hosts the site, counts page views. Its small script uses no cookies or local storage and does not fingerprint visitors. This site sees only totals: pages viewed, the sites that linked here, countries and loading speed.</li>
+      <li>Use of the data. The liquidation-level server counts, for each day, how many requests each website makes for its files, by the website's name as the request gives it. The counts hold no IP address, no browser description and no file name. They show which sites use the data.</li>
+    </ul>
+
+    <h2>Plus</h2>
+    <p>Plus is a membership on Patreon. When you log in with Patreon, Patreon tells this site's Plus server which Patreon account you use, and the server checks it against the list of paying members, which it reads from the creator's member list on Patreon.</p>
+    <p>The Plus server keeps the list of paying members as keyed hashes of their Patreon user ids, each with its Plus level, and, only if a key is ever revoked, a record that ends that key. While a login completes, it holds a sealed note of it for up to two minutes. It keeps no names, emails or payment details. Your browser keeps your key and its pass; both carry your Patreon user id (a number), and neither holds your name or email.</p>
+    <p>While you log in, the Plus server sets short-lived cookies on plus.liquiditymapper.com that tie the login to your browser; they serve that login only. Outside a login the page sets no cookies of its own.</p>
+    <p>On patreon.com, Patreon's own privacy policy applies.</p>
+
+    <h2>Your rights</h2>
+    <p>You can ask what is held about you, and to have it corrected or deleted, by writing to <a href="mailto:support@liquiditymapper.com">support@liquiditymapper.com</a>. Depending on where you live, you may also complain to your data protection authority.</p>
+
+    <h2>Who is responsible</h2>
+    <p>Karlheinz Niebuhr Funk, the publisher of the page. Contact: <a href="mailto:support@liquiditymapper.com">support@liquiditymapper.com</a>.</p>
+
+    <hr>
+    <nav><a href="../">Open the map</a> · <a href="../plus/">Plus</a> · <a href="../terms/">Terms</a> · <a href="../privacy/">Privacy</a> · <a href="../refunds/">Refunds</a></nav>
+  </main>
+</body>
+</html>

@@ -1,0 +1,180 @@
+/* Secondary workspaces use the terminal's spacing and theme, including lazy pages. */
+.app .main>section:has(>.memory-page):not([hidden]){display:flex;flex:1;min-height:0}
+.app .main .memory-page{width:100%;max-width:none;margin:0;padding:12px;background:var(--page-bg)}
+.app .management-page .page-heading{flex-direction:row;align-items:center;justify-content:space-between;min-width:0}
+.app .management-page .page-heading>:is(.heading-actions,.deep-actions){flex-wrap:wrap;gap:6px;max-width:100%}
+.app .management-page .page-heading>div:first-child:not(.deep-actions){min-width:0}
+.app .management-page .page-heading p{line-height:1.5;margin:3px 0 0}
+.app .management-page :is(.deep-flow,.deep-report-toolbar,.deep-tabs,.info-strip){margin-bottom:10px;max-width:100%}
+.app .management-page .deep-tabs{gap:3px;padding:3px}
+.app .management-page .deep-tabs button:not(.selected){background:none;color:var(--text-muted);border-color:transparent}
+.app .management-page .filter-tabs button.selected{background:var(--surface-active);color:var(--text-heading)}
+.app .management-page .empty{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:22px 14px;min-height:clamp(166px,30dvh,280px)}
+.app .management-page :is(.table-wrap,.deep-card)>.empty{border:0}
+.app .management-page .empty h3{margin:10px 0 0;font-size:14px;font-weight:500}
+.app .management-page .empty p{font-size:12px;margin-top:6px;line-height:1.6}
+.app .management-page .empty>.button{margin-top:14px}
+.app .management-page .table-wrap:has(>.empty)>table:has(tbody:empty){display:none}
+.app .management-page .journal-filters{margin:10px 0;gap:6px}
+.app .management-page .journal-help{color:var(--text-muted);font-size:12px;line-height:1.6}
+.app .management-page table.ledger-table .notes-cell{white-space:normal;overflow-wrap:anywhere}
+.app .secondary-main>.toast{position:static;transform:none;flex:none;align-self:stretch;min-width:0;max-width:none;gap:8px;margin:0;padding:6px 12px;border-radius:0;border-width:1px 0 0;box-shadow:none;background:var(--surface-soft);z-index:auto;overflow-wrap:anywhere}
+.app .secondary-main>.toast button{margin-left:auto;flex:none}
+.app .secondary-main .management-page{min-height:0;overflow:auto}
+.app .management-page .report-memory-options{display:grid;gap:8px;padding:12px;line-height:1.55;font-size:12px}
+.app .management-page .report-memory-options>*{min-width:0;margin:0}
+.app .report-memory-options .compact-destination{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 18px;line-height:1.45;font-size:12px;padding:9px 11px;margin:0;overflow-wrap:anywhere}
+.app .report-memory-options .compact-destination p{width:100%;margin:0;color:var(--text-muted)}
+.app .report-memory-options .deep-checkbox{display:flex;align-items:baseline;gap:7px}
+.app .report-memory-options .deep-checkbox input{flex:none}
+.app .modal>.deep-form>fieldset:not([class]){display:grid;gap:10px;border:1px solid var(--border);border-radius:9px;padding:10px;margin:0}
+.app .modal>.deep-form>fieldset:not([class]) legend{padding:0 6px;color:var(--text-heading)}
+.app .modal .record-form p.note,.app .modal .record-form .info-strip{display:block}
+.app .modal .record-form>.note+.info-strip{margin-top:8px}
+.app .management-page .deep-list>button:only-child{grid-column:1/-1}
+.app .management-page .strategy-coverage :is(details,article,section){min-width:0;overflow-wrap:anywhere}
+.app .management-page .strategy-coverage{padding:14px 0 0;margin:14px 0 0}
+.app .management-page .strategy-coverage>h3{margin:0 0 6px}
+.app .management-page .strategy-coverage>p{color:var(--text-muted);margin:0 0 6px}
+.app .management-page .strategy-coverage>details{padding:0;margin:0;border:0}
+.app .management-page .strategy-coverage details>summary{display:list-item;cursor:pointer;padding:7px 0;color:var(--text-heading);font-size:12px}
+.app .management-page .strategy-coverage table{width:100%;min-width:0;table-layout:fixed}
+.app .management-page .strategy-coverage :is(th,td){white-space:normal;vertical-align:top;text-align:left;font-size:12px;line-height:1.5;padding:8px}
+.app .management-page .strategy-coverage th{width:30%}
+.app .terminal-inbox nav button{justify-items:start;justify-content:stretch;grid-template-columns:minmax(0,1fr)}
+.app .terminal-inbox nav button strong{max-width:100%}
+.app .management-page .journal-filter-controls label :is(input,select){width:100%;min-width:0;max-width:100%}
+.app .management-page .journal-filter-controls .search-field{min-width:0}
+.app .management-page .stats-grid .stat{min-width:0;overflow-wrap:anywhere}
+.app .management-page .session-filters{gap:8px;margin:0 0 8px}
+.app .management-page .research-date-filter{display:grid;grid-template-columns:auto minmax(0,150px) auto minmax(0,150px);align-items:center;gap:7px;color:var(--text-muted);max-width:100%}
+.app .management-page .research-date-filter input{width:100%;min-width:0;font-size:12px;min-height:34px;padding:5px 7px}
+.app .management-page .research-search-help{margin:6px 0 10px;color:var(--text-muted);font-size:12px;line-height:1.65}
+.app .management-page .research-search-help summary{width:fit-content}
+.app .management-page .session-count{margin:6px 0 10px}
+.app .management-page .deep-report-toolbar :is(.search-field,input,select){min-width:0;max-width:100%}
+.app .memory-status{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface);font-size:12px;color:var(--text-muted);line-height:1.6}
+.app .memory-status summary,.app .memory-checks>summary{color:var(--text-heading);font-weight:500}
+.app .memory-status details[open],.app .memory-status .warning-text{flex-basis:100%}
+.app .memory-status button{margin-left:auto}
+.app .memory-page>.deep-callout:has(.memory-checks){margin:8px 0 12px;padding:9px 12px;font-size:12px;line-height:1.6}
+.app .memory-checks[open]>*+*{margin-top:10px}
+.app .memory-checks>.field{max-width:440px}
+.app .memory-page .deep-pref-layout{gap:12px;align-items:start}
+.app .memory-page .memory-switch{display:none}
+.app .memory-page .form-hint{color:var(--text-muted);font-size:12px;line-height:1.65;margin-top:7px}
+.app .memory-page .deep-card-heading{padding:14px}
+.app .memory-page .deep-card-heading h2{margin-bottom:4px}
+.app .memory-page .deep-card>.deep-form{padding:14px;gap:12px}
+.app .memory-page .deep-card>:is(p,details){margin:10px 14px;font-size:12px;color:var(--text-muted);line-height:1.6}
+.app .management-page :is(.deep-split,.deep-detail,.deep-list,.deep-form,.deep-form-fields,.deep-card,.preferences-form-body,.form-row,.search-field,.deep-actions,.deep-tabs)>*{min-width:0}
+.app .management-page :is(.deep-error,.negative,.deep-callout,.deep-message,.session-card,.deep-form,.report-card,.deep-card){overflow-wrap:anywhere}
+
+/* Scroll only the form. The title and primary controls remain reachable even on a short screen. */
+.app .modal:has(>:is(.record-form,.deep-form)){
+  display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 52px);--form-pad:16px;
+}
+.app .modal>header{flex:none}
+.app .modal>:is(.record-form,.deep-form){min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--form-pad);gap:12px;scroll-padding:12px 0 72px;overflow-wrap:anywhere}
+.app .modal>.deep-form>*{flex-shrink:0;min-width:0}
+.app .modal :is(.record-form-fields,.deep-form-fields,.form-grid){gap:12px}
+.app .modal :is(.record-form,.deep-form) .field{gap:5px;margin:0}
+.app .modal :is(.record-form,.deep-form) .field small{line-height:1.5}
+.app .modal :is(.record-form,.deep-form) .field :is(input,select){min-width:0;width:100%;min-height:34px;padding:6px 9px}
+.app .modal :is(.record-form,.deep-form) :is(.note,.deep-callout,.checkbox-field){margin:0;line-height:1.6}
+.app .modal .form-hint{font-size:12px;color:var(--text-muted);line-height:1.65}
+.app .modal .form-hint summary{cursor:pointer;color:var(--text-heading)}
+.app .modal :is(.record-form,.deep-form)>:is(.form-footer,.deep-actions):last-child{
+  display:flex;align-items:stretch;justify-content:flex-end;gap:6px;flex-wrap:wrap;position:sticky;bottom:calc(-1 * var(--form-pad));z-index:2;
+  margin:0 calc(-1 * var(--form-pad)) calc(-1 * var(--form-pad));padding:10px var(--form-pad);
+  background:var(--surface);border-top:1px solid var(--border);
+}
+.app .modal>.record-form>.form-footer:last-child{margin-top:14px}
+.app .modal .deep-form .form-row{grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr))}
+.app .modal .deep-form .form-row .field:has(input[type=datetime-local]){grid-column:1/-1}
+.app .modal .journal-reflection{scroll-padding-bottom:108px}
+.app .journal-reflection .review-source{display:grid;gap:5px;padding:11px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-soft);line-height:1.5}
+.app .review-source>div{display:flex;align-items:baseline;gap:3px 10px;flex-wrap:wrap;justify-content:space-between}
+.app .review-source>div+div,.app .review-source>small{color:var(--text-muted);font-size:12px}
+.app .journal-reflection .review-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.app .journal-reflection .review-fields .field{min-width:0}
+.app .journal-reflection pre{max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:12px;line-height:1.6;padding:9px;background:var(--surface-soft);border:1px solid var(--border);border-radius:7px}
+.app .journal-reflection .checkbox-field{display:flex;align-items:baseline;gap:7px}
+.app .journal-reflection .checkbox-field input{flex:none}
+@media(max-width:650px){
+  .app .journal-reflection .review-fields{grid-template-columns:minmax(0,1fr);gap:6px}
+  .app .journal-reflection .review-fields .field{display:grid;grid-template-columns:32% minmax(0,1fr);align-items:center}
+  .app .modal>.journal-reflection.deep-form>.deep-actions:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.app .modal .csv-picker{position:relative;overflow:hidden}
+.app .modal .csv-picker:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.app .modal .csv-picker input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.app .modal .csv-picker:has(:disabled){opacity:.48;cursor:default}
+.app .modal .deep-form .table-wrap{overflow:auto;max-width:100%}
+@media(max-width:1050px){
+  .app .memory-page .memory-switch{display:flex;width:100%}
+  .app .memory-page .memory-switch button{flex:1}
+  .app .memory-page .memory-switch button[aria-pressed=true]{color:var(--text-heading);background:var(--surface-active);border-color:var(--border-emphasis)}
+  .app .memory-page .deep-pref-layout{grid-template-columns:minmax(0,1fr)}
+  .app .memory-page[data-pane=prefs] .deep-pref-layout>.deep-card:last-child,
+  .app .memory-page[data-pane=notes] .deep-pref-layout>.deep-card:first-child{display:none}
+}
+@media(max-width:850px){
+  .app .main.secondary-main{height:100dvh;min-height:0}
+  .app .main .memory-page{padding:8px}
+  .app .management-page .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:3px 0}
+  .app .management-page .stats-grid .stat:nth-child(even){border-right:none}
+  .app .management-page .stats-grid .stat:nth-child(n+3){border-top:1px solid var(--border)}
+  .app .management-page .page-heading>div:first-child:not(.deep-actions){flex:1 1 146px}
+  .app .management-page .page-heading p{display:none}
+  .app .management-page :is(.terminal-positions,.terminal-inbox){grid-template-columns:minmax(0,1fr)}
+  .app .management-page table.ledger-table{display:block;min-width:0;width:100%}
+  .app table.ledger-table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .app table.ledger-table tbody{display:block}
+  .app table.ledger-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px;gap:9px 12px}
+  .app table.ledger-table tr+tr{border-top:1px solid var(--border-emphasis)}
+  .app .management-page table.ledger-table tr td{min-width:0;max-width:none;border:none;display:block;padding:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+  .app table.ledger-table td:not(:first-child,:last-child)::before{content:attr(data-caption);display:block;color:var(--text-muted);font-size:11px;line-height:1.45;margin-bottom:3px}
+  .app table.ledger-table td:is(:first-child,:last-child,.notes-cell),.app .journal-table td:nth-child(2){grid-column:1/-1}
+  .app .management-page table.ledger-table tr td:first-child{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .app .management-page table.ledger-table tr td:last-child{border-top:1px solid var(--border);padding-top:7px}
+  .app table.ledger-table .row-actions{flex-wrap:wrap;gap:5px}
+  .app table.ledger-table .row-actions :is(.button,.icon-btn){min-height:32px;min-width:32px}
+  .app table.ledger-table .numeric-value{white-space:normal;overflow-wrap:anywhere}
+  .app .terminal-positions aside dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:12px 0}
+  .app .terminal-positions aside :is(dt,dd){margin:0}
+  .app .terminal-positions aside dd{text-align:right}
+}
+@media(max-width:640px){
+  .app .management-page .page-heading{min-height:34px}
+  .app .management-page .page-heading>:is(.heading-actions,.deep-actions){flex:1 1 100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:5px;align-items:stretch}
+  .app .management-page .page-heading .button,.app .modal :is(.form-footer,.deep-actions)>.button{white-space:normal;padding:6px 5px;gap:4px;min-height:34px;font-size:12px;line-height:1.35}
+  .app .management-page .page-heading .button svg{flex-shrink:0}
+  .app .management-page .research-date-filter{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);width:100%;flex-basis:100%}
+  .app .management-page .research-date-filter>span:first-child{grid-column:1/-1}
+  .app .management-page .research-date-filter input{max-width:none;padding:5px 4px}
+  .app .management-page .deep-tabs{width:100%}
+  .app .management-page .deep-tabs button{flex:auto;padding:6px 4px}
+  .app .management-page .deep-report-toolbar{gap:6px}
+  .app .management-page .deep-report-toolbar .search-field{flex:1 1 55%}
+  .app .management-page .filter-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:auto;width:100%;gap:1px}
+  .app .management-page .filter-tabs button{min-width:0;white-space:normal;padding:6px 2px;line-height:1.3}
+  .app .management-page .journal-filter-controls{gap:7px}
+  .app .management-page .stats-grid .stat small{font-size:11px;line-height:1.4}
+  .app .memory-status{gap:6px 10px}
+  .app .memory-status [role=status]{order:1;flex-basis:100%}
+  .app .modal-backdrop{padding:8px}
+  .app .modal:has(>:is(.record-form,.deep-form)){max-height:calc(100dvh - 16px);--form-pad:12px}
+  .app .modal>header{padding:9px 12px}
+  .app .modal :is(.record-form,.deep-form)>:is(.form-footer,.deep-actions):last-child>.button{flex:1 1 auto}
+  .app .modal :is(.deep-form,.record-form) .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .app .modal .form-grid .field:has(input[type=datetime-local],textarea){grid-column:1/-1}
+  .app .modal .record-form .form-grid>.field:last-child:nth-child(odd){grid-column:1/-1}
+  .app .modal .target-editor{padding:9px}
+  .app .modal .target-editor>div{align-items:end;gap:7px;grid-template-columns:28px minmax(0,1.3fr) minmax(0,1fr)}
+  .app .modal .target-editor>div>span{line-height:34px}
+}
+@media(max-height:420px){
+  .app .modal:has(>:is(.record-form,.deep-form))>header{padding:5px 12px}
+  .app .modal :is(.record-form,.deep-form)>:is(.form-footer,.deep-actions):last-child{position:static}
+}

@@ -1,0 +1,6 @@
+.memory-usage { margin: 12px 0; overflow-wrap: anywhere; }
+.memory-usage summary { cursor: pointer; line-height: 1.6; }
+.memory-usage ul { padding-left: 22px; }
+.memory-usage li { margin: 8px 0; }
+.memory-usage li details { margin-top: 5px; }
+.memory-usage small { display: block; line-height: 1.6; color: var(--muted, #697386); }

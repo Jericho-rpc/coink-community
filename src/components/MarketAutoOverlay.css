@@ -1,0 +1,53 @@
+.mc-top-actions.mc-auto-actions {
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.mc-auto-toggle.mc-icon-button {
+  width: auto;
+  min-height: 25px;
+  flex-shrink: 0;
+  padding-inline: 6px;
+  border: 1px solid var(--mc-border);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.mc-auto-toggle[aria-pressed=true] {
+  color: var(--mc-link);
+  background: var(--mc-active);
+}
+
+.mc-auto-support { --mc-auto-color: #287c70; }
+.mc-auto-resistance { --mc-auto-color: #ac5766; }
+.mc-panel[data-theme=dark] .mc-auto-support { --mc-auto-color: #70baa8; }
+.mc-panel[data-theme=dark] .mc-auto-resistance { --mc-auto-color: #d48e9d; }
+
+.mc-auto-level, .mc-auto-trend, .mc-auto-gap {
+  stroke: var(--mc-auto-color);
+  stroke-opacity: .56;
+  stroke-width: 1.15px;
+  fill: none;
+}
+
+.mc-auto-level { stroke-dasharray: 4 4; }
+.mc-auto-trend { stroke-opacity: .64; }
+.mc-auto-gap {
+  fill: var(--mc-auto-color);
+  fill-opacity: .08;
+  stroke-opacity: .28;
+  stroke-dasharray: 2 4;
+}
+
+.mc-auto-label {
+  fill: var(--mc-auto-color);
+  fill-opacity: .9;
+  font: 11px Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+  stroke: var(--mc-bg);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}

@@ -1,0 +1,192 @@
+/* The +PnL positions (positions/, under the tiers only): the Chart deck's button, the pane's header and the block inspector. */
+
+/* The button's marks: New beside the name, or the Plus mark below Plus's level. */
+.pos-btn .plus-tag { margin-left: 5px; }
+.pos-btn .plus-tag[hidden], .pane.positions .pos-plus-link[hidden], .pane.positions .pos-groups-btn[hidden], .pane.positions .pos-view[hidden], .pane.positions .pos-legend[hidden], .pane.positions .pos-flow-note[hidden], .pane.positions .ctl[hidden] { display: none; }
+.pane.positions .pos-groups-btn { color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pos-btn .pos-new { text-transform: uppercase; letter-spacing: .04em; }
+.pos-see { margin-top: 6px; }
+/* The panel's question, a quiet link to its answer in the help; away while the help shows it. */
+:root .panel .pos-why { display: block; margin: 8px 0 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--text); font-size: 12px; line-height: 1.4; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+:root .panel .pos-why:hover { text-decoration-thickness: 2px; }
+:root .panel .pos-why:focus-visible { outline-offset: 2px; }
+:root .panel .help-inline[data-topic="positions"] ~ .pos-why { display: none; }
+
+/* In the full bar the button is a little special, for good (Karl, 2026-12-07: "give its borders a slight glow, perhaps, that stays on"): its edge in
+   Plus's violet (`--plus`, theme.ts `plusTone`) with a soft, still light round it. All of it is paint outside the boxes: nothing in the bar moves or
+   grows. Not the page's accent: that is the keyboard's ring and, on a dark theme, what is switched on. A frame with no blur has its own way:
+   Classic 95 the one-pixel outline its desktop drew round a window's default key, text mode a double rule, its outer line the
+   quieter, so the keyboard's box, drawn where that line runs, is the brighter. */
+.toolbar.cockpit .pos-split { --glow: color-mix(in srgb, var(--plus) 50%, transparent); border-radius: var(--radius); box-shadow: 0 0 6px 1px var(--glow); }
+:where(:root[data-theme="light"]) .toolbar.cockpit .pos-split { --glow: color-mix(in srgb, var(--plus) 62%, transparent); }
+.toolbar.cockpit .pos-split:hover { --glow: color-mix(in srgb, var(--plus) 80%, transparent); }
+:root:not([data-frame="bevel"]) .toolbar.cockpit .pos-split > button { border-color: var(--plus); }
+:root:not([data-frame="bevel"]) .toolbar.cockpit .pos-split > :is(button:hover, button.open) { border-color: color-mix(in srgb, var(--plus) 40%, var(--text)); }
+:root[data-frame="textmode"] .toolbar.cockpit .pos-split { box-shadow: 0 0 0 1px var(--panel), 0 0 0 2px color-mix(in srgb, var(--plus) 55%, var(--panel)); }
+:root[data-frame="bevel"] .toolbar.cockpit .pos-split { box-shadow: 0 0 0 1px var(--plus); }
+
+/* The pane's header: the view segment, the title, whose positions, then the legend (or flow note), which gives way first. */
+.pane.positions .pos-view .seg button { padding: 0 6px; line-height: 16px; white-space: nowrap; }
+.pane.positions .pos-title { font-size: 11.5px; }
+.pane.positions .pos-groups .seg button { padding: 0 6px; line-height: 16px; }
+.pane.positions .pos-legend, .pane.positions .pos-flow-note { flex: 1 1 0; }
+.pane.positions .pos-legend .c-buy, .pos-inspector .c-buy { color: color-mix(in srgb, var(--bid) 80%, var(--text)); }
+.pane.positions .pos-legend .c-sell, .pos-inspector .c-sell { color: color-mix(in srgb, var(--ask) 80%, var(--text)); }
+/* The outline's and the fill's swatches (the mock's): a bar's shape in the muted colour, before what each counts. */
+.pane.positions .pos-sw { display: inline-block; width: 12px; height: 8px; margin: 0 4px 0 12px; vertical-align: -1px; border-radius: 1px; box-sizing: border-box; }
+.pane.positions .pos-sw.outline { border: 1px solid var(--muted); }
+.pane.positions .pos-sw.fill { background: var(--muted); }
+/* Today's blocks' swatch, dashed as they are drawn, before today's note where the plot had no room for it. */
+.pane.positions .pos-sw.today { border: 1px dashed var(--muted); margin-left: 16px; }
+
+/* The inspector of a pinned block: a box over the pane beside its block, in the top layer like the hover card. */
+.pos-inspector { position: fixed; inset: 0 auto auto 0; margin: 0; width: 262px; padding: 8px 10px 7px; overflow: visible; border: 1px solid var(--muted);
+  background: var(--panel); color: var(--text); font: 11px/15px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 2px 2px 0 rgba(0, 0, 0, .2); pointer-events: auto; }
+.pos-inspector:not(.on) { display: none; }
+.pos-inspector { cursor: grab; touch-action: none; user-select: none; }
+.pos-inspector .pi-time { font-weight: 600; font-size: 12px; }
+.pos-inspector .pi-lead { margin-top: 2px; }
+.pos-inspector .pi-muted { color: var(--muted); font-weight: 400; }
+.pos-inspector .pi-table { width: 100%; margin-top: 6px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pos-inspector .pi-table th, .pos-inspector .pi-table td { padding: 1px 0; text-align: right; white-space: nowrap; }
+.pos-inspector .pi-table thead th { color: var(--muted); font-weight: 400; font-size: 10px; }
+.pos-inspector .pi-table tbody th { text-align: left; font-weight: 600; }
+.pos-inspector .pi-note { margin-top: 5px; color: var(--muted); font-size: 10.5px; line-height: 14px; }
+.pos-inspector .pi-sub { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 10.5px; }
+.pos-inspector .pi-hist { display: block; margin-top: 3px; }
+.pos-inspector .pi-now { margin-top: 2px; font-size: 10.5px; }
+.pos-inspector .pi-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 10px; }
+.pos-inspector .pi-foot button { padding: 1px 8px; font-size: 11px; }
+
+/* The positions in the Range panel (range-card.ts), first in it and set apart by Plus's own rule. Sides are the book's pair, the longs left. */
+.pos-range { margin: 2px 0 14px; padding: 8px 10px 10px; border: 1px solid color-mix(in srgb, var(--plus) 45%, var(--line)); border-top: 3px solid var(--plus); background: color-mix(in srgb, var(--plus) 4%, transparent); font-size: 12px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.pos-range header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; font-size: 13px; }
+/* The choice of traders as the pane's header has it, at the heading's end (a line of its own where the words need it). */
+.pos-range header .seg { margin-left: auto; }
+.panel .pos-range header .seg button { padding: 0 6px; line-height: 16px; }
+.pos-range p { margin: 0; }
+.pos-range .buy { --side: var(--bid); }
+.pos-range .sell { --side: var(--ask); }
+.pos-range .pr-when { color: var(--muted); font-size: 11px; }
+.pos-range .pr-verdict { margin: 8px 0 8px; font-size: 16px; line-height: 1.3; font-weight: 700; }
+.pos-range :is(.pr-verdict, .pr-ends, .pr-heldrow > span, .pr-say, .pr-avg b):is(.buy, .sell), .pos-range .pr-ends :is(.buy, .sell), .pos-range .pr-avg:is(.buy, .sell) b { color: color-mix(in srgb, var(--side) 82%, var(--text)); }
+:root .panel .pos-range h4 { margin: 14px 0 5px; }
+.pos-range .pr-line { margin-bottom: 5px; }
+.pos-range .pr-avg { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin: 0; }
+.pos-range .pr-avg b { font-weight: 600; }
+.pos-range .pr-avg span { color: var(--muted); }
+.pos-range .pr-split { margin: 5px 0; }
+.pos-range .pr-ends { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: baseline; }
+.pos-range .pr-ends span:last-child { text-align: right; }
+.pos-range .pr-ends .label { font-size: 11px; text-align: center; }
+.pos-range .pr-ends .label:not(.buy, .sell) { color: var(--muted); }
+.pos-range .pr-split.strong :is(.buy, .sell) { font-weight: 650; }
+.pos-range .pr-bar { position: relative; display: flex; height: 9px; margin-top: 2px; }
+.pos-range .pr-bar i { background: var(--side); }
+.pos-range .pr-bar .buy { flex: 0 0 var(--share); }
+.pos-range .pr-bar .sell { flex: 1 1 0; }
+.pos-range .pr-bar.none { opacity: .25; }
+.pos-range .pr-bar.none i { background: var(--muted); }
+.pos-range .pr-bar::after, .pos-range .pr-railbox::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--text); pointer-events: none; }
+.pos-range .pr-bar i:hover { filter: brightness(1.12); }
+.pos-range .pr-heldrow { margin: 3px 0; }
+.pos-range .pr-heldrow > span { font-weight: 600; }
+.pos-range .pr-held { width: var(--seen); height: 9px; box-sizing: border-box; border: 1px solid var(--side); }
+.pos-range .pr-held i { display: block; width: var(--open); height: 100%; background: var(--side); }
+/* The rail: all the value, its largest positions cut out of it. A piece's gap is inside its width, so the half's tick stays true. */
+.pos-range .pr-railbox { position: relative; margin: 6px 0 4px; }
+.pos-range .pr-rail { display: flex; height: 16px; background: color-mix(in srgb, var(--text) 12%, transparent); outline-offset: 3px; }
+.pos-range .pr-rail i { flex: 0 0 auto; box-sizing: border-box; border-right: 1px solid var(--panel); background: var(--side) padding-box; transition: opacity .16s ease-out; }
+.pos-range .pr-rail i.more { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 45%, transparent) 0 2px, transparent 2px 5px) padding-box; }
+.pos-range .pr-rail:is(.play, .one) i:not(.on) { opacity: .3; }
+.pos-range .pr-say { min-height: 1.45em; color: var(--muted); font-size: 11.5px; }
+/* The average entries by price: a row lights its dots; the close is a line across at its own height. */
+.pos-range .pr-entries { position: relative; margin: 8px 0; }
+.pos-range .pr-entry { display: grid; grid-template-columns: 52px 1fr 1fr; align-items: center; height: 15px; }
+.pos-range .pr-entry:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.pos-range .pr-entry .price { color: var(--muted); font-size: 10.5px; }
+.pos-range .pr-entry .half { display: flex; height: 11px; }
+.pos-range .pr-entry .half:nth-child(2) { justify-content: flex-end; border-right: 1px solid var(--muted); }
+.pos-range .pr-entry i { background: var(--side); }
+.pos-range .pr-entry i.buy { width: var(--l); }
+.pos-range .pr-entry i.sell { width: var(--s); }
+.pos-range .pr-close { position: absolute; left: 52px; right: 0; top: var(--y); border-top: 1px dashed var(--text); pointer-events: none; }
+.pos-range .pr-close span { position: absolute; right: 0; bottom: 1px; padding: 0 3px; background: var(--panel); font-size: 10.5px; line-height: 13px; }
+@media (prefers-reduced-motion: reduce) { .pos-range .pr-rail i { transition: none; } }
+
+/* Trader groups (groups-panel.ts). One grid, so every track stands under the ruler; no gap between the rows, so the shaded usual range is one
+   band from the ruler down. */
+.gf-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.gf-by { color: var(--muted); }
+.gf-seg button { display: inline-flex; align-items: center; gap: 6px; }
+.gf-seg svg { flex: none; fill: currentColor; }
+.gf-say { min-height: 46px; margin: 14px 0 10px; }
+.panel .gf-say p { margin: 0; }
+.gf-who { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 13px; line-height: 18px; }
+.gf-who svg { flex: none; fill: var(--text); }
+.gf-when { margin-left: auto; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.gf-did { color: var(--text); font-size: 17px; font-weight: 700; line-height: 1.35; }
+.gf-did.gf-buy { color: color-mix(in srgb, var(--bid) 88%, var(--text)); }
+.gf-did.gf-sell { color: color-mix(in srgb, var(--ask) 88%, var(--text)); }
+.gf-note { color: var(--text); font-size: 13px; line-height: 1.45; text-wrap: balance; }
+.gf-list { display: grid; grid-template-columns: 28px auto minmax(120px, 1fr) 46px; column-gap: 8px; }
+.gf-ruler, .gf-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.gf-ruler { height: 24px; font-size: 11.5px; font-weight: 650; }
+.gf-pick { grid-column: 1 / 3; align-self: center; padding-left: 8px; color: var(--muted); font-weight: 500; }
+.gf-ruler > .gf-track { grid-column: 3; }
+.gf-track { position: relative; display: block; min-width: 0; }
+.gf-zone { position: absolute; left: 25%; width: 50%; top: 0; bottom: 0; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.gf-ruler .gf-zone { display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 4px 4px 0 0; color: var(--muted); font-weight: 500; }
+.gf-end { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; white-space: nowrap; }
+.gf-end.gf-sell { right: calc(75% + 6px); color: color-mix(in srgb, var(--ask) 82%, var(--text)); }
+.gf-end.gf-buy { left: calc(75% + 6px); color: color-mix(in srgb, var(--bid) 82%, var(--text)); }
+:root .panel button.gf-row { width: 100%; min-height: 33px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+:root .panel button.gf-row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+:root .panel button.gf-row.on { background: color-mix(in srgb, var(--plus) 13%, transparent); box-shadow: inset 3px 0 0 var(--plus); }
+:root .panel button.gf-row:focus-visible { outline: 2px solid var(--ui); outline-offset: -2px; }
+.gf-row > * { align-self: center; }
+.gf-row > .gf-track { align-self: stretch; }
+.gf-mark { display: flex; justify-content: flex-end; }
+.gf-mark svg { fill: color-mix(in srgb, var(--text) 72%, var(--panel)); }
+.gf-row.on .gf-mark svg { fill: var(--text); }
+.gf-name { white-space: nowrap; }
+.gf-row.on .gf-name { font-weight: 650; }
+.gf-row > .gf-track::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted); }
+.gf-bar { position: absolute; top: 50%; height: 14px; margin-top: -7px; opacity: .45; }
+.gf-bar.gf-buy { left: 50%; background: var(--bid); transform-origin: left; }
+.gf-bar.gf-sell { right: 50%; background: var(--ask); transform-origin: right; }
+.gf-bar.gf-out { height: 18px; margin-top: -9px; opacity: 1; }
+.gf-bar.gf-out.gf-buy { clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%); }
+.gf-bar.gf-out.gf-sell { clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%); }
+.gf-times { padding-right: 6px; color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gf-times.gf-bold { font-size: 14px; font-weight: 750; }
+.gf-times.gf-bold.gf-buy { color: color-mix(in srgb, var(--bid) 82%, var(--text)); }
+.gf-times.gf-bold.gf-sell { color: color-mix(in srgb, var(--ask) 82%, var(--text)); }
+@media (pointer: coarse) { :root .panel button.gf-row { min-height: 42px; } }
+
+/* "Who closed?" in the Range panel's positions card (range-card.ts): steady min-height while loading so nothing shifts under the pointer. */
+.pos-range .pr-wc { margin-top: 12px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent); min-height: 128px; box-sizing: border-box; }
+.pos-range .pr-wc-loading { display: flex; align-items: center; }
+:root .panel .pos-range .pr-wc h4 { margin: 0 0 4px; }
+.pos-range .pr-wc-total { margin: 0 0 6px; font-weight: 650; }
+.pos-range .pr-wc-total.pr-wc-buy { color: color-mix(in srgb, var(--bid) 82%, var(--text)); }
+.pos-range .pr-wc-total.pr-wc-sell { color: color-mix(in srgb, var(--ask) 82%, var(--text)); }
+.pos-range .pr-wc-list { display: grid; grid-template-columns: auto minmax(50px, 1fr) auto auto; align-items: center; gap: 4px 8px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.pos-range .pr-wc-row { display: contents; }
+.pos-range .pr-wc-name { color: var(--text); font-size: 11.5px; line-height: 18px; white-space: nowrap; }
+.pos-range .pr-wc-bar { display: block; height: 8px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.pos-range .pr-wc-fill { display: block; height: 100%; }
+.pos-range .pr-wc-fresh .pr-wc-fill { animation: pr-wc-fill 600ms cubic-bezier(0.2, 0.7, 0.2, 1); transform-origin: left; }
+@keyframes pr-wc-fill { from { transform: scaleX(0); } }
+.pos-range .pr-wc-fill.pr-wc-buy { background: var(--bid); }
+.pos-range .pr-wc-fill.pr-wc-sell { background: var(--ask); }
+.pos-range .pr-wc-amt { color: var(--text); font-size: 11.5px; text-align: right; white-space: nowrap; }
+.pos-range .pr-wc-usual { color: var(--muted); font-size: 11px; text-align: right; white-space: nowrap; }
+.pos-range .pr-wc-by { float: right; color: var(--muted); font-size: 11px; font-weight: 400; }
+.pos-range .pr-wc-usual.pr-wc-bold { color: var(--text); font-weight: 700; }
+.pos-range .pr-wc-note, .pos-range .pr-wc-span { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.pos-range .pr-wc-span { margin-left: 8px; font-weight: 400; white-space: nowrap; }
+.gf-names { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; cursor: pointer; }
+.gf-names input { margin: 1px 0 0; flex: none; }
+.gf-names b { font-weight: 600; }
+.gf-names-why { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px; line-height: 1.35; }

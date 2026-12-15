@@ -1,0 +1,11 @@
+.memory-candidate-review { max-height: 78vh; overflow-y: auto; }
+.memory-candidate-sources { border: 1px solid var(--border); border-radius: 8px; padding: 12px; max-height: 38vh; overflow-y: auto; }
+.memory-candidate-source { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.memory-candidate-source:last-child { border-bottom: 0; }
+.memory-candidate-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.memory-candidate-confirm { display: flex; align-items: flex-start; gap: 8px; }
+.memory-candidate-card { border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.memory-candidate-card h3 { margin: 0 0 8px; }
+.memory-candidate-card blockquote { margin: 12px 0; padding: 8px 12px; border-left: 3px solid var(--border); }
+.memory-candidate-card .deep-actions { margin-top: 12px; }
+.memory-candidate-launch { padding: 6px 12px; }

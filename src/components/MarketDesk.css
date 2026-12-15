@@ -1,0 +1,72 @@
+@media(min-width:761px){.app:has(.workspace-view:not([hidden])) .app-topbar{height:40px;min-height:40px;padding-inline:16px}}
+.app .workspace-view .market-tabs{height:39px;padding-inline:10px;overflow-x:auto;scrollbar-width:thin}
+.workspace-view .market-tabs>button{min-width:92px;font-size:12px}
+.workspace-view .market-tabs>.add-tab{min-width:30px}
+.venue-selector,.venue-selector [role=group],.market-desk>header,.desk-mid,.desk-flow>div,.desk-stats{display:flex;align-items:center}
+.venue-selector{margin-left:auto;gap:8px;flex-shrink:0;white-space:nowrap}
+.venue-selector select,.market-desk select,.venue-selector button,.market-desk button{background:transparent;color:var(--text-body);border:1px solid var(--border);width:auto;padding:3px 7px;border-radius:4px;font:inherit;font-size:12px;cursor:pointer}
+.venue-selector select,.market-desk select{background:var(--surface,#fff);height:26px}
+.venue-selector [role=group]{border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.venue-selector button{border:0;border-radius:0;padding-inline:10px}
+.venue-selector button[aria-pressed=true],.market-desk button:hover{background:var(--surface-active,#e0efe8);color:var(--text-accent,#21644b)}
+.venue-selector button:disabled,.pro-workspace button:disabled{opacity:.43;cursor:default}
+.workspace.pro-workspace.desk-open{grid-template-columns:minmax(0,1fr) clamp(292px,23vw,390px)}
+.pro-workspace .chart-toolbar{padding:4px 12px;gap:4px 8px;min-height:44px}
+.pro-workspace .chart-layout-bar{padding:3px 12px;min-height:32px;flex-shrink:0}
+.pro-workspace .timeframes button,.pro-workspace .indicator-toolbar button{min-height:26px;padding:4px 6px}
+.pro-workspace .chart-utilities{margin-left:auto}
+.pro-workspace .chart-utilities .icon-btn{width:30px;min-width:30px;min-height:30px;height:30px}
+.pro-workspace .quote-line{min-height:56px;padding:6px 14px;gap:8px 14px;line-height:1.35;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--border)}
+.pro-workspace .quote-line>strong{font-size:22px}
+.pro-workspace .quote-line>div{gap:2px}
+.pro-workspace .indicator-toolbar{padding:3px 12px;min-height:35px}
+.pro-workspace .assistant-header{min-height:44px;height:44px}
+.pro-workspace .chat-welcome{padding:10px 16px}
+.pro-workspace .suggestions button{min-height:38px;padding:9px 12px}
+.pro-workspace .market-quality.desk-quality{margin:0 0 0 auto;border:0;padding:0;font-size:12px;line-height:1.5;background:transparent;color:var(--text-muted);min-width:0}
+.pro-workspace .market-quality.desk-quality summary{cursor:pointer;color:inherit;padding:0;min-height:0;font-size:12px;white-space:normal;text-align:right;font-variant-numeric:tabular-nums}
+.desk-quality summary span{white-space:nowrap;display:inline-block;margin-left:9px}
+.desk-quality summary .online,.market-desk .buy,.market-desk .bids span:first-of-type{color:var(--green,#078768)}
+.desk-quality[open]{flex-basis:100%}
+.chart-layout-bar:has(.desk-quality[open]){flex-wrap:wrap}
+.desk-quality dl{display:grid;grid-template-columns:auto 1fr;margin-block:6px;gap:4px 12px;text-align:left}
+.desk-quality dd{margin:0;text-align:right;color:var(--text-body)}
+.market-desk{display:flex;flex-direction:column;min-width:0;min-height:0;overflow-y:auto;border-left:1px solid var(--border);background:var(--surface,#fff);font-size:12px;line-height:1.45;scrollbar-width:thin;color:var(--text-body);font-variant-numeric:tabular-nums}
+.market-desk>header{flex:none;gap:8px;min-height:36px;padding:5px 12px;border-bottom:1px solid var(--border)}
+.market-desk>header strong{font-size:13px;color:var(--text-heading)}
+.market-desk>header select{margin-left:auto}
+.market-desk>header span,.market-desk .headings,.desk-mid span,.desk-flow span,.desk-stats span,.desk-missing{color:var(--text-muted)}
+.desk-row{position:relative;display:grid;grid-template-columns:1.08fr 1fr 1fr;gap:4px;align-items:center;flex:none;min-height:20px;padding-inline:12px;text-align:right;font-family:Consolas,'SFMono-Regular',monospace}
+.desk-row.headings{min-height:27px;font:inherit;font-size:11px}
+.desk-row span{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desk-row span:first-of-type{text-align:left}
+.desk-row i{position:absolute;inset:1px 0 1px auto;opacity:.15;background:var(--green,#078768);pointer-events:none}
+.desk-row i.cut{border-left:3px double var(--text-heading)}
+.desk-row.asks i{background:var(--red,#d34d60)}
+.market-desk .sell,.market-desk .asks span:first-of-type{color:var(--red,#c53a52)}
+.desk-row:not(.headings):hover{background:var(--surface-soft,#f3f6f5)}
+.desk-book{flex:none}
+.desk-mid,.desk-flow>div{justify-content:space-between;gap:6px}
+.desk-mid{padding:6px 12px;margin-block:3px;background:var(--surface-soft,#f3f6f5)}
+.desk-mid strong{font:600 17px/1.35 Consolas,monospace}
+.desk-flow{padding:8px 12px 10px;flex:none}
+.desk-flow .desk-track{gap:2px;height:4px;margin-top:6px;background:var(--border)}
+.desk-track i{height:100%;background:var(--green,#078768)}
+.desk-track i+i{flex:1;background:var(--red,#d34d60)}
+.desk-stats{flex:none;gap:12px;justify-content:space-between;padding:8px 12px;border-block:1px solid var(--border);background:var(--surface-soft,#f3f6f5)}
+.desk-stats>div:last-child{text-align:right}
+.desk-stats b{display:block;font:600 13px/1.7 Consolas,monospace;color:var(--text-heading)}
+.desk-tape{flex:1;overflow:auto;scrollbar-width:thin;min-height:90px}
+.desk-missing{padding:26px 0;text-align:center}
+@media(max-width:1050px){.pro-workspace .quote-line>div{padding-left:6px}.pro-workspace .quote-line{gap:7px}.pro-workspace .chart-toolbar{flex-wrap:wrap}}
+@media(max-width:800px){
+ .market-desk{border-left:0;border-top:1px solid var(--border);flex:none}
+ .market-desk .desk-tape{min-height:200px;max-height:280px}
+ .app .workspace-view .market-tabs{height:auto;min-height:40px;gap:0;flex-wrap:wrap;overflow:visible}
+ .workspace-view .market-tabs>button{min-width:72px;min-height:35px}
+ .venue-selector{margin:0 4px;padding-block:5px;flex:1 0 auto;justify-content:space-between}
+ .pro-workspace .chart-layout-bar{gap:6px;flex-wrap:wrap}
+ .pro-workspace .chart-utilities{gap:2px}
+ .pro-workspace .chart-workspace .chart-container{flex-basis:clamp(330px,51dvh,580px)}
+ .desk-row{min-height:23px}
+}

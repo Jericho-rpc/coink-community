@@ -1,0 +1,3 @@
+Adapted from [Flowsurface indicator-engine, intrinsic.rs](https://github.com/flowsurface-rs/flowsurface/blob/9b4a79fc827454598037c982be064e0cd1e5319b/indicator-engine/src/intrinsic.rs#L1788), Apache-2.0 (see [Cargo.toml](https://github.com/flowsurface-rs/flowsurface/blob/9b4a79fc827454598037c982be064e0cd1e5319b/indicator-engine/Cargo.toml) and LICENSE).
+
+`anchored-vwap.ts` ports `eval_anchored_vwap` and UTC day/week/month reset semantics to TypeScript. The original interpreter, Rust desktop UI and trading features are not bundled. Coink supplies HLC3, base volume and the UTC candle calendar. A partial anchor window falls back to the separately labelled sample VWAP.

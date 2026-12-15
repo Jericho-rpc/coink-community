@@ -1,0 +1,12 @@
+.coink-order-flow-workspace{position:relative;flex:1;min-width:0;min-height:0;display:flex;background:#050506}
+.coink-order-flow-workspace iframe{display:block;border:0;width:100%;flex:1;min-height:0;background:#050506}
+.map-source-dialog{margin:auto;background:#141416;color:#e6e6ea;border:1px solid #343438;border-radius:14px;max-width:min(410px,94vw);padding:16px 18px;white-space:normal;font-size:13px;box-shadow:0 20px 70px #0009}
+.map-source-dialog::backdrop{background:#0009}
+.map-source-dialog header,.map-source-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.map-source-dialog p{margin:12px 0;color:#b1b1bb;line-height:1.6}
+.map-source-dialog [role=alert]{color:#ffb468}
+.map-source-dialog footer{margin-top:20px;justify-content:flex-end}
+.app .map-source-dialog button{padding:5px 10px;background:#222225;border:1px solid #35353a;color:#e4e4e8;border-radius:7px}
+.coink-order-flow-workspace>p{position:absolute;top:14px;left:14px;right:14px;padding:12px;color:#f5f5f7;background:#141416;border-radius:6px;z-index:1}
+.coink-order-flow-workspace>p>button{margin-left:8px;padding:2px 8px;border:1px solid #68686e;border-radius:4px}
+@media(max-width:640px){.coink-order-flow-workspace{min-height:calc(100dvh - 46px)}}

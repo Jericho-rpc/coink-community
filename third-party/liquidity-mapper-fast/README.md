@@ -1,0 +1,11 @@
+# LiquidityMapperFast in Coink
+
+[Source revision 61e78a150d7456faed98c956a5b602c947d0141d](https://github.com/Karlheinzniebuhr/LiquidityMapperFast/tree/61e78a150d7456faed98c956a5b602c947d0141d), MIT, copyright 2026 Karl. The original license is in `LICENSE` and the browser bundle's `/order-flow-assets/licenses.txt`.
+
+Coink runs the original application in its own frame at `/liquidity/index.html`. This directory contains the complete upstream `src/` tree, including the feeds worker, compiled WASM, heatmap, flow, price levels, historical imports, local Node data plane and SQLite recorders. The included [upstream README](UPSTREAM.md) describes the standalone project; its separate development tooling, CI and hosted services are not part of this integration.
+
+Coink keeps the six control groups, panes, splitters and chart layers. It maps the six workspace themes, adds the Coink watermark and data credit, overlays auto drawings in the chart's coordinates and attaches a live imbalance study to the ladder. The embedded workspace handles product navigation, language and theme controls. The hosted data permission checks remain in place.
+
+The browser worker connects the original venue families and adds Gate, HTX, Kraken and KuCoin through the Order Flow Screener adapters. The BTC defaults cover 11 exchanges / 19 markets. Coverage depends on listings, network and browser restrictions. Book, accepted trade, open-interest and liquidation events are shared with optional studies without starting duplicate exchange clients. The additional adapters supply live feeds; not all have native historical candles. The original fallback can display a reference series; Coink labels it and excludes it from live chart analysis. `scripts/build-liquidity.mjs` uses the original lockfile and build config. The optional Community recorder packages the original Node server and `ws` for private installation, with its own upstream BTC feed set. It does not create historical Hyperliquid liquidation-level snapshots.
+
+Data: [liquiditymapper.com](https://liquiditymapper.com/). The hosted recording and Hyperliquid levels services have [separate data terms](https://liquiditymapper.com/terms/#data-credit). The price-level snapshots use MarketLens and HyperTracker. Service availability and paid data access are controlled by their operators.

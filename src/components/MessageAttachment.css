@@ -1,0 +1,7 @@
+.message-attachment{margin:12px 0;border:1px solid var(--border);border-radius:8px;padding:10px;max-width:100%;font-size:12px;overflow-wrap:anywhere}
+.message-attachment summary{cursor:pointer;display:flex;align-items:center;gap:6px;list-style:none}
+.message-attachment summary::before{content:'▸';color:var(--muted)}.message-attachment[open] summary::before{content:'▾'}
+.message-attachment img{display:block;max-width:100%;max-height:360px;object-fit:contain;margin:12px auto;border-radius:4px}
+.message-attachment pre{white-space:pre-wrap;max-height:300px;overflow:auto;font:inherit;line-height:1.7;margin:12px 0}
+.message-attachment>a,.message-attachment>button{display:inline-flex;align-items:center;gap:6px;color:inherit;margin-top:8px}
+.attachment-scope{font-size:12px;line-height:1.7;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:9px;margin:8px 0;overflow-wrap:anywhere}.attachment-scope p{margin:4px 0}.attachment-scope strong{color:var(--text)}

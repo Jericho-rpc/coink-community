@@ -1,0 +1,225 @@
+@font-face{font-family:Geist;src:url('../third-party/order-flow-screener/assets/fonts/Geist-Medium.ttf') format('truetype');font-weight:400 600;font-display:swap}
+@font-face{font-family:Geist;src:url('../third-party/order-flow-screener/assets/fonts/Geist-Bold.ttf') format('truetype');font-weight:700 900;font-display:swap}
+.app {font-family:Geist,system-ui,'Microsoft YaHei',sans-serif;--sidebar:164px}
+.app.sidebar-collapsed {--sidebar:64px}
+.app.guest-app{--sidebar:0px;grid-template-columns:minmax(0,1fr)}
+.app.guest-app .main{grid-column:1;width:100%;margin:0}
+.guest-brand,.guest-login{display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none;flex:none}
+.guest-brand{padding:0 4px}
+.app .coink-bar .theme-switch{background:var(--surface-soft);color:var(--text-body);width:auto;max-width:100px;min-height:28px;cursor:pointer}
+.app .main>.management-page{width:100%;max-width:none;margin:0;padding:12px;flex:1;background:var(--page-bg);font-variant-numeric:tabular-nums;color:var(--text-body)}
+.app .management-page .page-heading{min-height:40px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 10px}
+.app .management-page .page-heading h1{margin:0;font-size:16px;line-height:1.35;letter-spacing:0;color:var(--text-heading)}
+.app .management-page .page-heading p{font-size:12px;margin-top:5px;color:var(--text-muted)}
+.app .management-page :is(.button,.deep-tabs button),.app .map-source-dialog button{min-height:30px;padding:5px 10px;line-height:1.4;font-size:12px;border-radius:7px;background:linear-gradient(#ffffff08,transparent),var(--surface-soft);color:var(--text-heading);border:1px solid var(--outline)}
+.app .management-page .button.small{min-height:25px;padding:3px 8px;font-size:11px}
+.app .management-page .button.primary{background:var(--terminal-primary);color:var(--terminal-inverse);border-color:transparent}
+.app .management-page .button:not(:disabled):hover{border-color:var(--border-emphasis)}
+.app .management-page :is(.deep-tabs button.selected,.button[aria-pressed=true]){background:var(--surface-active);border-color:var(--border-emphasis)}
+.app .management-page :is(.table-wrap,.deep-flow,.deep-job,.deep-message,.deep-detail,.deep-list,.stats-grid),.terminal-inbox>nav,.terminal-positions>aside,.terminal-inbox>.terminal-empty{border:1px solid var(--border);background:var(--surface);border-radius:10px;box-shadow:inset 0 1px #ffffff06}
+.app .management-page .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:0;padding:10px 0;margin:0 0 10px;background:linear-gradient(#ffffff06,transparent),var(--surface)}
+.app .stats-grid .stat{min-height:0;padding:4px 16px;border-radius:0;border:0;border-right:1px solid var(--border);background:none;gap:5px}
+.app .stats-grid .stat:last-child{border:0}.app .stat>strong{font:600 18px/1.4 Geist,system-ui,sans-serif;letter-spacing:0}.app .stat>span{font-size:11px;color:var(--text-muted)}
+.app .ledger-brief{display:flex;gap:10px;flex-wrap:wrap;color:var(--text-muted);font-size:12px;margin:10px 2px}
+.app .ledger-brief b{color:var(--text-warning)}.app .ledger-brief details{margin-left:auto;text-align:right;max-width:460px;line-height:1.6}
+.app .management-page summary{cursor:pointer}
+.app .management-page :is(.page-heading,.section-toolbar,.deep-tabs,.deep-actions){gap:8px;flex-wrap:wrap}
+.app .management-page :is(input:not([type=checkbox],[type=radio],[type=file],[type=range]),select,textarea,.search-field),.app .modal :is(input:not([type=checkbox],[type=radio],[type=file],[type=range]),select,textarea){border:1px solid var(--border);background:var(--surface-soft);color:var(--text-body);box-shadow:inset 0 1px 2px #0001;border-radius:7px;font:inherit;font-size:12px}
+.app .management-page .search-field input{border:0;background:none;box-shadow:none}
+.app .management-page :is(input,select,textarea):focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+.app .management-page :is(.dev-section,.dev-summary>div,.news-card,.deep-card,.session-card,.strategy-card,.report-card){border:1px solid var(--border);background:linear-gradient(#ffffff04,transparent 58px),var(--surface);border-radius:10px;color:var(--text-body)}
+.app .management-page :is(h2,h3){font-size:14px;letter-spacing:0;color:var(--text-heading)}
+.app .management-page :is(.empty,.deep-empty,.news-loading,.dev-empty),.app .feature-loading{color:var(--text-muted);font-size:12px}
+.app .management-page .deep-flow{color:var(--text-muted);font-size:12px;line-height:1.6;padding:10px 12px}
+.app .management-page .filter-tabs{background:var(--surface-soft);border-radius:8px;padding:3px;border:1px solid var(--border)}
+.app .management-page .filter-tabs button.active{color:var(--text-heading);background:var(--surface-active);box-shadow:inset 0 0 0 1px var(--border-emphasis);border-radius:6px}
+.terminal-inbox,.terminal-positions{display:grid;grid-template-columns:minmax(205px,24%) minmax(0,1fr);align-items:stretch;gap:9px;margin:10px 0;min-height:clamp(240px,55vh,740px)}
+.terminal-positions{grid-template-columns:minmax(0,1fr) minmax(230px,20%)}
+.terminal-positions .table-wrap{overflow:auto;margin:0}.terminal-positions aside{padding:16px;overflow-wrap:anywhere}
+.terminal-positions aside h3,.terminal-inbox .deep-message h3{font-size:14px;margin:0 0 14px}
+.terminal-positions aside dt{margin:14px 0 4px;color:var(--text-muted);font-size:11px}.terminal-positions aside dd{margin:0 0 12px}
+.terminal-positions .position-label{font-size:12px;font-weight:600;padding:0;color:var(--text-heading)}
+.app .management-page table :is(th,td){background:transparent;font-size:12px;white-space:nowrap;border-color:var(--border);padding:10px 12px}
+.app .management-page table th{background:var(--surface-soft);color:var(--text-muted);font-weight:500}
+.app .terminal-positions tbody tr{cursor:pointer}.app .terminal-positions tbody tr:hover,.terminal-inbox nav button:hover{background:var(--surface-soft)}
+.app .terminal-positions tbody tr.chosen,.terminal-inbox nav button[aria-current=true]{background:var(--surface-active);box-shadow:inset 2px 0 var(--accent)}
+.terminal-inbox nav{overflow:auto;max-height:calc(100dvh - 176px)}
+.terminal-inbox nav button{display:grid;gap:6px;text-align:left;width:100%;padding:14px;color:var(--text-heading);border-bottom:1px solid var(--border);border-radius:0}
+.terminal-inbox nav button strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px}.terminal-inbox nav button small{font-size:11px;color:var(--text-muted)}
+.terminal-inbox nav button i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:6px}
+.terminal-inbox nav p,.terminal-empty{font-size:12px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--text-muted);padding:24px;min-height:140px}
+.app .terminal-inbox .deep-message{min-width:0;overflow-wrap:anywhere;padding:20px}
+@media(max-width:850px){.terminal-positions,.terminal-inbox{grid-template-columns:100%;min-height:0}.terminal-inbox nav{max-height:28vh}.app .main>.management-page{padding:8px}.app .ledger-brief details{margin-left:0;text-align:left}.app .management-page .stats-grid{grid-template-columns:1fr 1fr}.app .stats-grid .stat{padding:8px}.app .stat>strong{font-size:14px}}
+.coink-tabs button[aria-pressed=true]{background:linear-gradient(180deg,#ffffff10,transparent),var(--surface-active);border-color:var(--outline);color:var(--text-heading)}
+.coink-tabs button:disabled{opacity:.5;cursor:default}
+.app .coink-bar .coink-tabs button{padding:5px 10px;line-height:17px}
+.app .coink-bar .coink-tabs button[aria-pressed]{border-color:var(--border);background:var(--surface)}
+.app .coink-bar .coink-tabs button[aria-pressed=true]{background:var(--surface-active);border-color:var(--border-emphasis);color:var(--text-heading);box-shadow:inset 0 -2px var(--accent)}
+.app .coink-bar .coink-tabs button:enabled:hover{background:var(--surface-soft);color:var(--text-heading)}
+.app .coink-bar .coink-tabs button[aria-current]{margin-right:6px;font-weight:600}
+.app .coink-bar .coink-tabs{padding-block:2px;scrollbar-width:thin;scrollbar-color:var(--outline) transparent}
+.app .terminal-workspace,.app .terminal-host{min-width:0;min-height:0;overflow:hidden;flex:1}
+.app .terminal-host{display:flex;flex-direction:column;background:var(--page-bg);position:relative}
+.app .pro-workspace{position:relative}
+.app .pro-workspace:not(.terminal-workspace)>.terminal-host{position:absolute;inset:0;visibility:hidden;pointer-events:none}
+.app .terminal-workspace .flow-tools[hidden]{display:none}
+.flow-tools>.tool-heading{display:flex;flex:none;align-items:center;justify-content:space-between;padding:3px 8px 3px 12px;font-weight:600;font-size:12px;background:var(--surface-soft);border-bottom:1px solid var(--border)}
+.app .coink-tabs>button,.app .coink-tabs>span{flex:none}
+.app .terminal-workspace{position:relative;isolation:isolate}
+.app .terminal-workspace.workspace-expanded{grid-template-columns:minmax(0,1fr)}
+.app .terminal-workspace .flow-tools,.app .terminal-workspace .added-studies{display:flex;flex-direction:column;position:relative;inset:auto;background:var(--surface);border-top:1px solid var(--border-emphasis);min-height:0;min-width:0;overflow:hidden}
+.app .terminal-host{container-type:inline-size}
+.app .terminal-workspace .flow-tools{flex:0 0 clamp(204px,32dvh,395px)}
+.app .terminal-workspace:has(>.added-studies){grid-template-rows:minmax(460px,1fr) minmax(300px,42%);overflow:auto}
+.app .terminal-workspace:has(>.added-studies):has(.flow-tools:not([hidden])){grid-template-rows:minmax(680px,1fr) minmax(300px,42%)}
+.app .terminal-workspace>.added-studies{grid-area:2/1/3/2;height:100%;overflow:auto}
+.app .terminal-workspace>.assistant-panel{grid-area:1/2/-1/3}
+@container (min-width:1500px){
+  .terminal-host:has(>.flow-tools:not([hidden])):not(:has(>.flow-tools~.flow-tools))>.coink-order-flow-workspace{margin-right:clamp(460px,27cqw,660px)}
+  .app .terminal-workspace .terminal-host:not(:has(>.flow-tools~.flow-tools))>.flow-tools:not([hidden]){position:absolute;inset:0 0 0 auto;width:clamp(460px,27cqw,660px);border-left:1px solid var(--border);border-top:0}
+}
+@media(width < 761px),(max-height:760px){
+  .app .terminal-workspace:has(.flow-tools:not([hidden]),.added-studies){overflow:auto}
+  .app .terminal-workspace .terminal-host:has(>.flow-tools:not([hidden])){overflow:auto;flex-shrink:0}
+  .app .terminal-workspace .terminal-host:has(>.flow-tools:not([hidden]))>.coink-order-flow-workspace{min-height:490px}
+  .app .terminal-workspace>.added-studies{flex:0 0 380px}
+}
+.app .terminal-workspace .added-studies .chart-container{min-height:250px}
+.app .terminal-workspace .added-studies .chart-container.multi-mode{flex:1 1 0;min-height:0;overflow:auto}
+.app .terminal-workspace .added-studies .chart-layout-bar{position:sticky;top:0;background:var(--surface-soft);z-index:17;gap:6px}
+.added-studies .chart-layout-bar>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.app .terminal-workspace .added-studies .chart-container:not(.multi-mode)>.mc-panel>.mc-main{min-height:0}
+.app .terminal-workspace .mc-tools{overflow:auto;scrollbar-width:thin}
+.app .terminal-workspace .mc-tools .mc-tool{flex:none}
+.app .terminal-workspace .main-indicator-controls{--text:var(--text-body);--bg:var(--surface);--primary:var(--text-blue);--border:var(--outline)}
+.app .terminal-workspace .main-indicator-controls>summary{min-height:26px;padding:5px 10px}
+.app .terminal-workspace .assistant-panel{background:var(--surface);min-width:0}
+.app .terminal-workspace .flow-tools .coink-order-flow-workspace{min-height:0}
+.venue-comparison>div{overflow:auto;min-height:0;font-variant-numeric:tabular-nums}
+.venue-comparison table{width:100%;min-width:540px;border-spacing:0;border-collapse:collapse;white-space:nowrap}
+.venue-comparison caption{padding:7px 12px;text-align:left;font-size:12px;background:var(--surface-soft);color:var(--text-heading)}
+.venue-comparison :is(th,td){position:relative;font-size:11px;text-align:right;padding:7px 9px;border-bottom:1px solid var(--border)}
+.venue-comparison th{font-weight:500;color:var(--text-muted)}.venue-comparison :is(th,td):first-child{text-align:left}
+.venue-comparison td i{position:absolute;opacity:.22;left:0;bottom:3px;top:3px;background:var(--accent);border-radius:3px}
+.venue-comparison img{vertical-align:middle;margin-right:5px}
+.venue-comparison .venue-muted{color:var(--text-muted)}.venue-comparison .venue-muted img{filter:grayscale(1);opacity:.65}
+.app .terminal-workspace .assistant-header{background:var(--surface-soft);border-bottom:1px solid var(--border)}
+.app .terminal-host .coink-order-flow-workspace{height:auto;min-height:0}
+.app .coink-order-flow-workspace,.app .coink-order-flow-workspace iframe{background:var(--surface)}
+.terminal-stats{display:flex;align-items:center;gap:0;overflow-x:auto;font-size:11px;flex:none;border-block:1px solid var(--border);background:linear-gradient(#ffffff06,transparent),var(--surface);padding:6px 0;color:var(--text-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.terminal-stats>div{padding:0 14px;display:grid;align-items:center;grid-template-columns:1fr auto;gap:2px 10px;flex:1 0 auto;border-left:1px solid var(--border)}
+.terminal-stats label{padding:0 14px}.terminal-stats strong{font-size:13px;color:var(--text-heading);grid-column:1}
+.terminal-stats svg{width:86px;height:24px;grid-column:2;grid-row:1/3;fill:none;stroke:var(--accent);stroke-width:1.4}
+.terminal-stats select{width:auto;min-height:24px;padding:2px 6px;color:var(--text-heading);background:var(--surface-active);border:1px solid var(--border);border-radius:5px;font-size:11px}
+@media(width < 761px){
+  .app .terminal-workspace{display:flex;align-items:stretch;flex-direction:column}
+  /* Keep sticky chart controls and canvas overlays inside their own panels,
+     below the mobile research drawer, even when the chart itself scrolls. */
+  .app .terminal-workspace:not([data-modular])>:is(.terminal-host,.added-studies){isolation:isolate}
+  .app .terminal-workspace>.assistant-panel{position:fixed;inset:42px 0 0 auto;width:min(100%,390px);height:auto;min-height:0;z-index:9}
+  .coink-bar .notifications{display:none}
+  .app .coink-bar .theme-switch{flex:none;min-width:69px;padding-inline:5px}
+  .coink-rail+.main .coink-tabs{scrollbar-width:thin}
+  .app .coink-bar #coink-history-switch button{padding:4px}
+}
+.app .coink-rail {padding:0 8px}
+.coink-rail .brand {height:52px;min-height:52px}
+.app .brand img{flex:none;display:block}.app .local-avatar.coink-cat{overflow:hidden;position:relative;outline:1px solid var(--border-emphasis)}
+.coink-cat img{position:absolute;max-width:none;width:300%;height:300%;left:-126%;top:-23%}
+:root[data-theme=light] .brand img,:root[data-theme=light] .wire-public>header a img{filter:invert(1)}
+.coink-rail .new-task {background:linear-gradient(#ffffff0d,transparent),var(--surface-soft,#f7f7f8);color:var(--text-heading,#222);border:1px solid var(--outline,#ddd);border-radius:10px;min-height:36px}
+.coink-rail nav button,.coink-rail .sidebar-bottom>button {border:1px solid transparent;color:var(--text-muted,#666);border-radius:9px;min-height:38px;font-size:13px}
+.sidebar-collapsed .coink-rail nav button {flex-flow:column;gap:4px;min-height:50px;font-size:11px}
+.sidebar-collapsed .coink-rail nav button>span {display:inline}
+:lang(en) .sidebar-collapsed .coink-rail nav button {font-size:9px}
+.app .coink-bar {height:42px;min-height:42px;padding:0 12px;gap:10px;justify-content:flex-start;background:var(--surface-sidebar,#fff)}
+.coink-bar .topbar-right {margin-left:auto;gap:8px;flex:none}
+#coink-history-switch>.switch-language svg{display:none}
+.coink-toolbar{display:flex;flex:1;min-width:0;align-items:center;gap:4px}
+.app .coink-toolbar .coink-tabs{flex:1;scrollbar-width:none;overscroll-behavior-x:contain}
+.coink-scroll{display:flex;gap:2px;flex:none}
+.coink-scroll button{display:grid;place-items:center;height:28px;width:24px;border-radius:6px;color:var(--text-body);background:var(--surface-soft);border:1px solid var(--border)}
+.coink-scroll button:disabled{opacity:.35;cursor:default}.coink-scroll button:enabled:hover{border-color:var(--border-emphasis)}
+.app .modal{background:var(--surface);color:var(--text-body);border:1px solid var(--border-emphasis);border-radius:12px;font:13px/1.5 Geist,system-ui,'Microsoft YaHei',sans-serif}
+.app .modal>header{padding:13px 18px;border-bottom:1px solid var(--border);background:linear-gradient(#ffffff06,transparent),var(--surface-soft)}
+.app .modal :is(h2,h3){color:var(--text-heading);letter-spacing:0}.app .modal>header h2{font-size:15px}
+.app .modal :is(.form-footer,.deep-actions,.form-row){gap:8px;flex-wrap:wrap}
+.app .modal :is(.field,.form-grid>*,fieldset){min-width:0}.app .modal .field :is(select,input,textarea){max-width:100%}
+.app .modal .button{min-height:30px;padding:6px 12px;border:1px solid var(--border);border-radius:7px;color:var(--text-heading);background:var(--surface-soft);font-size:12px;line-height:1.4;white-space:normal}
+.app .modal .button.primary:not(.danger){background:var(--terminal-primary);color:var(--terminal-inverse)}
+.app .modal .button:enabled:hover{border-color:var(--border-emphasis)}
+.app .modal :is(.deep-callout,.note,.engine-options>button){border-radius:8px;border-color:var(--border);background:var(--surface-soft);color:var(--text-muted);font-size:12px}
+.app .modal .engine-options>button.selected{border-color:var(--accent);background:var(--surface-active);color:var(--text-heading)}
+.coink-tabs {min-width:0;display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none}
+.coink-tabs button,.switch-language {white-space:nowrap;padding:5px 12px;min-height:29px;color:var(--text-muted,#555);border:1px solid transparent;font:inherit;font-size:12px;border-radius:8px}
+.coink-tabs button:hover,.coink-bar .switch-language:hover {color:var(--text-heading,#111);background:var(--surface-soft,#eee)}
+.coink-tabs button[aria-current],.app .coink-rail nav button.active {color:var(--text-heading,#111);border-color:var(--border,#ccc);background:linear-gradient(180deg,#ffffff14,#fff0),var(--surface-soft,#eee);box-shadow:inset 0 1px #ffffff0a}
+.coink-bar .switch-language {font-size:11px;padding:4px 8px;border-color:var(--border,#ddd);font-weight:600}
+:root[data-theme=dark] .app .main {background:var(--page-bg)}
+:root[data-theme=dark] .app .workspace-view {background:var(--surface)}
+:root[data-theme=dark] .app :is(.market-tabs,.indicator-toolbar,.chart-layout-switch) {background:linear-gradient(#ffffff05,transparent),var(--surface)}
+@media(max-width:1000px){.app .coink-rail nav button>span {display:inline}.app:not(.sidebar-collapsed) .coink-rail nav button {justify-content:flex-start;padding-left:12px}}
+@media(width < 761px){
+  .coink-scroll button{width:20px}.coink-toolbar{gap:2px}
+  .app .coink-bar {padding-inline:6px;gap:4px}
+  .app .coink-bar .topbar-right {gap:2px}
+  .app .coink-bar .coink-tabs button {padding:5px 8px}
+  .app .coink-rail {width:176px}
+  .app.mobile-nav-open .coink-rail nav button {flex-direction:row;justify-content:flex-start;gap:10px;min-height:42px;font-size:13px;padding-left:15px}
+  .app.mobile-nav-open .coink-rail :is(.sidebar-bottom>button>span,.new-task>span,.brand>div) {display:inline}
+  .app.mobile-nav-open .coink-rail .collapse-button {display:none}
+  .app .coink-order-flow-workspace {height:calc(100dvh - 42px);min-height:380px}
+}
+@media(max-width:540px){
+  .app .modal .form-grid{grid-template-columns:minmax(0,1fr)}.app .modal .form-grid>*{grid-column:auto}.app .modal .form-footer{display:flex;flex-wrap:wrap}
+  #coink-history-switch>.switch-language svg{display:block}
+  #coink-history-switch>.switch-language span{display:none}
+  .app .coink-bar .coink-tabs button{padding-inline:6px}
+  .app .coink-bar .coink-tabs{scroll-snap-type:x proximity}
+  .app .coink-bar .coink-tabs>button,.app .coink-bar .coink-tabs>span{scroll-snap-align:start}
+}
+/* The research switch stays reachable while the market controls scroll. */
+.app .coink-bar .topbar-right {align-items:center}
+.app .coink-bar .topbar-right>span:empty {display:none}
+.app .coink-bar #coink-analysis-switch button {display:inline-flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap;padding:0 10px;height:30px;font-size:12px;font-weight:600;border-radius:7px;color:var(--text-heading);background:var(--surface-soft);border:1px solid var(--outline)}
+.app .coink-bar #coink-analysis-switch button[aria-pressed=true],.app .coink-bar #coink-analysis-switch button:hover {color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--border));background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.app .coink-bar .coink-tabs:has(#coink-modules){gap:5px}
+.app .coink-bar .coink-tabs:has(#coink-modules) button[aria-pressed=false]:enabled {color:var(--text-body);background:var(--surface-soft)}
+.app .coink-bar .coink-tabs:has(#coink-modules) button[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 40%,var(--border));background:color-mix(in srgb,var(--accent) 11%,var(--surface));color:var(--accent);box-shadow:none}
+.app .coink-bar .coink-tabs:has(#coink-modules) button:enabled:hover{border-color:var(--border-emphasis);background:var(--surface-active)}
+@media(min-width:1480px){
+  .app .coink-bar .coink-tabs:has(#coink-modules) button {padding-inline:clamp(10px,calc(2vw - 20px),23px);font-size:13px}
+  .app .coink-bar .coink-tabs:has(#coink-modules) {gap:clamp(5px,.45vw,11px)}
+  .app .coink-bar .coink-tabs:has(#coink-modules)>:is(button[aria-pressed],#coink-levels:not(:empty)){flex:1 0 auto}
+  .app .coink-bar #coink-levels:not(:empty){display:flex}
+  .app .coink-bar #coink-levels button{flex:1}
+}
+/* Keep the toolbar + desk in one viewport. Stacked feeds scroll inside the
+   terminal host, independently of the research column and its composer. */
+@media(max-width:800px){
+  .app .main:has(.workspace-view:not([hidden]) .terminal-workspace){height:100dvh;min-height:0}
+}
+@media(min-width:761px){
+  .app .terminal-workspace:not([data-modular]):has(>.added-studies)>.assistant-panel{position:sticky;top:0;align-self:start;height:calc(100dvh - 40px);min-height:0}
+}
+@media(min-width:761px) and (max-width:800px){
+  .app .workspace-view .terminal-workspace .terminal-host>.coink-order-flow-workspace{min-height:0}
+  .app .workspace-view .workspace.terminal-workspace:not([data-modular]){display:grid;grid-template-columns:minmax(0,1fr) 345px}
+  .app .workspace-view .workspace.terminal-workspace.workspace-expanded:not([data-modular]){grid-template-columns:minmax(0,1fr)}
+  .app .workspace-view .terminal-workspace .assistant-panel{height:auto;min-height:0}
+}
+@media(width < 761px){
+  .app .coink-bar #coink-analysis-switch button{padding-inline:6px}
+  .app .coink-bar #coink-analysis-switch svg {display:none}
+  .app .coink-bar .mobile-menu {min-width:28px;width:28px}
+}
+@media(max-width:480px){
+  .app .coink-bar .theme-switch {width:72px;font-size:11px;padding-inline:2px}
+  .app .coink-bar .theme-switch:lang(en) {width:80px}
+  .app .coink-bar .coink-tabs button {font-size:11px}
+  .app .coink-bar .switch-language{padding-inline:5px}
+  .app .coink-bar .coink-scroll button {width:21px;height:30px}
+  .app .coink-bar #coink-analysis-switch button{font-size:11px;min-width:38px}
+  .app .coink-bar #coink-analysis-switch button>span{display:none}
+  .app .coink-bar #coink-analysis-switch button::after{content:'AI'}
+}

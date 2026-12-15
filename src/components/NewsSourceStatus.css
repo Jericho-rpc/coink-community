@@ -1,0 +1,1 @@
+.news-feed-status{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.news-feed-status>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border:1px solid var(--border);border-radius:6px;padding:9px 12px;font-size:12px;background:var(--surface)}.news-feed-status small{color:var(--text-muted);font-size:12px}.news-feed-stale>span{color:var(--text-warning,#aa884f)}

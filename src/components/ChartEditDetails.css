@@ -1,0 +1,11 @@
+.chart-edit-details{margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:12px;line-height:1.6}
+.chart-edit-details summary{cursor:pointer;font-weight:600}
+.chart-edit-details p{margin:8px 0}
+.chart-edit-details li{margin:8px 0;overflow-wrap:anywhere}
+.chart-edit-details code{font-size:11px;overflow-wrap:anywhere;white-space:normal}
+.chart-edit-details li details>code{display:block}
+.chart-edit-table{max-width:100%;overflow-x:auto}
+.chart-edit-table table{width:100%;min-width:580px;border-collapse:collapse;text-align:left}
+.chart-edit-table caption{text-align:left;padding:8px 0}
+.chart-edit-table th,.chart-edit-table td{padding:8px;border:1px solid var(--border);vertical-align:top;max-width:260px;overflow-wrap:anywhere}
+.chart-edit-table td>span,.chart-edit-table td>strong{display:block}

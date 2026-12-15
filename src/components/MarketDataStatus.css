@@ -1,0 +1,4 @@
+.data-badge.is-stale{color:var(--text-warning,#946a24);background:var(--warning-soft,#fff5dd)}
+.data-badge.is-stale i{background:currentColor;animation:none}
+.market-connection-status{flex-wrap:wrap;gap:5px 12px}
+.market-connection-status small{color:inherit;font-size:11px}

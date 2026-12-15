@@ -1,0 +1,167 @@
+/**
+ * The +PnL positions' files as the levels service serves them (hlm-levels `positions.rs`, 2026-12-02; its README, "The positions pane"),
+ * checked at the boundary: every route answers a pass of Plus's level alone (`ent` 10 or more), `private, no-store`.
+ *
+ * - `positions-index.json`: `{v, coin, days, today}`, the sealed days held (`YYYY-MM-DD`) and today's day (null before the first snapshot).
+ * - `positions/<D>.json` and `positions-today.json`: `{v, coin, day, anchor:{asOf, createdAt, fetchedAt}, blocks}`, per 6-hour UTC block
+ *   (four, or the blocks begun so far today), per side (`long`, `short`) and group (`all`, `profitable`, `losing`): `open` (opened in the
+ *   block and still open at the anchor), `usd` (their value at the anchor, whole dollars), `seen` (first sightings recorded with their open
+ *   time in the block, open or not) and `unlabelled` (open at the anchor with no first sighting: in `all`, the same number in every cell).
+ * - `positions-dots/<D>.json` and `positions-dots-today.json` (gzip-encoded, the browser decodes them): `{v, coin, day, anchor, row, rows}`,
+ *   a row per position still open at the anchor, `[openTimeMin, entryPrice, usd, side, group]`, `entryPrice` null where the file had none,
+ *   `group` one of `profitable`, `losing`, `other`, `unlabelled`.
+ *
+ * `openTime` is HyperTracker's moment of detection, shared by every position it found then (some 55 a day, a median 24 minutes apart): a day's
+ * dots stand in some 55 columns, which is the data's own precision, so nothing here spreads them.
+ */
+
+export const POSITIONS_FORMAT = 1;
+export const DAY_MS = 86_400_000;
+/** The blocks a day is counted in (the service's `BLOCK_MS`). */
+export const BLOCK_MS = 6 * 3_600_000;
+export const BLOCKS_A_DAY = 4;
+/** The rows a dots file is read for at most (a day measured 6,100 to 6,800; the service keeps 250,000 positions of a snapshot). */
+export const MAX_DOTS = 250_000;
+/** The days an index is read for at most, the newest (some three years; a view asks for a month at most, the service retires older days). */
+export const INDEX_DAYS_MAX = 1_100;
+/** An open time or a snapshot before 2024 is no position's (the service leaves such rows out too). */
+const TIME_FLOOR_MS = 1_704_067_200_000;
+const OPEN_FLOOR_MIN = TIME_FLOOR_MS / 60_000;
+/** The last moment a snapshot can have, the end of 9999: past the dates a browser can write (finite or not), the inspector would throw on it. */
+const TIME_CEILING_MS = 253_402_300_799_999;
+
+export type PositionsSide = 'long' | 'short';
+/** A dot's group as the file names it: first seen in a +PnL band, a −PnL band, neither, or with no first sighting. */
+export type DotGroup = 'profitable' | 'losing' | 'other' | 'unlabelled';
+/** The dot groups as small codes, for the typed arrays. */
+export const DOT_GROUP: Readonly<Record<DotGroup, number>> = { profitable: 1, losing: 2, other: 3, unlabelled: 4 };
+
+export interface Anchor { asOf: number; createdAt: number; fetchedAt: number }
+export interface Cell { open: number; usd: number; seen: number; unlabelled: number }
+export interface SideCells { all: Cell; profitable: Cell; losing: Cell }
+export interface PositionsBlock { start: number; long: SideCells; short: SideCells }
+export interface PositionsDay { day: string; dayStart: number; anchor: Anchor; blocks: PositionsBlock[] }
+export interface PositionsIndex { days: string[]; today: string | null }
+/**
+ * A dots file as columns, in time order: the open time (ms), the entry price, the value at the anchor, the side (1 long, -1 short) and the
+ * group's code (`DOT_GROUP`). `skipped` counts the rows that could not be placed (no entry price, or not a row of the format).
+ */
+export interface PositionsDots {
+  day: string; dayStart: number; anchor: Anchor; n: number;
+  t: Float64Array; price: Float64Array; usd: Float64Array; side: Int8Array; group: Uint8Array;
+  skipped: number;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const count = (v: unknown): v is number => finite(v) && v >= 0 && Math.floor(v) === v;
+
+/** The start of a UTC day named `YYYY-MM-DD`, or null for anything else (`2026-02-30` included). */
+export function dayStartOf(day: unknown): number | null {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const at = Date.parse(`${day}T00:00:00Z`);
+  return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === day ? at : null;
+}
+/** The `YYYY-MM-DD` of the UTC day `t` falls in. */
+export const dayText = (t: number): string => new Date(Math.floor(t / DAY_MS) * DAY_MS).toISOString().slice(0, 10);
+
+/** A snapshot's time: a number from 2024 to the end of 9999, so every date written of it can be written. */
+const snapshotTime = (v: unknown): v is number => finite(v) && v >= TIME_FLOOR_MS && v <= TIME_CEILING_MS;
+function anchorOf(v: unknown): Anchor | null {
+  if (!isObject(v)) return null;
+  const { asOf, createdAt, fetchedAt } = v;
+  return snapshotTime(asOf) && snapshotTime(createdAt) && snapshotTime(fetchedAt) ? { asOf, createdAt, fetchedAt } : null;
+}
+/** Whether two anchors name one snapshot (today's totals and dots are taken only as a pair of one snapshot). */
+export const sameAnchor = (a: Anchor, b: Anchor): boolean => a.asOf === b.asOf && a.createdAt === b.createdAt && a.fetchedAt === b.fetchedAt;
+
+function cellOf(v: unknown): Cell | null {
+  if (!isObject(v)) return null;
+  const { open, usd, seen, unlabelled } = v;
+  return count(open) && finite(usd) && usd >= 0 && count(seen) && count(unlabelled) ? { open, usd, seen, unlabelled } : null;
+}
+function sideOf(v: unknown): SideCells | null {
+  if (!isObject(v)) return null;
+  const all = cellOf(v.all), profitable = cellOf(v.profitable), losing = cellOf(v.losing);
+  return all && profitable && losing ? { all, profitable, losing } : null;
+}
+function head(v: unknown): { day: string; dayStart: number; anchor: Anchor } | null {
+  if (!isObject(v) || v.v !== POSITIONS_FORMAT || typeof v.coin !== 'string') return null;
+  const dayStart = dayStartOf(v.day), anchor = anchorOf(v.anchor);
+  return dayStart !== null && anchor ? { day: v.day as string, dayStart, anchor } : null;
+}
+
+/** The index, or null for anything that is not one. A day named twice, or not a day, is left out; past `INDEX_DAYS_MAX` days, the oldest. */
+export function parseIndex(body: unknown): PositionsIndex | null {
+  if (!isObject(body) || body.v !== POSITIONS_FORMAT || typeof body.coin !== 'string' || !Array.isArray(body.days)) return null;
+  const days = [...new Set(body.days.filter((d): d is string => dayStartOf(d) !== null))].sort().slice(-INDEX_DAYS_MAX);
+  const today = body.today === null || body.today === undefined ? null : dayStartOf(body.today) !== null ? body.today as string : undefined;
+  return today === undefined ? null : { days, today };
+}
+
+/**
+ * A day file (a sealed day's or today's), or null for anything that is not one: every block on the day's 6-hour grid, once, each with both
+ * sides and the three groups' four counts. Today's file has the blocks begun so far.
+ */
+export function parseDay(body: unknown): PositionsDay | null {
+  const h = head(body);
+  if (!h || !isObject(body) || !Array.isArray(body.blocks) || body.blocks.length > BLOCKS_A_DAY) return null;
+  const blocks: PositionsBlock[] = [], seen = new Set<number>();
+  for (const b of body.blocks) {
+    if (!isObject(b) || !finite(b.start)) return null;
+    const offset = b.start - h.dayStart;
+    if (offset < 0 || offset >= DAY_MS || offset % BLOCK_MS !== 0 || seen.has(b.start)) return null;
+    const long = sideOf(b.long), short = sideOf(b.short);
+    if (!long || !short) return null;
+    seen.add(b.start);
+    blocks.push({ start: b.start, long, short });
+  }
+  blocks.sort((a, b) => a.start - b.start);
+  return { ...h, blocks };
+}
+
+const DOT_FIELDS = ['openTimeMin', 'entryPrice', 'usd', 'side', 'group'] as const;
+
+/**
+ * A dots file as columns in time order, or null for anything that is not one (no `row` naming the five fields, more rows than `MAX_DOTS`).
+ * A row that cannot be placed (no entry price, a side or group the format has not, a recorded opening minute outside the file's UTC day) is
+ * counted in `skipped`, never drawn. The fields are read by the names `row` gives, in whatever order it gives them.
+ */
+export function parseDots(body: unknown): PositionsDots | null {
+  const h = head(body);
+  if (!h || !isObject(body) || !Array.isArray(body.row) || !Array.isArray(body.rows) || body.rows.length > MAX_DOTS) return null;
+  const names = body.row as unknown[];
+  const at = DOT_FIELDS.map(name => names.indexOf(name));
+  if (at.some(i => i < 0)) return null;
+  const [ti, pi, ui, si, gi] = at as [number, number, number, number, number];
+  const rows = body.rows as unknown[], total = rows.length;
+  const t = new Float64Array(total), price = new Float64Array(total), usd = new Float64Array(total), side = new Int8Array(total), group = new Uint8Array(total);
+  // A dot belongs to its file's UTC day: its recorded opening minute within [dayStart, dayStart + 1 day) (one stamped at the next midnight
+  // would stand in the next day's blocks and histogram).
+  const firstMinute = Math.max(OPEN_FLOOR_MIN, h.dayStart / 60_000), endMinute = (h.dayStart + DAY_MS) / 60_000;
+  let n = 0, sorted = true;
+  for (const row of rows) {
+    if (!Array.isArray(row)) continue;
+    const minute = row[ti], p = row[pi], value = row[ui], s = row[si], g = row[gi];
+    if (!finite(minute) || Math.floor(minute) !== minute || minute < firstMinute || minute >= endMinute || !finite(p) || p <= 0 || !finite(value) || value < 0) continue;
+    if (s !== 'long' && s !== 'short') continue;
+    const code = typeof g === 'string' && Object.hasOwn(DOT_GROUP, g) ? DOT_GROUP[g as DotGroup] : 0;
+    if (!code) continue;
+    t[n] = minute * 60_000; price[n] = p; usd[n] = value; side[n] = s === 'long' ? 1 : -1; group[n] = code;
+    if (n > 0 && t[n]! < t[n - 1]!) sorted = false;
+    n++;
+  }
+  const dots: PositionsDots = { ...h, n, t, price, usd, side, group, skipped: total - n };
+  if (!sorted) return sortDots(dots);
+  // The columns as long as the dots kept, not the rows read: what the memory budget counts (n) is what is held. A copy only when rows were
+  // left out (slice, not subarray, so the longer buffer goes).
+  const fit = <A extends Float64Array | Int8Array | Uint8Array>(a: A): A => (n < total ? a.slice(0, n) as A : a);
+  return { ...dots, t: fit(t), price: fit(price), usd: fit(usd), side: fit(side), group: fit(group) };
+}
+
+/** The same dots in time order (the service writes them so; a file that is not is put in order rather than drawn wrongly). */
+function sortDots(d: PositionsDots): PositionsDots {
+  const order = Array.from({ length: d.n }, (_, i) => i).sort((a, b) => d.t[a]! - d.t[b]!);
+  const pick = <A extends Float64Array | Int8Array | Uint8Array>(src: A, make: (n: number) => A): A => { const out = make(d.n); order.forEach((from, i) => { out[i] = src[from]!; }); return out; };
+  return { ...d, t: pick(d.t, n => new Float64Array(n)), price: pick(d.price, n => new Float64Array(n)), usd: pick(d.usd, n => new Float64Array(n)), side: pick(d.side, n => new Int8Array(n)), group: pick(d.group, n => new Uint8Array(n)) };
+}

@@ -1,0 +1,35 @@
+#coink-modules{display:inline-flex;gap:4px;align-items:center}#coink-modules:empty{display:none}
+#coink-modules button{display:inline-flex;align-items:center;gap:6px}
+#coink-modules select{margin:0;min-height:27px;height:27px;width:auto;min-width:64px;cursor:pointer;line-height:1.25;border:1px solid var(--border);border-radius:6px;padding:2px 4px;color:var(--text-body);background:var(--surface-soft);font-size:12px}
+#coink-modules .module-apply{background:var(--terminal-primary);color:var(--terminal-inverse)}
+.terminal-wire{display:flex;min-height:0;min-width:0;overflow:hidden;background:var(--page-bg)}
+.app .terminal-wire .wire{height:auto;flex:1;padding:5px;gap:4px}.terminal-wire .wire-head strong{font-size:13px}.terminal-wire .wire-head small{font-size:10px}
+.app .terminal-workspace:not([data-modular]) .terminal-host:has(>.terminal-wire){padding-right:clamp(334px,25vw,480px)}
+.app .terminal-workspace:not([data-modular]) .terminal-host>.terminal-wire{position:absolute;top:0;right:0;bottom:0;width:clamp(334px,25vw,480px);border-left:1px solid var(--border)}
+@container (min-width:1500px){
+  .app .terminal-workspace:not([data-modular]) .terminal-host:has(>.terminal-wire):not(:has(>.flow-tools~.flow-tools))>.flow-tools:not([hidden]){right:clamp(334px,25vw,480px)}
+}
+.app .terminal-workspace:not([data-modular]) .terminal-host:has(>.flow-tools~.flow-tools){overflow:auto;scrollbar-width:thin}
+.app .terminal-workspace:not([data-modular]) .terminal-host:has(>.flow-tools~.flow-tools)>.coink-order-flow-workspace{min-height:490px}
+.app .terminal-workspace:not([data-modular]) .terminal-host:has(>.flow-tools~.flow-tools)>.flow-tools{flex-basis:clamp(300px,45dvh,520px)}
+.app .terminal-workspace:not([data-modular]) .terminal-host:has(>.metals-tools){overflow:auto;scrollbar-width:thin}
+.app .terminal-workspace:not([data-modular]) .terminal-host>.metals-tools{min-height:524px}
+@container (max-width:1499px){
+  .app .terminal-workspace:not([data-modular]) .terminal-host:has(>.metals-tools)>.coink-order-flow-workspace{min-height:490px}
+}
+@media(max-width:1140px){
+  .app .terminal-workspace:not([data-modular]) .terminal-host:has(>.terminal-wire){padding:0;overflow:auto}
+  .app .terminal-workspace:not([data-modular]) .terminal-host>.terminal-wire{position:relative;inset:auto;width:auto;flex:0 0 clamp(330px,45dvh,600px)}
+  .app .terminal-workspace:not([data-modular]) .terminal-host:has(>.terminal-wire)>.coink-order-flow-workspace{min-height:530px}
+}
+.app .terminal-workspace[data-modular]{display:block;position:relative;overflow:auto;overflow-anchor:none;scrollbar-width:thin;scrollbar-gutter:stable}
+.app .terminal-workspace[data-modular] .terminal-host{display:block;position:static;container-type:normal;height:var(--board-height);overflow:visible;padding:0}
+.app .terminal-workspace[data-modular] .terminal-host>.coink-order-flow-workspace{position:absolute;inset:0 0 auto;width:100%;height:var(--board-height);margin:0;min-height:0}
+.app .terminal-workspace[data-modular] [data-tile]:not([hidden]){position:absolute!important;inset:var(--tile-y) auto auto var(--tile-x)!important;width:var(--tile-w)!important;height:var(--tile-h)!important;z-index:var(--tile-z)!important;margin:0;min-height:0;min-width:0;border:1px solid var(--border);border-radius:9px;box-sizing:border-box}
+.module-editor{position:absolute;inset:0 0 auto;z-index:100;background:color-mix(in srgb,var(--page-bg) 25%,transparent);isolation:isolate}
+.module-editor .module-handle{border:1px dashed var(--accent);background:color-mix(in srgb,var(--surface) 65%,transparent);display:flex;align-items:center;justify-content:center;cursor:grab;user-select:none;border-radius:8px;touch-action:none}
+.module-editor .module-handle>span:not(.react-resizable-handle){display:flex;gap:5px;align-items:center;font-size:13px;font-weight:600;white-space:nowrap;color:var(--text-heading);background:var(--surface);border:1px solid var(--border-emphasis);box-shadow:0 5px 20px #0002;border-radius:6px;padding:4px 8px;pointer-events:none}
+.module-editor .module-handle:hover,.module-editor .react-draggable-dragging{border-style:solid;z-index:90!important;cursor:grabbing;background:color-mix(in srgb,var(--accent) 17%,var(--surface))}
+.module-editor .react-grid-item.react-grid-placeholder{background:var(--accent);border-radius:8px}
+.module-editor .module-handle .react-resizable-handle{background-image:none;width:26px;height:26px;opacity:1}
+.module-editor .module-handle .react-resizable-handle::after{width:10px;height:10px;border-color:var(--accent)}
