@@ -89,7 +89,11 @@ export function dataMarket(app:Application,path:string,admin:(req:Request)=>bool
     issue='v'+Number(required.x402Version)+' · '+(h?'header':'body');
     if(required.x402Version!==2||typeof required.resource?.url!=='string')throw Error();
     const resource=new URL(required.resource.url,origin402);
-    issue='resource origin';if(resource.origin!==origin402||resource.username||resource.password||resource.hash)throw Error();
+    issue='resource origin';if(resource.username||resource.password||resource.hash)throw Error();
+    // The HTTPS gateway sometimes describes its own resource as http://claw402.ai.
+    // Normalize only that metadata. Neither the initial request nor proof follows a supplied URL.
+    if(resource.origin==='http://claw402.ai')resource.protocol='https:';
+    if(resource.origin!==origin402)throw Error();
     issue='resource path';if(resource.pathname!==path)throw Error();
     resource.searchParams.sort();issue='resource parameters';if(resource.href!==url)throw Error();
     const requirements=(required.accepts as Quote402['requirements'][]).find(check402);

@@ -1,4 +1,4 @@
-# Coink Community 1.4.0 · Research preview
+# Coink Community 1.4.1 · Research preview
 
 [简体中文](README.zh-CN.md) · [Research architecture](docs/v1.4.md) · [Changes](CHANGELOG.md) · [Terms and privacy](public/policies.html)
 
@@ -25,7 +25,7 @@ Open http://127.0.0.1:5173/ or use `npm run dev` for development. On Windows, af
 
 ![Data market in Chrome, illustrative catalog prices](docs/data-market-v14.jpg)
 
-The screenshot is from the Chinese interface. A catalog listing is not a checkout guarantee. The preview rejected a quote whose resource failed origin validation. Settlement and paid analysis have not been verified. No model credits or historical coverage are included.
+The screenshot is from the Chinese interface. A catalog listing is not a checkout guarantee. A live CoinAnk BTC ETF quote and cancellation were verified in Chrome. Settlement and paid analysis have not been verified. No model credits or historical coverage are included.
 
 ## Development and license
 

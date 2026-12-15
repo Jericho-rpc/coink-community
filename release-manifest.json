@@ -1,8 +1,8 @@
 {
   "product": "Coink",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "edition": "community",
-  "generatedAt": "2026-12-15T23:11:18.264Z",
+  "generatedAt": "2026-12-15T23:39:39.435Z",
   "license": "MIT",
   "licenseSelected": true,
   "files": [
@@ -16,7 +16,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "ba08255fdfbea989e5688df397fcf3cb085a7344429f9e7b605294e6cc252005"
+      "sha256": "cd862f32c6d5c525ea6f016284399fdc683e28eac372df4b159737680b4fb2c0"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -40,11 +40,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "b098aaa77968c66ba9c3b556234b25c3c983f45dd9eed8bc1220a8aef056e1c6"
+      "sha256": "cc72ef2d9d36a718a4ee1e8a0c4a1b697879010d58a42a268b988ac425226c50"
     },
     {
       "path": "README.zh-CN.md",
-      "sha256": "ff14a71d33eb085415f1696fe01cd97b13f859c07bb42b945e6fb7a5aa8d1f39"
+      "sha256": "ae2135235339b6ba610ccf54aef49e7c8824b8ff88eea450eebe6aee6a17f3e4"
     },
     {
       "path": "SECURITY.md",
@@ -84,11 +84,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "e3ac69f53429cb2f870afcaab7fe24f3ddccdd6b33746e6d8ed029ffc3ae38cb"
+      "sha256": "39ba4e634a8ddee05b3f057150463b25dc53fde5f73250d0950cde3e786477c9"
     },
     {
       "path": "package.json",
-      "sha256": "b90194b95a58fec4a8fe456aabf73aa535503efd7042abfa4dfce6cf79c84e5a"
+      "sha256": "65324bfcb1efd53ba605773bc7cd057b5d4d7582e37ab0afa7b4721f9c5437bd"
     },
     {
       "path": "public/coink-cat.jpeg",
@@ -664,7 +664,7 @@
     },
     {
       "path": "server/data-market.ts",
-      "sha256": "f8744de68ffca03095ee96728bcfb4ea9fe1719a46b860242e6469118f204c18"
+      "sha256": "fcabb4f3ca08d7054020ffa12f9410a87bf700176139f937a5fa6d22b1748110"
     },
     {
       "path": "server/deep-runtime.ts",

@@ -1,4 +1,4 @@
-# Coink 社区版 1.4.0 · 研究体验版
+# Coink 社区版 1.4.1 · 研究体验版
 
 [English](README.md) · [开发与部署](docs/v1.4.md) · [隐私及免责声明](public/policies.html)
 
@@ -25,6 +25,6 @@ npm start
 
 ![Chrome 数据市场实测，标价以供应商最新报价为准](docs/data-market-v14.jpg)
 
-体验版已在 Chrome 读取目录；实测有报价未通过资源来源校验，已拦截。尚未验证链上结算、付费资料分析和真实模型端到端流程。安装不含模型额度，历史可用范围随数据来源变化。
+体验版已在 Chrome 读取目录，验证 CoinAnk 美国 BTC ETF 列表的实时报价与取消。尚未验证链上结算、付费资料分析和真实模型端到端流程。安装不含模型额度，历史可用范围随数据来源变化。
 
 MIT 适用社区版自身代码。第三方软件及数据另有条款，参阅 [第三方声明](THIRD_PARTY_NOTICES.md)。[Data: liquiditymapper.com](https://liquiditymapper.com/)。
