@@ -1,4 +1,5 @@
 import { TIMEFRAMES } from './hub.ts';
+import {installDeckMenus} from './coink-decks.ts';
 import { PALETTES, THEME_ORDER, paletteOf, themeKey } from './theme.ts';
 import { loadCustomThemes, registerCustomThemes } from './custom-themes.ts';
 import { buildThemeEditor, newThemeEditorState } from './theme-editor.ts';
@@ -426,6 +427,7 @@ export class Toolbar {
   #fitted: BarFit | null = null; #fittedOrder = ''; #deckBreaks: HTMLElement[] = []; #fitFrame = 0;
   /** The full bar's decks in their own order (the one row's); in rows they stand in `ROWS_ORDER` (bar-fit.ts). */
   #decks: HTMLElement[] = [];
+  #menus?: ReturnType<typeof installDeckMenus>;
   /** The controls given a span by #alignDecks, so that it can be taken back when they leave their deck. */
   #spanned: HTMLElement[] = [];
   /** Settings' "Keep screen on" switch (only where the browser can hold the screen awake). */
@@ -938,6 +940,8 @@ export class Toolbar {
   placePositions(button: HTMLElement | null): void { this.#positions = button; this.#arrange(); }
 
   #arrange(): void {
+    this.#menus?.dispose();
+    this.#menus = undefined;
     this.#recenter.classList.toggle('map-recenter', !compactBar() && this.#mapHost !== null);
     if (!compactBar()) {
       this.#sheet?.close();
@@ -976,6 +980,7 @@ export class Toolbar {
       const notices = host ? this.#statusNotices : null;
       notices?.replaceChildren(this.#update.root);
       this.root.replaceChildren(...this.#decks, this.#expand, this.#coinNotice, this.#invite.root, ...(notices ? [] : [this.#update.root]));
+      if (window.name.startsWith('coink-map:')) this.#menus = installDeckMenus(this.root, this.#decks);
       this.#fit();
       return;
     }
@@ -1001,6 +1006,7 @@ export class Toolbar {
    * proportions. Nothing is written when the answer is the one already applied, so a bar that has not changed does not move.
    */
   #fit(): void {
+    if (this.#menus) return;
     const bar = this.root;
     // A bar folded away has no decks to measure (they are not laid out): its fit stays, and is right again the moment it unfolds.
     if (!bar.classList.contains('cockpit') || !bar.isConnected || bar.classList.contains('collapsed') || document.body.hasAttribute('data-coink-grid')) return;
@@ -1191,6 +1197,8 @@ export class Toolbar {
       this.#syncMarketHealth(state);
     }
     setValue(this.#market, state.marketId);
+    this.#menus?.update('market', this.#market.selectedOptions[0]?.text ?? '');
+    this.#menus?.update('time', state.timeframe);
     [...this.#timeframes.children].forEach(b => { if (b !== this.#chartType) b.classList.toggle('on', b.textContent === state.timeframe); });
     // Lit while the price is drawn, as the timeframe in use is; its drawing is the type's, kept while the price is hidden.
     const priceShown = state.show.candles, look = `${state.chartType}|${priceShown}`;
@@ -1251,6 +1259,7 @@ export class Toolbar {
     }
     const shown = heatmapSourceOf(state);
     setValue(this.#source, shown);
+    this.#menus?.update('heat', this.#source.selectedOptions[0]?.text ?? '');
     const venues = [...new Set(books.map(b => b.venue))];
     this.#drawn = new Set(venues); this.#showIdle(this.#drawn);
     this.#venueList = venues;

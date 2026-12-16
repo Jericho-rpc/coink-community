@@ -50,8 +50,14 @@ type Props={initial:MapSelection;theme:string;auto:boolean;market:Market|null;
 export default function LiquidityMap({initial,theme,auto,market,frame,onFrame,sendRef,onRemote,stream,capture,compare}:Props) {
   const [personal,setPersonal]=useState(false);
   const [hosted,setHosted]=useState(()=>{try{return getScopedItem('coink:hosted-levels')!=='0'}catch{return false}});
+  const [pendingLayer,waitForLayer]=useState(''),[layerNotice,notifyLayer]=useState('');
+  const pendingRequest=useRef('');
+  useEffect(()=>{pendingRequest.current='';waitForLayer('');notifyLayer('');if(frame?.id)sendRef.current('getLayers')},[frame?.id,frame?.interval,frame?.replay,sendRef]);
+  useEffect(()=>{if(!pendingLayer)return;const timeout=window.setTimeout(()=>{pendingRequest.current='';waitForLayer('');notifyLayer('timeout');sendRef.current('getLayers')},4500);return()=>clearTimeout(timeout)},[pendingLayer,sendRef]);
+  const [layers,setLayers]=useState({levels:false,history:false});
   const levelsSlot=document.getElementById('coink-levels');
   const lang=useLanguage(),t=useText();
+  const language=useRef(lang);language.current=lang;
   const community=__COINK_BUILD_EDITION__==='community'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname);
   const remote=community&&personal;
   const ref=useRef<HTMLIFrameElement>(null);
@@ -83,9 +89,12 @@ export default function LiquidityMap({initial,theme,auto,market,frame,onFrame,se
     if(!remote)timeout=window.setTimeout(()=>fail(true),25000);
     function receive(e:MessageEvent){
       if(remote || !el?.contentWindow || e.source!==el.contentWindow || e.origin!==origin || owner!==requestWorkspaceId() || e.data?.channel!==TERMINAL_CHANNEL)return;
-      if(e.data.action==='ready'){clearTimeout(timeout);fail(false);send('theme',{theme:latest.current.theme});send('capture',{enabled:latest.current.capture});send('compare',{enabled:latest.current.compare});}
+      if(e.data.action==='ready'){clearTimeout(timeout);fail(false);send('language',{lang:language.current});send('getLayers',{});send('theme',{theme:latest.current.theme});send('capture',{enabled:latest.current.capture});send('compare',{enabled:latest.current.compare});}
+      if(e.data.action==='terminal-ack'&&pendingRequest.current&&pendingRequest.current===e.data.requestId){pendingRequest.current='';waitForLayer('');notifyLayer(e.data.ok?'':'failed')}
+      if(e.data.action==='layers'&&e.data.key===latest.current.frame?.id+'|'+latest.current.frame?.interval)setLayers({levels:!!e.data.levels,history:!!e.data.history});
+      if(e.data.action==='language-error')notifyLayer('language');
       if(e.data.action==='events'&&latest.current.capture)stream.current(e.data.batch);
-      if((e.data.action==='inspected'||e.data.action==='collected'||e.data.action==='picked')&&e.data.key===latest.current.frame?.id+'|'+latest.current.frame?.interval)
+      if((e.data.action==='drawing-picked'||e.data.action==='terminal-ack'||e.data.action==='inspected'||e.data.action==='collected'||e.data.action==='picked')&&e.data.key===latest.current.frame?.id+'|'+latest.current.frame?.interval)
         window.dispatchEvent(new CustomEvent('coink:study-result',{detail:e.data}));
       if(e.data.action==='leave'){clearTimeout(expiry);latest.current.onFrame();}
       const f=e.data.frame;
@@ -100,7 +109,10 @@ export default function LiquidityMap({initial,theme,auto,market,frame,onFrame,se
     window.addEventListener('message',receive);
     el.src=(remote?MAP_TUNNEL+'/':MAP_ENTRY)+'?'+params;
     return ()=>{clearTimeout(expiry);clearTimeout(timeout);window.removeEventListener('message',receive);sendRef.current=()=>{};};
-  },[remote,lang,attempt,sendRef,hosted]);
+  },[remote,attempt,sendRef,hosted]);
+  useEffect(()=>sendRef.current('language',{lang}),[lang,sendRef]);
+  const layer=(action:string,enabled:boolean)=>{if(!frame||pendingRequest.current)return;pendingRequest.current=crypto.randomUUID();waitForLayer(action);notifyLayer('');sendRef.current(action,{enabled,requestId:pendingRequest.current,key:frame.id+'|'+frame.interval})};
+  const unavailable=!frame||frame.replay||!hosted||frame.base!=='BTC';
   useEffect(()=>sendRef.current('theme',{theme}),[theme,sendRef]);
   useEffect(()=>sendRef.current('capture',{enabled:capture}),[capture,sendRef]);
   useEffect(()=>sendRef.current('compare',{enabled:compare}),[compare,sendRef]);
@@ -114,12 +126,16 @@ export default function LiquidityMap({initial,theme,auto,market,frame,onFrame,se
   },[frame?.id,frame?.interval,frame?.instrument,frame?.seriesInterval,frame?.connected,frame?.replay,frame?.rows.length,frame?.rows.at(-1)?.[0],auto,sendRef]);
   const title=t('专业看盘','Professional chart');
   return <section className="coink-order-flow-workspace" aria-label={title}>
-    {levelsSlot&&!remote&&createPortal(<button aria-pressed={hosted} disabled={capture}
-      title={capture?t('请先结束录制','Close recording tools first'):t('切换数据源将重新连接','Switching sources reconnects the chart')}
-      onClick={()=>{try{setScopedItem('coink:hosted-levels',hosted?'0':'1')}catch{/* session only */}onFrame();setHosted(v=>!v)}}>
-      {t('强平价位与历史','Liq levels & history')}</button>,levelsSlot)}
+    {levelsSlot&&!remote&&createPortal(<>
+      <button disabled={unavailable||!!pendingLayer} aria-pressed={layers.levels} title={t('Hyperliquid · BTC 潜在强平价位，不是已发生的爆仓','Hyperliquid · BTC potential levels, not settled liquidations')} onClick={()=>layer('setLayers',!layers.levels)}>{t('显示强平价位','Liquidation levels')}</button>
+      <button disabled={unavailable||!!pendingLayer} aria-pressed={layers.history} title={t('在深度面板中查看可用的强平历史','Inspect available history in Depth')} onClick={()=>layer('setHistoryWindow',!layers.history)}>{layers.history?t('关闭强平历史','Close history'):t('查看强平历史','Level history')}</button>
+      {pendingLayer&&<small role="status">{t('正在切换图层…','Updating layer…')}</small>}
+      {layerNotice&&<small role="alert">{layerNotice==='language'?t('图表语言加载失败','Chart translation unavailable'):t('图层未确认，请重新核对','Layer change not confirmed')}</small>}
+      {layers.history&&!unavailable&&<small role="status">{t('强平历史 · 深度面板，主图仍为实时','History in Depth · Main chart remains live')}</small>}
+      {unavailable&&<small>{!hosted?t('数据源已停用','Source disabled'):frame?.replay?t('回放中','Replay'):t('仅 BTC 实时市场','Live BTC only')}</small>}
+      <details><summary>{t('数据源设置','Data source')}</summary><button disabled={capture} onClick={()=>{try{setScopedItem('coink:hosted-levels',hosted?'0':'1')}catch{}onFrame();setHosted(v=>!v)}}>{hosted?t('停用并重新连接','Disable & reconnect'):t('启用并重新连接','Enable & reconnect')}</button></details></>,levelsSlot)}
     {community&&<HistorySwitch remote={remote} choose={value=>{if(value!==remote){onFrame();onRemote(value);setPersonal(value)}}}/>}
     {failed&&<p role="alert">{t('行情终端加载失败','Unable to load terminal')}<button onClick={()=>retry(v=>v+1)}>{t('重试','Retry')}</button></p>}
-    <iframe key={`${remote}:${lang}:${attempt}:${hosted}`} ref={ref} name={remote?'coink-recorder':`coink-map:${requestWorkspaceId()??'community'}`} title={title} referrerPolicy="no-referrer" allow="fullscreen; clipboard-write"/>
+    <iframe key={`${remote}:${attempt}`} ref={ref} name={remote?'coink-recorder':`coink-map:${requestWorkspaceId()??'community'}`} title={title} referrerPolicy="no-referrer" allow="fullscreen; clipboard-write"/>
   </section>;
 }

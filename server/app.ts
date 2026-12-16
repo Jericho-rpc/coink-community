@@ -1,3 +1,6 @@
+import {investigate} from './agent.ts';
+import {agentInput} from '../shared/agent.ts';
+import {mountAgentReads} from './agent-bridge.ts';
 import { coinkEnv } from '../shared/legacy-coink.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { newSessionTitle } from '../shared/sessions.ts';
@@ -35,12 +38,14 @@ import { mountWire, type WireConfig } from './wire-routes.ts';
 import { WireService } from './wire.ts';
 import {chartSnapshotValues} from '../shared/chart-snapshot.ts';
 import {dataMarket} from './data-market.ts';
+import {workspaceId} from './workspace-context.ts';
 import {mountInspection} from './study-bridge.ts';
 import {studyRequest,validStudy,type MarketStudy} from '../shared/market-study.ts';
 import {appendStudyNews,checkStudyData,chartKey,collectFacts,makeStudy,studyNews} from './study-facts.ts';
 import {runStudy,studySummary,studyReport} from './study-review.ts';
 import {checkBlocks} from './study-check.ts';
 import {reserveResearchReportSlot} from './research-report.ts';
+import {chosenRoute} from './model-routing.ts';
 import {studyModels,supportsStudyEffort} from './study-models.ts';
 import {outputIssue,researchNotice} from '../shared/research-output.ts';
 import {schoolDrawingPlan} from './chart-schools.ts';
@@ -224,7 +229,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     !req.get('forwarded') && !req.get('x-forwarded-for'),wire);
   const attachMarket=dataMarket(app,store.path,req=>edition?edition.canEditNews?.(req)===true:
     !publicOrigin&&!deployment.trustedProxies.length&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??'')&&
-    ['127.0.0.1','localhost','[::1]'].includes(req.hostname)&&!req.get('forwarded')&&!req.get('x-forwarded-for'));
+    ['127.0.0.1','localhost','[::1]'].includes(req.hostname)&&!req.get('forwarded')&&!req.get('x-forwarded-for'),edition?()=>Boolean(workspaceId()):undefined);
   edition?.mount(app, store);
   if (edition?.authenticate) app.use('/api', edition.authenticate);
   app.use('/api', (_req, _res, next) => { try { store.assertAvailable(); diagnostics.observe('storage', true); next(); } catch (error) { diagnostics.observe('storage', false, 'storage_unavailable'); throw error; } });
@@ -272,19 +277,23 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     res.json({ ok: true, model: settings.model, ...connection, message: '模型强制工具调用与工具结果回放已验证；设置尚未保存。网关报告的模型标识不能证明底层供应商或内部路由。' });
   });
   attachMarket.mount(()=>store.path);
+  const freezeRead=mountAgentReads(app,()=>store.path);
+  const agentEnabled=(req:express.Request)=>process.env.COINK_STUDY_ENABLED!=='0'&&process.env.COINK_AGENT_V4!=='0'&&(!edition||process.env.COINK_AGENT_V4==='1'||edition.canEditNews?.(req)===true);
   const browserRead=mountInspection(app,()=>store.path);
   attachSessionRoutes(app, store);
-  app.get('/api/study/models',(_req,res)=>{
+  app.get('/api/study/models',(req,res)=>{
     const enabled=process.env.COINK_STUDY_ENABLED!=='0';
     res.set('Cache-Control','no-store');
+    const route=enabled&&edition?chosenRoute():undefined;
+    const personal=route?{mainModel:route.model,defaultEffort:route.effort}:{};
     let mainEffort=false;
     try{mainEffort=enabled&&supportsStudyEffort(edition?hostedRuntimeSettings(store.data.settings):store.data.settings);}catch{/* Hosted model paused. */}
-    try{res.json({version:3,enabled,stream:true,mainEffort,models:enabled?studyModels():[]});}
-    catch{res.json({version:3,enabled,stream:true,mainEffort,models:[],configurationError:true});}
+    try{res.json({version:3,agentV4:agentEnabled(req),enabled,stream:true,mainEffort,...personal,models:enabled?studyModels():[]});}
+    catch{res.json({version:3,agentV4:agentEnabled(req),enabled,stream:true,mainEffort,models:[],configurationError:true});}
   });
   const savedAnalysis = (requestId: string) => {
     for (const session of store.data.sessions) {
-      const message = session.messages.find(message => message.role === 'assistant' && (message.analysis?.chart?.runId === requestId || message.teaching?.requestId === requestId || message.study?.requestId===requestId));
+      const message = session.messages.find(message => message.role === 'assistant' && (message.analysis?.chart?.runId === requestId || message.teaching?.requestId === requestId || message.agent?.requestId===requestId || message.study?.requestId===requestId));
       if (message) return { requestId, sessionId: session.id, message, ...(message.analysis ? {analysis: message.analysis} : {}), ...(message.teaching ? {teaching: message.teaching} : {}) };
     }
   };
@@ -349,11 +358,17 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     return content+'\n\n> '+researchNotice(zh);
   }
   app.post('/api/analyze', async (req, res) => {
+    const agentStart=Date.now();const agent=req.body?.delivery==='agent-v4'?agentInput.parse(req.body.agent):undefined;
+    if(agent){
+      if(!agentEnabled(req))throw new RuntimeError(409,'agent_paused','研究引擎已暂停，请刷新 / Agent paused');
+      if(!req.body.requestId||!req.body.message?.trim()||req.body.study||req.body.chartSnapshot||req.body.chartRunId||req.body.chartUndo||req.body.chartCorrection||req.body.attachment||req.body.context||req.body.instructionOptions||req.body.memoryOptions?.personalDataMode!=='exclude-all')throw new RuntimeError(400,'agent_scope','Invalid agent request');
+      req.body.delivery='events';
+    }
     // The v1 server rejects this delivery value instead of stripping study and billing an ordinary analysis.
     if(req.body?.delivery==='study-events'&&[2,3].includes(req.body.study?.version))req.body.delivery='events';
     const input = analyzeSchema.extend({ study:studyRequest.optional(),instructionOptions: instructionOptionsSchema.optional(), chartRunId: z.string().min(1).max(200).optional(), chartUndo: chartUndoBindingSchema.optional(),chartCorrection:chartUndoBindingSchema.optional() }).parse(req.body), existingSession = input.sessionId ? store.data.sessions.find(s => s.id === input.sessionId) : undefined;
     const desk=input.chartSnapshot?.desk;
-    const study=input.study,studyOnly=!!study&&!study.draw;
+    const study=input.study,studyOnly=!!agent||!!study&&!study.draw;
     if(study?.mode==='deep'||desk?.mode==='model')throw new RuntimeError(409,'multi_agent_pending','多智能体待开发，请使用单模型调查 / Multi-agent research is on hold. Use single-model research.');
     if(desk)throw new RuntimeError(409,'desk_retired','旧研判仅支持回看，请使用市场研究中的核对数据 / Legacy reviews are read-only. Use Evidence in Research.');
     const priorStudy=study&&(study.reuse||study.compare)?existingSession?.messages.find(m=>m.study?.requestId===(study.reuse??study.compare))?.study:undefined;
@@ -372,11 +387,11 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
         if(pinned&&(!studyChart||studyChart.interval!==study.data.interval||studyChart.revision!==pinned.revision||studyChart.snapshotId!==pinned.snapshotId||!studyChart.snapshot.market||chartKey(studyChart.snapshot.market)!==study.data.market.id||pinned.object&&!studyChart.objects.some(o=>o.id===pinned.object&&!o.hidden)))throw new RuntimeError(409,'study_chart','原图已更改 / Original chart changed');
       }
     }
-    const resolution = resolveAnalysisRequest(studyOnly?'核对当前行情':input.message,{...input,marketType:input.chartSnapshot?.market?.type});
-    if (resolution.issue) { res.status(400).json({error:resolution.issue,code:resolution.code}); return; }
-    const originalMessage=input.message,taskPlan=resolution.taskPlan;
-    if(!studyOnly)input.message=resolution.normalizedMessage??input.message;
-    const requestScope = analysisRequestScopeSchema.parse(resolution.scope);
+    const resolution = agent?undefined:resolveAnalysisRequest(studyOnly?'核对当前行情':input.message,{...input,marketType:input.chartSnapshot?.market?.type});
+    if (resolution?.issue) { res.status(400).json({error:resolution.issue,code:resolution.code}); return; }
+    const originalMessage=input.message,taskPlan=resolution?.taskPlan;
+    if(!studyOnly)input.message=resolution?.normalizedMessage??input.message;
+    const requestScope = analysisRequestScopeSchema.parse(agent?{schema:1,purpose:'market',method:input.method,symbol:input.symbol,interval:input.interval,noDrawing:true,horizons:[],notices:[]}:resolution?.scope);
     if (requestScope.purpose === 'teaching' && (input.chartRunId || input.chartUndo || input.attachment)) { res.status(400).json({error:'概念教学不读取原图或附件，请移除附件与原图操作后单独提问。',code:'teaching_material_unsupported'}); return; }
     const teachingOnly = requestScope.purpose === 'teaching';
     const historyAction = teachingOnly||studyOnly ? undefined : chartHistoryAction(input.message), undoing = Boolean(historyAction), undoIssue = teachingOnly||studyOnly ? undefined : chartUndoCommandIssue(input.message);
@@ -425,7 +440,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
       if (frozenMemory?.entries.some(entry => memoryEntryExpired(entry, Math.floor(Date.now() / 1000)))) {
         throw new RuntimeError(409, 'memory_context_expired', '本次选中的研究记忆已在处理期间到期，未继续投递或保存新结果。' + (instructionAttempts ? '此前模型请求已尝试发出，处理和用量可能已经发生。' : '尚未向模型投递这份记忆。') + '请重新发起分析以选择当前有效资料；原笔记与旧分析保留，没有自动重试。');
       }
-      if (!teachingOnly && !usingSavedChart && !undoing && analysisIntent(input.message, input.intent) === 'strategy'
+      if (!agent && !teachingOnly && !usingSavedChart && !undoing && analysisIntent(input.message, input.intent) === 'strategy'
         && hasUnresolvedMemoryConflicts(app.locals.researchMemory?.(input.symbol, input.message, input.memoryOptions))) {
         throw new RuntimeError(409, 'memory_conflicts_unresolved', memoryConflictWarning + '本轮交易计划已停止，请核对后重新请求。');
       }
@@ -437,7 +452,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
       const issue = current ? savedMemoryScopeIssue(source, current, requestedMemory) : '当前资料范围无法核对';
       if (issue) throw new RuntimeError(409, 'memory_saved_chart_scope', issue + '。本轮未调用模型或沿用旧图，请保留原结果并发起新的行情分析；也可明确恢复原范围后核对。');
     };
-    if (!teachingOnly && !usingSavedChart && !undoing && analysisIntent(input.message, input.intent) === 'strategy'
+    if (!agent && !teachingOnly && !usingSavedChart && !undoing && analysisIntent(input.message, input.intent) === 'strategy'
       && hasUnresolvedMemoryConflicts(app.locals.researchMemory?.(input.symbol, input.message, input.memoryOptions))) {
       res.status(409).json({ error: memoryConflictWarning + '未计算交易计划、未调用模型。普通行情研究仍可继续。', code: 'memory_conflicts_unresolved' }); return;
     }
@@ -519,7 +534,8 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
       const snapshot=input.chartSnapshot,scanned=new Set<string>();
       await runStudy(result,request,settings,signal,checkResearch,text=>emit('status',{stage:'study',text}),undefined,false,
         request.stream&&input.delivery==='events'?delta=>emit('study-delta',{delta}):undefined,{
-          purchasable:request.freeOnly===false&&!request.reuse?attachMarket.available(req):[],
+          purchasable:request.freeOnly===false&&!request.reuse&&!request.receipt?attachMarket.available(req):[],
+          offerRoute:path=>attachMarket.offerRoute(req,path),
           paid:request.receipt?attachMarket.receipt(request.receipt,store.path):undefined,
           read:request.version===3&&input.delivery==='events'?(task,stop)=>browserRead(result,task,stop,challenge=>emit('study-read',{challenge})):undefined,
           around:wire.around.bind(wire),detail:wire.detail.bind(wire),
@@ -569,6 +585,25 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
       // call. A stopped connection still aborts generation; its ID is not reused.
       (store.data.analysisRequests ??= []).unshift({ id: runId, status: 'running', createdAt: now(), ...(undoing?{operation:historyAction === 'redo' ? 'chart-redo' as const : 'chart-undo' as const}:{}) });
       store.save();
+      if(agent){
+        checkResearch();
+        const session:Session=existingSession??{id:sessionId,title:newSessionTitle(input.symbol,input.interval,'Coink AI',originalMessage),symbol:input.symbol,interval:input.interval,method:input.method,createdAt:now(),updatedAt:now(),messages:[]};
+        const settings=edition?hostedRuntimeSettings(store.data.settings):{...store.data.settings};
+        if(!agent.preferences.modelId)requireAnalysisModel(settings);
+        if(agent.receipt&&(agent.reuse||!attachMarket.receipt(agent.receipt,store.path)))throw new RuntimeError(409,'purchase_expired','数据解读凭证已过期 / Expired data');
+        const result=await investigate({input:agent,question:originalMessage,session:{...session,interval:input.interval,method:input.method},runId,settings,signal,guard:checkResearch,wire,
+          paid:agent.receipt?()=>attachMarket.receipt(agent.receipt!,store.path):undefined,
+          authorizeChart:source=>{if(!existingSession?.messages.some(m=>m.agent&&m.analysis===source)){assertMemoryChart(source);assertScopedChartContext(source,scopedInstructions)}},
+          send:delta=>emit('study-delta',{delta}),progress:text=>emit('status',{stage:'study',text}),
+          freeze:(range,stop)=>freezeRead({request:runId,market:agent.market,tf:agent.tf,observed:agent.observed!,range},input.symbol,agentStart,stop,challenge=>emit('agent-read',{challenge})),
+          sources:s=>({offerRoute:path=>attachMarket.offerRoute(req,path),purchasable:agent.freeOnly?[]:attachMarket.available(req),read:(task,stop)=>browserRead(s,task,stop,challenge=>emit('study-read',{challenge}))})});
+        checkResearch();
+        const message:ChatMessage={id:randomUUID(),role:'assistant',createdAt:now(),...result};
+        session.messages.push({id:randomUUID(),role:'user',content:originalMessage,createdAt:now()},message);session.updatedAt=now();
+        if(!existingSession)store.data.sessions.unshift(session);
+        store.data.analysisRequests!.find(r=>r.id===runId)!.status='completed';store.save();
+        emit('result',{requestId:runId,sessionId,message,analysis:message.analysis});res.end();return;
+      }
       if(studyOnly){
         const resultStudy=await research();checkResearch();
         const message:ChatMessage={id:randomUUID(),role:'assistant',content:studySummary(resultStudy),createdAt:now(),study:resultStudy};

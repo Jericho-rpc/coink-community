@@ -27,12 +27,18 @@ function projectMarketData(raw:unknown){
  }
  visit(raw,0);return rows.length?JSON.stringify(rows):'';
 }
-async function readJson(r:Response){
+async function readJson(r:Response,limit=2000000){
  const reader=r.body?.getReader();if(!reader)throw Error();let text='',n=0;const decoder=new TextDecoder();
- try{for(;;){const part=await reader.read();if(part.done)break;n+=part.value.length;if(n>2000000)throw Error();text+=decoder.decode(part.value,{stream:true});}return JSON.parse(text+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
+ try{for(;;){const part=await reader.read();if(part.done)break;n+=part.value.length;if(n>limit)throw new Error('size');text+=decoder.decode(part.value,{stream:true});}return JSON.parse(text+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
 }
-function query(url:string,proof?:string){return globalThis.fetch(url,{method:'GET',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(12000),headers:proof?{'PAYMENT-SIGNATURE':proof,Accept:'application/json'}:{Accept:'application/json'}});}
-export function dataMarket(app:Application,path:string,admin:(req:Request)=>boolean){
+async function query<T>(url:string,read:(r:Response)=>Promise<T>,proof?:string){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+   const r=await globalThis.fetch(url,{method:'GET',redirect:'manual',signal:controller.signal,headers:proof?{'PAYMENT-SIGNATURE':proof,Accept:'application/json'}:{Accept:'application/json'}});
+   return await read(r);
+ }finally{clearTimeout(timer)}
+}
+export function dataMarket(app:Application,path:string,admin:(req:Request)=>boolean,buyer:(req:Request)=>boolean=admin){
  const dbPath=join(dirname(path),'news.sqlite');
  const db=<T>(fn:(d:SyncDatabase)=>T)=>{mkdirSync(dirname(path),{recursive:true});const d=openDatabase(dbPath);try{
   d.exec(`CREATE TABLE IF NOT EXISTS coink_feedback(id TEXT PRIMARY KEY,owner TEXT,proof TEXT,body TEXT,reply TEXT,created INTEGER);
@@ -42,8 +48,11 @@ export function dataMarket(app:Application,path:string,admin:(req:Request)=>bool
  const approvals=(key:string)=>new Set((process.env[key]??'').split(',').map(v=>v.trim()).filter(Boolean));
  const recipients=approvals('COINK_402_PAYEES');
  const update=async()=>{
-  const r=await query(origin402+'/api/v1/catalog');if(!r.ok)throw Error();const raw=await readJson(r);
-  if(!Array.isArray(raw.routes))throw Error();
+  const raw=await query(origin402+'/api/v1/catalog',async r=>{
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return readJson(r,8000000);
+  });
+  if(!Array.isArray(raw?.routes))throw new Error('format');
   const routes:Route402[]=[];
   for(const item of raw.routes){const result=catalogItem.safeParse(item);if(!result.success)continue;
     const {payment_scheme,pricing_mode,configured,...row}=result.data;
@@ -51,10 +60,10 @@ export function dataMarket(app:Application,path:string,admin:(req:Request)=>bool
     const enabled=fixed&&row.provider==='coinank'&&reviewed402.includes(row.path)&&recipients.size>0&&approvals('COINK_402_DISPLAY').has(row.path);
     routes.push({...row,fixed,enabled,save:enabled&&approvals('COINK_402_SAVE').has(row.path),ai:enabled&&approvals('COINK_402_AI').has(row.path)});
   }
-  if(!routes.length)throw Error();cache={routes,at:Date.now()};
+  if(!routes.length)throw new Error('schema');cache={routes,at:Date.now()};
  };
- async function catalog(){if(!cache||Date.now()-cache.at>900000){pending??=update().finally(()=>pending=undefined);try{await pending;}catch{if(!cache)throw Error('catalog');}}return cache!;}
- app.get('/api/data-market/catalog',async(_req,res)=>{try{const result=await catalog();res.json({...result,stale:Date.now()-result.at>900000});}catch{res.status(503).json({error:'数据目录暂不可用 / Catalog unavailable'});}});
+ async function catalog(){if(!cache||Date.now()-cache.at>900000){pending??=update().finally(()=>pending=undefined);try{await pending;}catch(error){if(!cache)throw error;}}return cache!;}
+
  const feedbackLimit=new Map<string,number>();
  function submit(req:Request,res:import('express').Response,owner:string|null){
    const v=z.object({body:z.string().trim().min(3).max(3000)}).strict().parse(req.body);
@@ -72,20 +81,24 @@ export function dataMarket(app:Application,path:string,admin:(req:Request)=>bool
  const readings=new Map<string,{owner:string;path:string;expires:number;data:string}>();
  const quotes=new Map<string,{q:Quote402;owner:string;key:string}>();
  function mount(owner:()=>string){
+  app.get('/api/data-market/catalog',async(_req,res)=>{try{const result=await catalog();res.json({...result,stale:Date.now()-result.at>900000});}catch(error){const reason=error instanceof Error&&/^(HTTP \d{3}|format|size|schema)$/.test(error.message)?error.message:error instanceof SyntaxError?'JSON':error instanceof Error&&error.name==='AbortError'?'timeout':'network';res.status(503).json({error:'数据目录暂不可用 / Catalog unavailable · '+reason});}});
   app.post('/api/contact/mine',(req,res)=>submit(req,res,hash(owner())));
   app.get('/api/contact/mine',(_req,res)=>res.json(db(d=>d.prepare('SELECT id,body,reply,created FROM coink_feedback WHERE owner=? ORDER BY created DESC LIMIT 100').all(hash(owner())))));
-  app.get('/api/data-market/account',(req,res)=>{const allowed=admin(req);res.json({allowed,orders:allowed?db(d=>d.prepare('SELECT id,state,amount,created,tx FROM coink_orders WHERE owner=? ORDER BY created DESC LIMIT 100').all(hash(owner()))):[]});});
+  app.get('/api/data-market/account',(req,res)=>{const allowed=buyer(req);res.json({allowed,admin:admin(req),orders:allowed?db(d=>d.prepare('SELECT id,state,amount,created,tx FROM coink_orders WHERE owner=? ORDER BY created DESC LIMIT 100').all(hash(owner()))):[]});});
   app.get('/api/contact/admin',(req,res)=>{if(!admin(req))return void res.sendStatus(403);res.json(db(d=>d.prepare('SELECT id,body,reply,created FROM coink_feedback ORDER BY created DESC LIMIT 100').all()));});
   app.post('/api/contact/admin',(req,res)=>{if(!admin(req))return void res.sendStatus(403);const {id,reply}=z.object({id:z.string().uuid(),reply:z.string().trim().min(1).max(2500)}).parse(req.body);db(d=>d.prepare('UPDATE coink_feedback SET reply=? WHERE id=?').run(reply,id));res.json({ok:true});});
   app.post('/api/data-market/quote',async(req,res)=>{
-   if(!admin(req))return void res.status(403).json({error:'仅测试管理员或本机工作区 / Admin or local workspace only'});
+   if(!buyer(req))return void res.status(403).json({error:'请登录或使用本机工作区 / Sign in or use a local workspace'});
    const {path,params}=input.parse(req.body);let issue='route';
    try{
     const list=await catalog(),row=list.routes.find(r=>r.path===path);
     if(!row?.fixed||row.provider!=='coinank'||!reviewed402.includes(path)||Date.now()-list.at>900000||Object.keys(params).some(k=>!fields402.some(f=>f===k)||!row.allowed_params.includes(k))||row.required_params.some(k=>!params[k]))throw Error();
-    const url=dataUrl(path,params),r=await query(url),h=r.headers.get('payment-required');
-    issue='HTTP '+r.status;if(r.status!==402)throw Error();
-    const required=h?decodePaymentRequiredHeader(h):await readJson(r);
+    const url=dataUrl(path,params);issue='gateway';
+    const {h,required}=await query(url,async r=>{
+      issue='HTTP '+r.status;if(r.status!==402)throw Error();
+      const h=r.headers.get('payment-required');
+      return {h,required:h?decodePaymentRequiredHeader(h):await readJson(r)};
+    });
     issue='v'+Number(required.x402Version)+' · '+(h?'header':'body');
     if(required.x402Version!==2||typeof required.resource?.url!=='string')throw Error();
     const resource=new URL(required.resource.url,origin402);
@@ -105,20 +118,23 @@ export function dataMarket(app:Application,path:string,admin:(req:Request)=>bool
    }catch{res.status(503).json({error:'未取得可核验的 Base USDC 固定报价，未付款 / No verified quote. No payment. · '+issue});}
   });
   app.post('/api/data-market/pay',async(req,res)=>{
-   if(!admin(req))return void res.sendStatus(403);
+   if(!buyer(req))return void res.sendStatus(403);
    const payload=z.object({id:z.string().uuid(),authorization:z.object({from:z.string().regex(address),to:z.string().regex(address),value:z.string().regex(/^\d{1,12}$/),nonce:z.string().regex(/^0x[\da-fA-F]{64}$/),validAfter:z.string().regex(/^\d{1,12}$/),validBefore:z.string().regex(/^\d{1,12}$/)}).strict(),signature:z.string().regex(/^0x[\da-fA-F]{130}$/)}).strict().parse(req.body);
    const {id,authorization:a,signature}=payload,order=quotes.get(id),who=hash(owner()),now=Date.now();
    if(!order||order.owner!==who||order.q.expires<=now||!order.q.enabled)return void res.status(409).json({error:'报价失效 / Expired'});
    const {q,key}=order,r=q.requirements;
    if(!check402(r)||a.to.toLowerCase()!==r.payTo.toLowerCase()||a.value!==r.amount||Number(a.validAfter)*1000>now||Number(a.validBefore)*1000<=now||Number(a.validBefore)*1000>q.expires)return void res.status(400).json({error:'付款授权不匹配 / Mismatch'});
    quotes.delete(id);
+   assertRequestAccess();
    const accepted=db(d=>d.prepare(`INSERT OR IGNORE INTO coink_orders SELECT ?,?,?, 'pending',?,?,NULL,? WHERE NOT EXISTS (SELECT 1 FROM coink_orders WHERE owner=? AND fingerprint=? AND (state='pending' OR created>?))`).run(id,who,key,r.amount,now,hash(a.nonce.toLowerCase()),who,key,now-600000));
    if(!Number(accepted.changes))return void res.status(409).json({error:'请核对已有付款 / Check previous purchase'});
    let tx='';try{
      const proof=encodePaymentSignatureHeader({x402Version:2,accepted:r,resource:{url:q.url,description:'',mimeType:'application/json'},payload:{signature,authorization:a}});
-     const response=await query(q.url,proof),receipt=decodePaymentResponseHeader(response.headers.get('payment-response')??'');
+     const json=await query(q.url,async response=>{
+     const receipt=decodePaymentResponseHeader(response.headers.get('payment-response')??'');
      if(!receipt.success||receipt.network!==chain||!/^0x[\da-f]{64}$/i.test(receipt.transaction)||receipt.payer&&receipt.payer.toLowerCase()!==a.from.toLowerCase())fail('unverified');
-     tx=receipt.transaction;if(!response.ok)throw Error();const json=await readJson(response);
+     tx=receipt.transaction;if(!response.ok)throw Error();return readJson(response);
+     },proof);
      if(!json||typeof json!=='object'||json.success===false||json.error||!Object.keys(json).length||json.data===null)throw Error();
      db(d=>d.prepare('UPDATE coink_orders SET state=?,tx=? WHERE id=?').run('confirmed',tx,id));assertRequestAccess();
      if(q.ai){
@@ -130,6 +146,12 @@ export function dataMarket(app:Application,path:string,admin:(req:Request)=>bool
    }catch{if(tx)db(d=>d.prepare('UPDATE coink_orders SET state=?,tx=? WHERE id=?').run('paid_no_data',tx,id));res.status(502).json({error:tx?'已付但无可用数据 / Paid without usable data':'付款待核对，请勿重试 / Payment pending, do not retry'});}
   });
  }
- return {mount,available:(req:Request)=>admin(req)&&cache&&Date.now()-cache.at<=900000?cache.routes.filter(r=>r.ai).map(r=>r.path):[],
+ return {mount,available:(req:Request)=>buyer(req)&&recipients.size?reviewed402.filter(route=>approvals('COINK_402_DISPLAY').has(route)):[],
+  // An invitation to review a quote is not permission to disclose a purchase to a model.
+  offerRoute:async(req:Request,route:string)=>{
+    if(!buyer(req)||!reviewed402.includes(route))return;
+    const list=await catalog().catch(()=>undefined);
+    if(list&&Date.now()-list.at<=900000&&buyer(req))return list.routes.find(row=>row.path===route&&row.enabled);
+  },
   receipt:(id:string,scope:string)=>{const r=readings.get(id);if(r?.owner===hash(scope)&&r.expires>Date.now())return {path:r.path,data:r.data};}};
 }

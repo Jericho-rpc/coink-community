@@ -1,6 +1,8 @@
-# Coink 社区版 1.4.1 · 研究体验版
+**Coink 1.5.0 · 单 Agent 预览 / Single-agent preview** — [配置、工具与回滚 / Setup, tools and rollback](docs/v1.5.md)
 
-[English](README.md) · [开发与部署](docs/v1.4.md) · [隐私及免责声明](public/policies.html)
+# Coink 社区版 1.5.0 · 研究体验版
+
+[English](README.md) · [开发与部署](docs/v1.5.md) · [隐私及免责声明](public/policies.html)
 
 在本机查看交易所公开行情、现货与永续成交、强平、持仓和新闻。保留原有画线、图表分析和历史快照。仅供学习研究，不执行交易，不保证收益。
 
@@ -14,7 +16,7 @@ npm run build
 npm start
 ```
 
-打开 http://127.0.0.1:5173/ 。首次构建会安装行情引擎自己的锁定依赖。Windows 安装依赖后可双击 `Coink-v1.4.cmd`，打开 http://127.0.0.1:5184/ 。启动器沿用 v1.3 预览工作区，先备份 data 并停止共用该工作区的旧实例。社区版无账号隔离，请只绑定本机回环地址。开发模式用 `npm run dev`。
+打开 http://127.0.0.1:5173/ 。首次构建会安装行情引擎自己的锁定依赖。Windows 安装依赖后可双击 `Coink-v1.5.cmd`，打开 http://127.0.0.1:5184/ 。启动器沿用 v1.3 预览工作区，先备份 data 并停止共用该工作区的旧实例。社区版无账号隔离，请只绑定本机回环地址。开发模式用 `npm run dev`。
 
 ## 体验
 

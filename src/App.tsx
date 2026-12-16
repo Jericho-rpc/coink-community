@@ -1,3 +1,4 @@
+import './terminal-ui.css';
 import {AccountMenu,SettingsForm} from '@coink/edition';
 import {configureTimeDisplay,formatMarketEvidenceTime} from '../shared/market-time';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
@@ -7,7 +8,7 @@ import {ModelSettingsContext} from './components/ModelDestination';
 import type {InstructionCandidate} from './components/ScopedInstructionControls';
 import type {MemoryCorrectionRequest,MemoryCorrectionTarget} from './memory-correction';
 import MarketPicker from './components/MarketPicker';
-import {api,send,coin,quoteCoin,type Item,type Market} from './api';
+import {api,send,coin,type Item,type Market} from './api';
 import {Modal,Spinner} from './components/UI';
 import {loadFeature} from './components/LoadFeature';
 import {getScopedItem,setScopedItem,storageScopeVersion,isGuestWorkspace} from './storage';
@@ -18,8 +19,7 @@ import {readNotificationList} from './notification-responses';
 import {readRecordSaved,readRecordWorkspace,type RecordKind} from './record-responses';
 import {readAnalysisRecord} from './analysis-record-responses';
 import {readPublicSettings,readSettingsSaved} from './settings-responses';
-import {MarketContext,useLiveMarket} from './components/useLiveMarket';
-import {MarketSelector} from './components/MarketDesk';
+import {MarketContext} from './components/useLiveMarket';
 import {defaultChoice, type MarketChoice} from './feeds/mapper';
 import {bindStatePolling,createStatePolling,STATE_POLL_MS} from './state-polling';
 import {initialResearchTarget} from './entry-context';
@@ -64,41 +64,48 @@ function savedChoice(session:Item):MarketChoice {
 }
 function savedStudyMap(session:Item):MapSelection|undefined {
  const entries=session.messages??[];
- if(entries.some((m:Item)=>m.analysis?.chart))return;
- const s=entries.findLast((m:Item)=>m.study)?.study;
- if(!s||s.tf==='1w'||s.tf==='1M'||!['USD','USDT'].includes(s.market.quote))return;
- return {symbol:s.market.base+'USDT',interval:s.tf,venue:s.market.id.split(':')[0],instrument:s.market.id};
+ const item=entries.findLast((m:Item)=>m.analysis?.chart||m.agent?.market||m.study);
+ const chart=item?.analysis?.chart,market=chart?.snapshot?.market;
+ const venue=market?.exchange+(market?.type==='spot'?'spot':'');
+ const instrument=chart?(market?.exchangeSymbol?venue+':'+market.exchangeSymbol:undefined):item?.agent?.market??item?.study?.market?.id;
+ const tf=chart?.interval??item?.agent?.interval??item?.study?.tf??session.interval;
+ const base=market?.base??item?.study?.market?.base??session.symbol.replace(/\/?(?:USDT|USD)$/,'');
+ if(!base||!instrument||!instrument.includes(':')||['1w','1M'].includes(tf))return;
+ return {symbol:base+'USDT',interval:tf,venue:instrument.split(':')[0],instrument};
 }
 function Toolbar({label,page,children}:{label:string;page:string;children:ReactNode}){
- const t=useText(),tabs=useRef<HTMLElement>(null);
- const [edges,setEdges]=useState(0);
+ const root=useRef<HTMLDivElement>(null),tabs=useRef<HTMLElement>(null),[compact,collapse]=useState(false),[open,expand]=useState(false),t=useText();
  useLayoutEffect(()=>{
-  const row=tabs.current!;
-  if(page==='workspace'){row.scrollLeft=0;return}
-  const reveal=()=>{
-   const active=row.querySelector<HTMLElement>('[aria-current=page]');if(!active)return;
-   const rect=active.getBoundingClientRect(),viewport=row.getBoundingClientRect();
-   if(rect.left<viewport.left||rect.right>viewport.right)row.scrollLeft+=(rect.left+rect.right-viewport.left-viewport.right)/2;
-  };
-  const resize=new ResizeObserver(reveal);resize.observe(row);reveal();return()=>resize.disconnect();
- },[page,label]);
- useLayoutEffect(()=>{
-  const row=tabs.current!,box=row.parentElement!;
-  const measure=()=>{
-   const more=row.scrollWidth>box.clientWidth+1;
-   setEdges(!more?0:(row.scrollLeft>1?1:0)|(row.scrollLeft+row.clientWidth<row.scrollWidth-1?2:0));
-  };
-  const resize=new ResizeObserver(measure);
-  const watch=()=>{resize.disconnect();resize.observe(box);resize.observe(row);for(const item of row.children)resize.observe(item);measure()};
-  const changes=new MutationObserver(watch);
-  changes.observe(row,{childList:true});row.addEventListener('scroll',measure);watch();
-  return ()=>{changes.disconnect();resize.disconnect();row.removeEventListener('scroll',measure)};
- },[label]);
- const slide=(direction:number)=>{const row=tabs.current!;row.scrollBy({left:direction*Math.max(70,row.clientWidth-60)})};
- return <div className="coink-toolbar">
-  <nav ref={tabs} className="coink-tabs" aria-label={label}>{children}</nav>
-  {!!edges&&<div className="coink-scroll"><button disabled={!(edges&1)} onClick={()=>slide(-1)} aria-label={t('向左滚动','Scroll left')}><ChevronLeft size={14}/></button><button disabled={!(edges&2)} onClick={()=>slide(1)} aria-label={t('向右滚动','Scroll right')}><ChevronRight size={14}/></button></div>}
+  const box=root.current!,nav=tabs.current!;
+  const measure=()=>{if(open)return;collapse(nav.scrollWidth>box.clientWidth+1)};
+  const watch=new ResizeObserver(measure);watch.observe(box);watch.observe(nav);measure();return()=>watch.disconnect();
+ },[page,label,open]);
+ useEffect(()=>{
+   const box=root.current!;
+   const close=()=>{expand(false);box.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(el=>el.open=false)};
+   const outside=(e:Event)=>{if(!box.contains(e.target as Node))close()};
+   const keys=(e:KeyboardEvent)=>{
+    const target=e.target;if(!(target instanceof HTMLElement)||target.matches('input,select,textarea'))return;
+    const group=target.closest<HTMLDetailsElement>('details.terminal-group');if(!group||!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+    e.preventDefault();group.open=true;
+    const items=Array.from(group.querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled),details>summary')).filter(el=>el.offsetWidth&&el!==group.firstElementChild);
+    const i=items.indexOf(target);const index=e.key==='Home'?0:e.key==='End'?items.length-1:e.key==='ArrowDown'?(i+1)%items.length:(i<1?items.length-1:i-1);items[index]?.focus();
+   };
+   box.addEventListener('keydown',keys);document.addEventListener('focusin',outside);
+   const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'&&box.querySelector('details[open],button[aria-expanded=true]')){box.querySelector<HTMLElement>('details[open]>summary,button[aria-expanded=true]')?.focus();close()}};
+   close();document.addEventListener('pointerdown',outside);document.addEventListener('keydown',esc);window.addEventListener('blur',close);
+   return()=>{box.removeEventListener('keydown',keys);document.removeEventListener('focusin',outside);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc);window.removeEventListener('blur',close)};
+ },[page]);
+ return <div ref={root} className="terminal-nav" data-fold={compact} data-open={open}>
+  {compact&&<button className="nav-more" aria-label={t('更多工具','More tools')} aria-expanded={open} onClick={()=>expand(!open)}><span aria-hidden="true">•••</span>{t('更多','More')}</button>}
+  <nav ref={tabs} aria-label={label} onClick={e=>{const target=e.target as HTMLElement;if(target.closest('button')&&!target.closest('#coink-modules')&&!target.closest('[aria-pressed]')){expand(false);target.closest('details')?.removeAttribute('open')}}}>{children}</nav>
  </div>;
+}
+function ToolGroup({label,children}:{label:string;children:ReactNode}){
+ return <details className="terminal-group" name="terminal-tools" onToggle={e=>{
+   const el=e.currentTarget;if(!el.open)return;
+   const rect=el.getBoundingClientRect();el.style.setProperty('--left',Math.max(6,Math.min(rect.left,window.innerWidth-266))+'px');
+ }}><summary>{label}</summary><div className="terminal-options">{children}</div></details>;
 }
 
 export default function App(){
@@ -111,9 +118,8 @@ export default function App(){
  const [frame,setFrame]=useState<TerminalFrame>();
  const canDraw=!!frame?.rows.length&&MARKET_INTERVALS.some(i=>i===frame.interval);
  const [remote,setRemote]=useState(false);
- const [panelRequest,setPanelRequest]=useState(0);
+ const [panelRequest,setPanelRequest]=useState(()=>!guest&&new URLSearchParams(location.search).get('open')==='research'?1:0);
  const [autoLines,setAutoLines]=useState(false),[showStats,setShowStats]=useState(false);
- const [chartTools,setChartTools]=useState(()=>!guest&&entryTarget.explicitMarket&&(!entryTarget.symbol.endsWith('USDT')||['1w','1M'].includes(entryTarget.interval)));
  const [recordings,setRecordings]=useState(entryTarget.orderFlow);
  const [compare,setCompare]=useState(false);
  const [wireOpen,toggleWire]=useState(()=>{try{return getScopedItem('coink:news-pane')==='1'}catch{return false}});
@@ -132,32 +138,29 @@ export default function App(){
  const toast=useCallback((s:string)=>{setNotice(s);if(notifyTimer.current)clearTimeout(notifyTimer.current);notifyTimer.current=setTimeout(()=>setNotice(''),4500)},[]);
  useEffect(()=>{if(modal)setNotice('')},[modal]);
  useEffect(()=>()=>{if(notifyTimer.current)clearTimeout(notifyTimer.current)},[]);
- configureTimeDisplay(frame?.zone&&view==='workspace'&&!chartTools?{...data.settings,timeZone:frame.zone==='utc'?'UTC':Intl.DateTimeFormat().resolvedOptions().timeZone}:data.settings);
+ configureTimeDisplay(frame?.zone&&view==='workspace'?{...data.settings,timeZone:frame.zone==='utc'?'UTC':Intl.DateTimeFormat().resolvedOptions().timeZone}:data.settings);
  const {theme,mode,select:selectTheme}=useTerminalTheme(data.settings.theme);
  const [restoringSession,setRestoringSession]=useState(()=>{try{return !guest&&!entryTarget.explicitMarket&&Boolean(getScopedItem('coink:active-session'))}catch{return false}});
- const [liveMarketContext,setLiveMarketContext]=useState<string|null>(null);
- const marketContext=[choice.source,choice.type,symbol,interval,session?.id??''].join(':');
- const savedMarketView=Boolean(session?.messages?.some((message:Item)=>message.analysis?.chart?.symbol===symbol&&message.analysis.chart.interval===interval));
- const liveMarketActive=view==='workspace'&&!restoringSession&&(!savedMarketView||liveMarketContext===marketContext);
- const onLiveMarketChange=useCallback((live:boolean)=>setLiveMarketContext(live?marketContext:null),[marketContext]);
+ const liveMarketActive=view==='workspace'&&!restoringSession;
  const [activeOffer,setOffer]=useState<import('../shared/market-study').MarketStudy['offer']>();
  useEffect(()=>{const open=(e:Event)=>{setOffer((e as CustomEvent).detail);setMarketplace(true);};window.addEventListener('coink:offer',open);return ()=>window.removeEventListener('coink:offer',open);},[]);
- const [marketplace,setMarketplace]=useState(false);
- const mapMode=!chartTools;
+ const [marketplace,setMarketplace]=useState(()=>!guest&&new URLSearchParams(location.search).get('open')==='data-market');
+ const signInFor=(feature:'research'|'data-market')=>{
+   const query=new URLSearchParams({view:'workspace',open:feature,symbol:symbol.replace('/',''),interval});
+   location.assign('/?login=1&next='+encodeURIComponent('/?'+query.toString()));
+ };
  const inMarkets=view==='workspace';
- const activeMap=inMarkets&&mapMode&&!restoringSession;
- const direct=useLiveMarket({symbol,interval,choice,active:liveMarketActive&&chartTools});
+ const activeMap=inMarkets&&!restoringSession;
  const mapped=useMemo(()=>activeMap&&frame&&liveMarketActive?readTerminalMarket(frame):undefined,[frame,activeMap,liveMarketActive]);
  const selected=frame&&terminalTarget(frame);
  const matches=selected&&selected.symbol===symbol&&selected.interval===interval&&selected.type===choice.type&&selected.source===choice.source;
- const market=mapMode?(matches?mapped??null:null):direct.market;
- const pulse=mapMode?(market&&frame?.trades?{trades:frame.trades,observedMs:frame.observed}:undefined):direct.pulse;
- const loading=mapMode?!frame?.id:direct.loading;
- const marketStatus=mapMode?undefined:direct.status;
- const refresh=mapMode?()=>sendMap.current('refresh'):direct.refresh;
+ const market=matches?mapped??null:null;
+ const pulse=market&&frame?.trades?{trades:frame.trades,observedMs:frame.observed}:undefined;
+ const loading=!frame?.id;
+ const refresh=()=>sendMap.current('refresh');
  const resolvedChoice:MarketChoice={...choice,source:market?.market?.exchange??choice.source};
  const sessionNavigation=useRef(0);const activeSession=useRef<Item|null>(null);activeSession.current=session;
- const setSession=useCallback((value:Item|null)=>{sessionNavigation.current++;setSessionState(value);setLiveMarketContext(null);setRestoringSession(false);try{setScopedItem('coink:active-session',value?.id||'')}catch{}},[]);
+ const setSession=useCallback((value:Item|null)=>{sessionNavigation.current++;setSessionState(value);setRestoringSession(false);try{setScopedItem('coink:active-session',value?.id||'')}catch{}},[]);
  useEffect(()=>{if(guest||entryTarget.explicitMarket)return;const controller=new AbortController(),version=sessionNavigation.current;let id='';try{id=getScopedItem('coink:active-session')||''}catch{}if(id)void api('/sessions/'+encodeURIComponent(id),{signal:controller.signal}).then(value=>readAnalysisRecord(value,id)).then(value=>{if(!controller.signal.aborted&&sessionNavigation.current===version){restoreTarget(value);setSessionState(value)}}).catch(cause=>{if(!controller.signal.aborted&&sessionNavigation.current===version)toast('上次的分析记录未恢复：'+(cause as Error).message)}).finally(()=>{if(!controller.signal.aborted)setRestoringSession(false)});else setRestoringSession(false);return()=>controller.abort()},[toast,guest,entryTarget.explicitMarket]);
  const [unread,setUnread]=useState(0),[unreadStatus,setUnreadStatus]=useState<'loading'|'current'|'stale'>('loading');
  const [dataReady,setDataReady]=useState(guest),scope=storageScopeVersion();
@@ -171,19 +174,19 @@ export default function App(){
  const lang=useLanguage(), t=useText();
  const page=view==='backtest'?'strategies':view==='alerts'?'automations':view;
  const group=groups.find(g=>g.pages.some(([id])=>id===page))??groups[0];
- const marketError=mapMode?market?'':remote?t('自有历史 · 仅回放','Private history · Replay only'):frame?.replay?t('回放中 · 分析已暂停','Replay · Analysis paused'):frame?.id&&!selected?t('当前市场或周期不支持图表分析','Analysis unavailable for this market or interval'):frame?.instrument&&frame.id!==frame.instrument?t('替代行情 · 分析已暂停','Reference candles · Analysis paused'):t('等待当前市场的实时 K 线','Awaiting live candles'):direct.error;
+ const marketError=market?'':remote?t('自有历史 · 仅回放','Private history · Replay only'):frame?.replay?t('回放中 · 分析已暂停','Replay · Analysis paused'):frame?.id&&!selected?t('当前市场或周期不支持图表分析','Analysis unavailable for this market or interval'):frame?.instrument&&frame.id!==frame.instrument?t('替代行情 · 分析已暂停','Reference candles · Analysis paused'):t('等待当前市场的实时 K 线','Awaiting live candles');
  const [mapInitial,setMapInitial]=useState<MapSelection>(()=>entryTarget.explicitMarket?{symbol:entryTarget.symbol,interval:entryTarget.interval,venue:'binancespot'}:{});
  const [mapEpoch,setMapEpoch]=useState(0);
  const requestChart=(s:string,i:string,marketChoice=choice,fromLedger=false)=>{
    if(!fromLedger&&s===symbol&&i===interval)return;
-   if(fromLedger){setSession(null);setChoice(marketChoice);setChartTools(false)}
-   if(!fromLedger&&mapMode&&s===symbol&&matches&&i!=='1w'&&i!=='1M'){
+   if(!s.endsWith('USDT')||i==='1w'||i==='1M'){toast(t('专业主图暂不支持该市场或周期，已保留当前图表','Chart not supported. Current market retained.'));return;}
+   if(fromLedger){setSession(null);setChoice(marketChoice)}
+   if(!fromLedger&&s===symbol&&matches&&i!=='1w'&&i!=='1M'){
      sendMap.current('timeframe',{interval:i});return;
    }
    if(s!==symbol){setSymbol(s);setSession(null)}setTimeframe(i);
-   if(mapMode||fromLedger){
+   {
      resetFrame();
-     if(!s.endsWith('USDT')||i==='1w'||i==='1M'){setChartTools(true);return;}
      setMapInitial({symbol:s,interval:i,venue:marketChoice.source==='auto'?'binancespot':marketChoice.source+(marketChoice.type==='spot'?'spot':'')});
      setMapEpoch(n=>n+1);
    }
@@ -210,16 +213,10 @@ export default function App(){
  const resetFrame=()=>{setFrame(undefined);mapSelection.current='';setRemote(false);setRecordings(false);setStudies(false);setCompare(false);setExtraMarkets(false)};
  const openMap=()=>{
    if(remote)setMapEpoch(v=>v+1);
-   if(chartTools){
-     setMapInitial({symbol,interval,venue:choice.source==='auto'?'binancespot':choice.source+(choice.type==='spot'?'spot':'')});
-     setSession(null);
-   }
-   setRecordings(false);setChartTools(false);resetFrame();setView('workspace');
+   setRecordings(false);resetFrame();setView('workspace');
  };
  const go=(next:string)=>{
    if(next!==view)resetFrame();
-   if(next==='workspace'&&chartTools){openMap();setMobile(false);return;}
-   if(next==='workspace'&&savedMarketView&&!liveMarketActive)setSession(null);
    setView(next);setMobile(false);
  };
  const bootstrapPoll=useMemo(()=>createStatePolling({intervalMs:STATE_POLL_MS.bootstrap,identity:storageScopeVersion,visible:()=>!document.hidden,online:()=>navigator.onLine!==false,
@@ -229,26 +226,37 @@ export default function App(){
  const previousView=useRef(view);
  useEffect(()=>{if(previousView.current!==view){previousView.current=view;if(['workspace','account','plans','alerts','journal','backtest'].includes(view))void bootstrapPoll.recheck()}},[view,bootstrapPoll]);
  useEffect(()=>{if(guest)return;const handler=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();newTask()}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler)});
- const changeVenue=(next:MarketChoice)=>{
-  if(next.source===choice.source&&next.type===choice.type)return;
-  setChoice(next);setSession(null);setWorkspaceEpoch(n=>n+1);
- };
  const changeSymbol=(s:string)=>{
   const next=s.endsWith('/USDT')?s.replace('/',''):s;
   if(next!==symbol){setSymbol(next);setSession(null)}
  };
  const changeInterval=(value:string)=>{if(value!==interval){requestChart(symbol,value);setSession(null)}};
  const restoreTarget=(value:Item)=>{
-   const map=savedStudyMap(value);resetFrame();setChartTools(!map);
-   if(map){setMapInitial(map);setMapEpoch(n=>n+1);}
+   const map=savedStudyMap(value);
+   if(!map&&(!value.symbol.endsWith('USDT')||['1w','1M'].includes(value.interval))){
+     toast(t('此记录仅可查看快照，专业主图不支持该市场或周期','Snapshot only: unsupported terminal market or interval'));return;
+   }
+   if(!remote&&frame&&map?.instrument===frame.id&&map?.interval===frame.interval){setStudies(false);return;}
+   resetFrame();setMapInitial(map??{symbol:value.symbol,interval:value.interval,venue:'binancespot'});setMapEpoch(n=>n+1);
    setChoice(savedChoice(value));setSymbol(value.symbol);setTimeframe(value.interval);
  };
- const loadSession=async(s:Item)=>{const version=++sessionNavigation.current;try{const value=readAnalysisRecord(await api('/sessions/'+encodeURIComponent(s.id)),s.id);if(version!==sessionNavigation.current)return;if(activeSession.current?.id===value.id)setWorkspaceEpoch(epoch=>epoch+1);restoreTarget(value);setSession(value);setView('workspace');setMobile(false)}catch(e){if(version===sessionNavigation.current)toast((e as Error).message)}};
+ const loadSession=async(s:Item)=>{const version=++sessionNavigation.current;try{const value=readAnalysisRecord(await api('/sessions/'+encodeURIComponent(s.id)),s.id);if(version!==sessionNavigation.current)return;restoreTarget(value);setSession(value);setView('workspace');setMobile(false)}catch(e){if(version===sessionNavigation.current)toast((e as Error).message)}};
  const sessionRemoved=(id:string)=>{if(activeSession.current?.id===id)setSession(null);void refreshData()};
- const newTask=()=>{if(remote)openMap();setPanelRequest(n=>n+1);setSession(null);setView('workspace');setMobile(false)};
+ const newTask=()=>{if(remote)openMap();setStudies(false);setPanelRequest(n=>n+1);setSession(null);setView('workspace');setMobile(false)};
  const [recordSaving,setRecordSaving]=useState(false),[settingsBusy,setSettingsBusy]=useState(false);
  const closeRecord=()=>{if(!recordSaving)setModal(null)};
- const openSettings=async()=>{if(settingsBusy)return;setSettingsBusy(true);try{const current=readPublicSettings(await api('/settings'));bootstrapPoll.invalidate();setData(value=>({...value,settings:current}));setModal({kind:'settings',item:current})}catch(error){toast((error as Error).message)}finally{setSettingsBusy(false)}};
+ useEffect(()=>{
+   let active=true;
+   const sync=()=>{void api('/settings').then(readPublicSettings).then(current=>{if(active){bootstrapPoll.invalidate();setData(value=>({...value,settings:current}))}}).catch(()=>{if(active)toast('请刷新页面以同步模型设置。')})};
+   window.addEventListener('coink:ai-config',sync);
+   return ()=>{active=false;window.removeEventListener('coink:ai-config',sync)};
+ },[bootstrapPoll,toast]);
+ useEffect(()=>{const open=()=>void openSettings('account');window.addEventListener('coink:account-settings',open);return()=>window.removeEventListener('coink:account-settings',open)});
+ useEffect(()=>{
+   const showAI=()=>{if(innerWidth<1550&&!document.querySelector('.terminal-workspace[data-modular]'))toggleWire(false)};
+   window.addEventListener('coink:show-ai',showAI);return()=>window.removeEventListener('coink:show-ai',showAI);
+ },[]);
+ const openSettings=async(target?:unknown)=>{if(settingsBusy)return;setSettingsBusy(true);try{const current=readPublicSettings(await api('/settings'));bootstrapPoll.invalidate();setData(value=>({...value,settings:current}));setModal({kind:'settings',item:target==='account'?{...current,startAccount:true}:current})}catch(error){toast((error as Error).message)}finally{setSettingsBusy(false)}};
  const saveRecord=async(kind:string,item:Item)=>{
   if(bootError)throw new Error(t('研究空间尚未核对，请保留草稿，恢复读取后再保存。','Workspace unavailable. Keep your draft until you can reload.'));
   setRecordSaving(true);
@@ -260,7 +268,6 @@ export default function App(){
    void refreshData();
   }finally{setRecordSaving(false)}
  };
- const tabs=['BTCUSDT','ETHUSDT','SOLUSDT'];if(!tabs.includes(symbol))tabs.push(symbol);
  const locateStory=(time:number,source:'news'|'ledger'='news',price?:number,recordTime?:string)=>{
    if(!frame?.connected||frame.replay||frame.instrument!==frame.id||frame.seriesInterval!==frame.interval){toast(t('当前市场的实时 K 线尚未就绪','Live candles unavailable'));return}
    const start=frame.rows.findLastIndex(r=>r[0]<=time),from=frame.rows[start]?.[0];
@@ -293,7 +300,7 @@ export default function App(){
    const timeout=setTimeout(()=>{setAnchor(undefined);toast(t('暂无对应现货 K 线，未标注','No matching spot candles. No marker placed.'))},15000);
    return ()=>clearTimeout(timeout);
  },[anchor]);
- const terminal=mapMode?<div className="terminal-host">{activeMap&&<>
+ const terminal=<div className="terminal-host">{activeMap&&<>
    {showStats&&!remote&&<TerminalStats frame={frame}/>}
    {!remote&&<ModuleLayout/>}
    <LiquidityMap key={scope+':'+mapEpoch} initial={mapInitial} theme={theme} auto={autoLines} market={market} frame={frame} onFrame={acceptFrame} sendRef={sendMap} onRemote={value=>{setRemote(value);setRecordings(false);setStudies(false);setCompare(false);setExtraMarkets(false)}} capture={recordings&&!!feed} stream={stream} compare={compare}/>
@@ -307,7 +314,7 @@ export default function App(){
      <header className="tool-heading">{t('订单流工具','Order flow tools')}<button className="icon-btn" aria-label={t('关闭订单流工具','Close order flow tools')} onClick={()=>setRecordings(false)}><X size={15}/></button></header>
      <OrderFlowTerminal key={scope+feed.feedKey} restoreSelection={false} {...feed} theme={theme} stream={stream}/>
    </aside>}
- </>}</div>:undefined;
+ </>}</div>;
  return <ModelSettingsContext.Provider value={dataReady?data.settings:null}><div className={'app '+(guest?'guest-app ':collapsed?'sidebar-collapsed ':'')+(mobile?'mobile-nav-open':'')}>
   {mobile&&<div className="sidebar-scrim" onClick={()=>setMobile(false)}/>}
   {!guest&&<aside className="sidebar coink-rail">
@@ -326,30 +333,38 @@ export default function App(){
   </aside>}
   <main className={inMarkets?'main':'main secondary-main'}><header className="app-topbar coink-bar">
     {guest?<a className="guest-brand" href="/guide.html" title={t('使用文档','User guide')}><img width="23" height="23" src="/coink.svg" alt="Coink"/></a>:<button className="mobile-menu icon-btn" aria-label={t('打开导航','Navigation')} onClick={()=>setMobile(!mobile)}><Menu size={18}/></button>}
+    {activeMap&&!remote&&liveMarketActive&&<div id="coink-workspaces"/>}
     <Toolbar label={t(group.label[0],group.label[1])} page={page}>
-      {group.pages.map(([id,zh,en])=><button key={id} aria-current={page===id&&(id!=='workspace'||mapMode&&!savedMarketView)?'page':undefined} onClick={()=>go(id)}>{t(zh,en)}</button>)}
-      <button onClick={()=>setMarketplace(true)}>{t('数据市场','Data market')}</button>
+      {group.pages.map(([id,zh,en])=><button key={id} aria-current={page===id?'page':undefined} onClick={()=>go(id)}>{t(zh,en)}</button>)}
+      {activeMap&&!remote&&liveMarketActive&&<>          <button aria-pressed={wireOpen} onClick={()=>{if(!wireOpen)window.dispatchEvent(new Event('coink:show-news'));toggleWire(!wireOpen);try{setScopedItem('coink:news-pane',wireOpen?'0':'1')}catch{/* session only */}}}>{t('市场资讯','News')}</button></>}
+      <button onClick={()=>guest?signInFor('data-market'):setMarketplace(true)} title={guest?t('登录使用 x402 数据市场','Sign in for x402'):undefined}>{t('数据市场','Data market')}</button>
+
       {view==='workspace'&&<>
         {activeMap&&!remote&&liveMarketActive&&<>
-          <span id="coink-modules"/>
-          <button aria-pressed={wireOpen} onClick={()=>{toggleWire(!wireOpen);try{setScopedItem('coink:news-pane',wireOpen?'0':'1')}catch{/* session only */}}}>{t('市场资讯','News')}</button>
+          <ToolGroup label={t('布局','Layout')}><span id="coink-modules"/></ToolGroup>
+          <ToolGroup label={t('图层','Layers')}>
+
           <button disabled={!frame} aria-pressed={frame?.heat===false} onClick={()=>sendMap.current('heat',{enabled:!frame?.heat})}>{frame?.heat===false?t('显示热图','Show heatmap'):t('隐藏热图','Hide heatmap')}</button>
-          <button disabled={!frame} aria-pressed={frame?.obi??false} onClick={()=>sendMap.current('obi',{enabled:!frame?.obi})}>{t('挂单失衡','Book imbalance')}</button>
+          <button disabled={!frame} title={t('比较当前盘口买卖挂单金额，挂单不代表已成交','Compare resting bid and ask value, not executed trades')} aria-pressed={frame?.obi??false} onClick={()=>sendMap.current('obi',{enabled:!frame?.obi})}>{t('挂单失衡','Book imbalance')}</button>
           <span id="coink-levels"/>
-          <button aria-pressed={showStats} onClick={()=>setShowStats(v=>!v)}>{t('量能与波动','Volume & volatility')}</button>
-          <button aria-pressed={compare} onClick={()=>setCompare(v=>!v)}>{t('跨所对比','Compare venues')}</button>
-          <PriceWatch key={frame?.id} frame={frame} toast={toast}/>
-          <button onClick={()=>setModal({kind:'simulate'})}>{t('浏览器回测','Backtest')}</button>
           <button disabled={!canDraw&&!autoLines} title={canDraw?'':t('等待当前市场支持的 K 线','Waiting for supported candles')} aria-pressed={autoLines} onClick={()=>setAutoLines(v=>!v)}>{t('自动画线','Auto draw')}</button>
+          </ToolGroup>
+          <ToolGroup label={t('工具','Tools')}>
+          <button title={t('查看成交额与价格波动，按当前市场数据计算','Volume and price movement for the selected market')} aria-pressed={showStats} onClick={()=>setShowStats(v=>!v)}>{t('量能与波动','Volume & volatility')}</button>
+          <button title={t('比较各交易所最近 60 秒主动成交；覆盖不完整时不排名','Compare 60 s of trades across venues; incomplete windows are not ranked')} aria-pressed={compare} onClick={()=>setCompare(v=>!v)}>{t('跨所对比','Compare venues')}</button>
+          <PriceWatch key={frame?.id} frame={frame} toast={toast}/>
+          <button onClick={()=>setModal({kind:'simulate'})}>{t('浏览器回测','Backtest')}</button></ToolGroup>
+
         </>}
-        {!remote&&!chartTools&&liveMarketActive&&<>
-          <button aria-pressed={studies} disabled={!studies&&(!matches||frame?.replay)} title={!matches?marketError:''} onClick={()=>setStudies(v=>!v)}>{t('多图与指标','Multi-chart & studies')}</button>
+        {!remote&&liveMarketActive&&<>
+          <ToolGroup label={t('窗口','Windows')}><button aria-pressed={studies} disabled={!studies&&(!matches||frame?.replay)} title={!matches?marketError:''} onClick={()=>setStudies(v=>!v)}>{t('多图与指标','Multi-chart & studies')}</button>
           <button aria-pressed={recordings} disabled={!feed&&!recordings} title={!feed?t('此市场或周期不支持订单流录制','Recording unavailable for this market or interval'):''} onClick={()=>setRecordings(v=>!v)}>{t('订单流工具','Order flow tools')}</button>
-          <button aria-pressed={extraMarkets} onClick={()=>setExtraMarkets(v=>!v)}>{t('金银与外汇','Metals & FX')}</button>
+          <button aria-pressed={extraMarkets} onClick={()=>setExtraMarkets(v=>!v)}>{t('金银与外汇','Metals & FX')}</button></ToolGroup>
         </>}
       </>}
     </Toolbar>
     <div className="topbar-right">
+      {guest&&<button onClick={()=>signInFor('research')} title={t('登录后使用 AI 分析','Sign in for AI research')}>{t('AI 分析','AI analysis')}</button>}
       {view==='workspace'&&!remote&&<span id="coink-analysis-switch"/>}
       {__COINK_BUILD_EDITION__==='community'&&activeMap&&<span id="coink-history-switch"/>}
       <select className="switch-language theme-switch" value={theme} onChange={e=>selectTheme(e.target.value)} aria-label={t('主题','Theme')}>{terminalThemes.map(v=><option key={v.value} value={v.value}>{t(v.zh,v.label)}</option>)}</select>
@@ -357,11 +372,10 @@ export default function App(){
       {guest?<a className="switch-language guest-login" href="/?login=1">{t('登录','Sign in')}</a>:<button className="icon-btn notifications" title={t('消息中心','Inbox')} aria-label={t('消息中心','Inbox')+' · '+(unreadStatus==='current'?unread:'—')} onClick={()=>go('inbox')}><Bell size={16}/>{unread>0&&<i/>}</button>}
     </div>
   </header>
-  {marketplace&&<DataMarket activeOffer={activeOffer} close={()=>{setMarketplace(false);setOffer(undefined)}}/>}
+  {!guest&&marketplace&&<DataMarket activeOffer={activeOffer} close={()=>{setMarketplace(false);setOffer(undefined)}}/>}
   {bootError&&<div className="error-banner" role="alert">{t('工作区加载失败','Workspace unavailable')} · {bootError}<button onClick={refreshData}>{t('重试','Retry')}</button></div>}
   {unreadStatus==='stale'&&<div className="warning-text" role="status">{t('未读数未更新','Unread count unavailable')} · <button onClick={()=>setView('inbox')}>{t('消息中心','Inbox')}</button></div>}
   {!dataReady?<div className="empty" role="status">{!bootError&&<Spinner/>}<h3>{bootError?t('加载失败','Could not load workspace'):t('加载中…','Loading…')}</h3></div>:<section className="workspace-view" hidden={!inMarkets} aria-label={t('行情终端','Market terminal')}>
-    {chartTools&&<div className="market-tabs">{tabs.map(s=><button key={s} className={s===symbol?'active':''} onClick={()=>changeSymbol(s)}><span className={'coin-dot '+coin(s).toLowerCase()}/>{coin(s)}<small>{quoteCoin(s)}</small>{s===symbol&&<i/>}</button>)}<button className="add-tab" title={t('更多交易对','Markets')} onClick={()=>setModal({kind:'symbols'})}><Plus size={15}/></button><MarketSelector symbol={symbol} choice={choice} resolved={resolvedChoice} onSelect={changeVenue}/></div>}
     <MarketContext.Provider value={{choice:resolvedChoice,pulse}}>{guest?<div className="workspace pro-workspace terminal-workspace workspace-expanded">
       {terminal}
       {studies&&matches&&!frame?.replay&&<section className="chart-workspace added-studies">
@@ -371,20 +385,20 @@ export default function App(){
         <div className="chart-container multi-mode"><GuestCharts symbol={symbol} layout={guestCharts} onLayoutChange={setGuestCharts} theme={mode}/></div>
       </section>}
     </div>:<Workspace
-      studyBridge={mapMode&&!remote&&frame?{frame,send:sendMap.current}:undefined} openTool={go}
+      studyBridge={!remote&&frame?{frame,send:sendMap.current}:undefined} openTool={go}
       studies={studies&&!!matches&&!frame?.replay} terminal={terminal}
-      requestPanel={panelRequest} analysisHint={mapMode?marketError:''} closeStudies={()=>setStudies(false)}
-      pausedTarget={remote?'BTC':mapMode&&frame?.base&&frame.replay?`${frame.base}/${frame.quote} · ${frame.interval}`:undefined}
+      requestPanel={panelRequest} analysisHint={marketError} closeStudies={()=>setStudies(false)}
+      pausedTarget={remote?'BTC':frame?.base&&frame.replay?`${frame.base}/${frame.quote} · ${frame.interval}`:undefined}
       toolbarHeight={(frame?.toolbarHeight??160)+(showStats?56:0)}
-      analysisSource={remote?'archive':mapMode&&frame?.base&&!selected?frame.id+'|'+frame.interval:choice.source+':'+choice.type}
+      analysisSource={remote?'archive':frame?.base&&!selected?frame.id+'|'+frame.interval:choice.source+':'+choice.type}
       terminalRange={frame&&market&&Number.isFinite(frame.from)&&Number.isFinite(frame.to)&&frame.to>frame.from?{from:Math.floor(frame.from/1000),to:Math.ceil(frame.to/1000)}:undefined}
-      onMemoryCorrection={(target:MemoryCorrectionTarget)=>{setMemoryCorrection({...target,requestId:crypto.randomUUID()});setView('memory');setMobile(false)}} onMemoryCandidate={candidate=>{setMemoryCandidate(candidate);setView('memory')}} key={workspaceEpoch} active={view==='workspace'} liveMarketActive={liveMarketActive} onLiveMarketChange={onLiveMarketChange} symbol={symbol} setSymbol={changeSymbol} interval={interval} setInterval={changeInterval} setChartTarget={requestChart} market={market} marketError={marketError} marketStatus={marketStatus} loading={loading} refresh={refresh} settings={{...data.settings,theme:mode}} session={session} setSession={setSession} refreshData={refreshData} toast={toast} addPlan={item=>setModal({kind:'plans',item:{...item,symbol:item.symbol||symbol}})} addAlert={()=>toast('后台行情预警已暂停')}/>}</MarketContext.Provider></section>
+      onMemoryCorrection={(target:MemoryCorrectionTarget)=>{setMemoryCorrection({...target,requestId:crypto.randomUUID()});setView('memory');setMobile(false)}} onMemoryCandidate={candidate=>{setMemoryCandidate(candidate);setView('memory')}} key={workspaceEpoch} active={view==='workspace'} liveMarketActive={liveMarketActive} symbol={symbol} setSymbol={changeSymbol} interval={interval} setInterval={changeInterval} setChartTarget={requestChart} market={market} marketError={marketError} loading={loading} refresh={refresh} settings={{...data.settings,theme:mode}} session={session} setSession={setSession} refreshData={refreshData} toast={toast} addPlan={item=>setModal({kind:'plans',item:{...item,symbol:item.symbol||symbol}})} addAlert={()=>toast('后台行情预警已暂停')}/>}</MarketContext.Provider></section>
   }{dataReady&&(memoryOpened||view==='memory')&&<section hidden={view!=='memory'} aria-label={t('个人记忆工作区','Memory workspace')}><MemoryWorkspace toast={toast} candidate={memoryCandidate} onCandidateConsumed={()=>setMemoryCandidate(null)} correction={memoryCorrection} onCorrectionClosed={()=>setMemoryCorrection(null)}/></section>}{dataReady&&!inMarkets&&(view==='history'?<SessionLibrary onOpen={id=>loadSession({id})} onNew={newTask} onChanged={summary=>{if(summary)setSessionState(current=>current?.id===summary.id?{...current,...summary}:current);void refreshData()}} onRemoved={sessionRemoved} toast={toast}/>:view==='strategies'?<StrategyStudio toast={toast} goBacktest={()=>setView('backtest')}/>:view==='automations'||view==='inbox'?<AutomationCenter key={view} toast={toast} initialTab={view==='inbox'?'inbox':'jobs'} onUnreadChange={acceptUnread} onUnreadStatus={acceptUnreadStatus}/>:view==='memory'?null:view==='developer'?<DeveloperCenter/>:view==='reports'?<ResearchReports symbol={symbol}/>:view==='news'?<MarketNews base={coin(symbol)}/>:<Management readOnly={Boolean(bootError)} view={view==='backtest'?'strategies':view} data={data} market={market} symbol={symbol} interval={interval} refresh={refreshData} toast={toast} open={(kind,item)=>setModal({kind,item})} goAnalyze={openRecordChart}/>)}
   {notice&&<div className="toast" role="status"><Check size={16}/><span>{notice}</span><button className="icon-btn" title={t('关闭通知','Dismiss')} onClick={()=>setNotice('')}><X size={14}/></button></div>}
   </main>
   {modal?.kind==='simulate'&&<Modal title={t('浏览器回测','Browser backtest')} wide onClose={()=>setModal(null)}><BrowserBacktest key={frame?.id+'|'+frame?.interval} frame={frame}/></Modal>}
   {modal?.kind==='remove-session'&&modal.item&&<SessionRemoval id={modal.item.id} onClose={()=>setModal(null)} onRemoved={id=>{sessionRemoved(id);setModal(null);toast('分析记录已删除')}}/>}
-  {modal&&modal.kind==='settings'&&<Modal title={t('偏好与模型设置','Preferences & models')} onClose={()=>{if(!settingsBusy)setModal(null)}} wide><SettingsForm settings={modal.item??data.settings} theme={theme} onBusy={setSettingsBusy} onSave={async (values,nextTheme)=>{const saved=readSettingsSaved(values,await send('/settings',values,'PUT'));bootstrapPoll.invalidate();setData(current=>({...current,settings:saved}));if(nextTheme)selectTheme(nextTheme);setModal(null);toast(t('设置已保存','Settings saved'));void refreshData()}} toast={toast}/></Modal>}
+  {modal&&modal.kind==='settings'&&<Modal title={t('设置','Settings')} onClose={()=>{if(!settingsBusy)setModal(null)}} wide><SettingsForm settings={modal.item??data.settings} theme={theme} onBusy={setSettingsBusy} onSave={async (values,nextTheme)=>{const saved=readSettingsSaved(values,await send('/settings',values,'PUT'));bootstrapPoll.invalidate();setData(current=>({...current,settings:saved}));if(nextTheme)selectTheme(nextTheme);setModal({kind:'settings',item:saved});toast(t('设置已保存','Settings saved'));void refreshData()}} toast={toast}/></Modal>}
   {modal&&['plans','alerts','positions','journal'].includes(modal.kind)&&<Modal title={modal.kind==='alerts'?t('确认条件预警','Confirm alert'):`${modal.item?.id?t('编辑','Edit '):t('新建','New ')}${({plans:t('交易计划','plan'),positions:t('手动持仓','position'),journal:t('复盘记录','journal entry')} as Item)[modal.kind]}`} onClose={closeRecord}>{modal.kind==='alerts'?<AlertForm initial={{symbol,interval,...modal.item}} onSave={v=>saveRecord('alerts',v)} onCancel={closeRecord}/>:<RecordForm kind={modal.kind} initial={{symbol,...modal.item}} settings={data.settings} onSave={v=>saveRecord(modal.kind,v)} onCancel={closeRecord}/>}</Modal>}
   {modal?.kind==='symbols'&&<Modal title={t('选择交易对','Choose a symbol')} onClose={()=>setModal(null)}><MarketPicker choice={resolvedChoice} current={symbol} onSelect={s=>{changeSymbol(s);setModal(null)}}/></Modal>}
   {modal?.kind==='help'&&<Modal title={t('关于 Coink','About Coink')} onClose={()=>setModal(null)}><div className="help-content"><h3>Coink 1.4</h3><a href={t('/policies.html','/policies.html#en')} target="_blank" rel="noreferrer">{t('隐私政策与声明','Privacy & terms')}</a>

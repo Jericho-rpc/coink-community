@@ -1,3 +1,4 @@
+import {chosenRoute} from './model-routing.ts';
 import { coinkEnv } from '../shared/legacy-coink.ts';
 import type { PublicSettings, Settings } from '../shared/types.ts';
 import { HOSTED_MODEL_INPUT_FIELDS, HOSTED_MODEL_LABEL, type HostedModelPolicy } from '../shared/edition-policy.ts';
@@ -8,6 +9,8 @@ import { capabilityBinding, capabilitySnapshot } from './model-capabilities.ts';
 
 type Environment = Record<string, string | undefined>;
 const environmentModel = (environment: Environment) => {
+  const selected = chosenRoute();
+  if(selected)return {baseUrl:selected.baseUrl, model:selected.model, configured:true};
   const baseUrl = (coinkEnv(environment, 'COINK_MODEL_BASE_URL') ?? '').trim().replace(/\/+$/, '');
   const model = (coinkEnv(environment, 'COINK_MODEL_ID') ?? '').trim();
   const configured = Boolean(baseUrl && model && modelEndpointScope(baseUrl) && modelDestination({ provider: 'openai-compatible', baseUrl, model }).kind === 'remote');
@@ -46,7 +49,7 @@ export function hostedPublicSettings(settings: Settings, environment: Environmen
   const { baseUrl, model } = environmentModel(environment);
   const capability = !policy.configured ? { status: 'unconfigured' as const, version: 0, evidence: 'none' as const, reason: 'not-configured' as const }
     : !policy.available ? { status: 'paused' as const, version: 0, evidence: 'none' as const, reason: 'paused' as const }
-    : capabilitySnapshot(capabilityBinding(baseUrl, model, (coinkEnv(environment, 'COINK_MODEL_API_KEY') ?? '').trim()));
+    : capabilitySnapshot(capabilityBinding(baseUrl, model, chosenRoute()?.key() ?? (coinkEnv(environment, 'COINK_MODEL_API_KEY') ?? '').trim()));
   return { ...preferences, provider: 'openai-compatible', baseUrl: '', model: HOSTED_MODEL_LABEL,
     revision: settings.revision ?? 0, hasApiKey: false, modelPolicy: 'hosted', modelConfigured: policy.configured,
     modelAvailable: policy.available && capability.status !== 'unavailable', modelCapability: capability,
@@ -56,5 +59,5 @@ export function hostedPublicSettings(settings: Settings, environment: Environmen
 /** Reject fields before parsing, so stripped/empty fields cannot bypass policy. */
 export function assertHostedSettingsInput(payload: unknown): void {
   if (payload && typeof payload === 'object' && HOSTED_MODEL_INPUT_FIELDS.some(field => Object.prototype.hasOwnProperty.call(payload, field)))
-    throw new RuntimeError(403, 'hosted_model_managed', '网站版模型由 Coink 统一提供，请只保存显示与风险偏好；自带模型请使用开源版。');
+    throw new RuntimeError(403, 'hosted_model_managed', '请在 AI 模型设置中单独保存模型信息。');
 }

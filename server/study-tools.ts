@@ -13,7 +13,7 @@ import {archiveFacts,levelStatus} from '../shared/archive-facts.ts';
 import {hourMs,levelKinds,levelsMarket,tapeKinds} from '../shared/study-archive.ts';
 
 type NewsAccess=Pick<WireService,'around'|'detail'>;
-export type StudySources=Partial<NewsAccess>&{purchasable?:string[];paid?:{path:string;data:string};read?:(task:Task,signal:AbortSignal)=>Promise<Page>;loadNews?:(s:MarketStudy)=>Promise<void>;history?:MarketStudy[];
+export type StudySources=Partial<NewsAccess>&{purchasable?:string[];offerRoute?:(path:string)=>Promise<import('../shared/data-market.ts').Route402|undefined>;paid?:{path:string;data:string};read?:(task:Task,signal:AbortSignal)=>Promise<Page>;loadNews?:(s:MarketStudy)=>Promise<void>;history?:MarketStudy[];
   loadSchool?:(s:MarketStudy,school:AnalysisMethod)=>void};
 
 export {allowedFact};
@@ -153,12 +153,19 @@ function readHistory(s:MarketStudy,history:MarketStudy[]){
 
 // One bounded capability interface. No question text, recipes or implied follow-up
 // calls here: the only selectors are arguments supplied by the active model.
+export function purchaseParams(s:MarketStudy,path:string,through?:number){
+ const exchange=s.market.id.split(':')[0].replace(/spot$/,'');
+ const endTime=String(through??(s.event?s.to:s.observed));
+ const params:Record<string,string>=path.endsWith('funding-rate/hist')?{baseCoin:s.market.base,endTime,size:'100'}:path.includes('/etf/')?{}:{symbol:s.symbol.replace('/',''),exchange,interval:s.tf,endTime,size:'100'};
+ if(path.endsWith('kline/lists'))params.productType=s.market.kind==='spot'?'SPOT':'SWAP';
+ return params;
+}
 export function openStudyTools(s:MarketStudy,request:StudyRequest,wire:StudySources,signal:AbortSignal,guard:()=>void,progress:(label:string)=>void){
   const log:StudyLookup[]=s.lookups=[];
   const seen=new Set<string>(),visible=new Map<string,Fact>();
   let newsRead=false,sourceReads=0;
   const check=()=>{signal.throwIfAborted();guard();};
-  async function execute(raw:unknown,round:number){
+  async function execute(raw:unknown,round:number):Promise<string|Record<string,unknown>>{
     check();
     const parsed=query.safeParse(raw);
     if(!parsed.success)return 'invalid_arguments';
@@ -181,11 +188,8 @@ export function openStudyTools(s:MarketStudy,request:StudyRequest,wire:StudySour
     progress(`${zh?'查证':'Check'} ${round} · ${toolLabels[tool][zh?0:1]}${market?' · '+market:''}`);
     if(tool==='purchase'){
       if(!q.path||!q.purpose||!wire.purchasable?.includes(q.path)||request.freeOnly!==false||s.offer||s.parent||!log.some(l=>['inspect','marketHistory','levels'].includes(l.tool)&&l.state!=='full'))return 'free_sources_first_or_not_available';
-      const venue=s.market.id.split(':')[0].replace(/spot$/,'');
-      const endTime=String(s.event?s.to:s.observed);
-      const params:Record<string,string>=q.path.endsWith('funding-rate/hist')?{baseCoin:s.market.base,endTime,size:'100'}:q.path.includes('/etf/')?{}:{symbol:s.symbol.replace('/',''),exchange:venue,interval:s.tf,endTime,size:'100'};
-      if(q.path.endsWith('kline/lists'))params.productType=s.market.kind==='spot'?'SPOT':'SWAP';
-      s.offer={path:q.path,purpose:q.purpose,params,expires:Date.now()+600000};
+      const route=await wire.offerRoute?.(q.path);if(!route||signal.aborted||s.offer)return 'quote_unavailable';
+      const params=purchaseParams(s,q.path);s.offer={path:q.path,purpose:q.purpose,params:Object.fromEntries(Object.entries(params).filter(([k])=>route.allowed_params.includes(k))),expires:Date.now()+600000};
       log.push({tool,by:'lead',round,refs:[],state:'missing',duration:Date.now()-start});
       return {state:'awaiting_user',round,query:q,refs:[],gaps:['请用免费资料完成本次回答，用户授权后另行继续。']};
     }
@@ -195,6 +199,9 @@ export function openStudyTools(s:MarketStudy,request:StudyRequest,wire:StudySour
       const target=market??(m==='bands'?levelsMarket:s.market.id),venue=s.venues.find(v=>v.market.id===target);
       if(!venue||m==='bands'&&target!==levelsMarket||venue.market.kind==='spot'&&['oi','oiProfile','bands','forced','funding','ratio'].includes(m))return 'market_unavailable';
       const cut=m==='bands'&&s.event?s.from:cap,to=q.to??cut-(q.hoursAgo??0)*hourMs,from=q.from??(s.event&&to===s.to?s.from:to-hourMs);
+      if(m==='coverage'&&s.parent&&!q.hoursAgo&&(q.from==null||q.from===s.from)&&(q.to==null||q.to===s.to)){
+        return execute({tool:'trades',market:target},round);
+      }
       const maxDays=['funding','ratio'].includes(m)?366:['candles','oi'].includes(m)?3660:m==='heat'?90:8;
       if(to>cut||from>=to||from<1||to-from>maxDays*86400000||q.low&&q.high&&q.low>=q.high)return 'invalid_window';
       if((m==='candles'||m==='oi')&&to-from>10000*steps[tf??'1m'])return 'use_smaller_time_window';

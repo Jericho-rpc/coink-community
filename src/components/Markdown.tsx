@@ -40,7 +40,7 @@ function buySellCells(table:Element){
 
 // Decorate plain text nodes only. A phrase crossing Markdown boundaries or
 // inside a link/code sample must not move to a different place in the answer.
-function accentPhrases(source:string,highlights:StudyHighlight[]=[]){
+function accentPhrases(source:string,highlights:StudyHighlight[]=[],citations?:ReadonlySet<string>){
   const ranges=highlights.map(({phrase,tone})=>({start:source.indexOf(phrase),phrase,tone})).sort((a,b)=>a.start-b.start);
   return ()=>(root:Root)=>{
     function paint(node:Element,pairs?:Set<Element>):void{
@@ -77,16 +77,23 @@ function accentPhrases(source:string,highlights:StudyHighlight[]=[]){
           cursor=i+phrase.length;
         }
         if(cursor<child.value.length)plain(child.value.slice(cursor));
-        return result;
+        if(!citations)return result;
+        return result.flatMap((part):ElementContent[]=>{
+          if(part.type!=='text')return [part];
+          return part.value.split(/(\[e\d+\])/g).filter(Boolean).map(value=>{
+            const id=value.slice(1,-1);
+            return value==='['+id+']'&&citations.has(id)?{type:'element',tagName:'a',properties:{href:'#coink-'+id},children:[{type:'text',value}]}:{type:'text',value};
+          });
+        });
       });
     }
     for(const child of root.children)if(child.type==='element')paint(child);
   };
 }
 
-export default function Markdown({ children, chart, sourceLinksOnly=false, highlights }: { children: string; chart?: ChartState; sourceLinksOnly?: boolean; highlights?:StudyHighlight[] }) {
+export default function Markdown({ children, chart, sourceLinksOnly=false, highlights,citations,onCitation }: { citations?:ReadonlySet<string>;onCitation?:(id:string)=>void; children: string; chart?: ChartState; sourceLinksOnly?: boolean; highlights?:StudyHighlight[] }) {
   const t=useText();
-  const highlightsPlugin=useMemo(()=>sourceLinksOnly?[accentPhrases(children,highlights)]:[],[children,highlights,sourceLinksOnly]);
+  const highlightsPlugin=useMemo(()=>sourceLinksOnly?[accentPhrases(children,highlights,citations)]:[],[children,highlights,sourceLinksOnly,citations]);
   // Only fold an exact receipt from the saved drawing. Never abbreviate the
   // user's text, analysis, reasoning or identifiers in copied/exported answers.
   const paragraph=useMemo(()=>{
@@ -104,6 +111,8 @@ export default function Markdown({ children, chart, sourceLinksOnly=false, highl
     ...(paragraph?{p:paragraph}:{}),
     strong: ({ children }) => <strong className={sourceLinksOnly&&typeof children==='string'&&children.length<=18?'sd-label':undefined}>{children}</strong>,
     a: ({ href, children }) => {
+      const id=href?.startsWith('#coink-')?href.slice(7):undefined;
+      if(id&&citations?.has(id)&&onCitation)return <button type="button" className="agent-citation" onClick={()=>onCitation(id)}>{children}</button>;
       const target = sourceLinksOnly?undefined:safeLink(href);
       return target ? <a href={target} target={target.startsWith('#') ? undefined : '_blank'} rel="noopener noreferrer">{children}</a> : <span>{children}</span>;
     },

@@ -14,6 +14,7 @@ import {IncompleteStudy} from './study-stream.ts';
 import {withModelRun,isModelGovernanceError} from './model-governance.ts';
 import {reviewTurn,mvpBoundary,ModelResponseError} from './model.ts';
 import type {Settings} from '../shared/types.ts';
+import {chosenRoute} from './model-routing.ts';
 import {inStudyRole,studyModels,studyRates,supportsStudyEffort} from './study-models.ts';
 import type {SavedResearchReport} from '../shared/research.ts';
 import {randomUUID} from 'node:crypto';
@@ -44,6 +45,7 @@ inspect 可用参数 metric,market(单个市场),from,to,tf,offset,take，默认
 levels 可选 grain=sample 逐快照读取（每15分钟最多一个）；from 是持仓采样时间，known 是可知时刻，二者存在延迟，不能把持仓样本当作实时成交。
 marketHistory 还支持 kind=accounts 多头账户、activeAccounts 活跃多头账户、topAccounts 大户多头账户、topPositions 大户多头仓位占比，按各所实际支持分别读取。当前图表市场可查 profile 分时成交量分布（70%价值区，日汇总显示首尾小时），heatmap 更长的免费热力图（以返回的原生区间为准，不受24小时或grain限制，是区间平均挂单而非实时盘口）。
 连续行情历史与会话 history 分开。levels 仅 Hyperliquid BTC，kind=potential 潜在强平（默认）、stops 止损或 takes 止盈。UTC 今天及前7天以内，事件只看开始前可知的快照；下方/上方是各自标记价半径内累计美元，不能相加不同半径或时间，不能当实际成交、爆仓或某人开平仓。超过90分钟不能当现值。marketHistory 查询各市场截至快照或事件末、最近已结束分钟往前24小时的记录，kind=flow 主动买卖（默认）、forced 已发生强平样本、large 大单样本、depth ±1%盘口、oi 持仓、funding 已结费率。两工具默认 grain=day（价位取各UTC日最后可知样本；行情为各市场24小时样本汇总），grain=hour 按UTC小时，时间倒序；hoursAgo=N 只取截止点往前N小时以前的小时样本，可配合market、take、offset。OI、盘口、费率只取每小时最后观测，n是样本数。仅以实际覆盖为准，未报告不是零，净主动成交不是资金净流入。历史价位和实际强平不可相互替代。
+originalSnapshot=true 时，先用 trades 按 market 读取原快照成交窗口，成交覆盖秒数可直接引用其中主动买卖事实末尾的 已覆盖秒数/窗口秒数 s，按编号写入 refs。quality 是元数据，不是事实编号。inspect 仅适用于 recordedQueries 中已经查过的历史，不要用分钟窗口之外的缺口判断原窗口。不要输出内部字段名。
 质量说明 quality 只描述数据可用性；offline、stale、missing 不可视为零。询问概念兼当前行情时同时解释概念并查证行情；对象不清先澄清。市场判断与行情数字必须在对应块添加 refs，数值尽量用数据组件显示，概念、澄清问题可不附。repair 为上一稿核验反馈；只修正有问题的部分，保留有依据的内容，重新提交完整回答。`;
 
 function cost(turn:AuditTurn,id?:string){
@@ -85,7 +87,7 @@ export async function runStudy(s:MarketStudy,request:StudyRequest,settings:Setti
   let configured:ReturnType<typeof studyModels>[number]|undefined;
   if(id)try{configured=studyModels().find(m=>m.id===id);}catch{/* Never substitute the main service. */}
   let model=(id?configured?.model??id:settings.model).slice(0,200);
-  let effort=(id?configured?.effort:supportsStudyEffort(settings))?request.preferences?.effort??'off':undefined;
+  let effort=(id?configured?.effort:supportsStudyEffort(settings))?request.preferences?.effort??chosenRoute(id)?.effort??'off':undefined;
   const backup=agent&&request.preferences?.fallbackId?studyModels().find(m=>m.available&&m.id===request.preferences?.fallbackId&&m.id!==id&&
     (m.model!==model||m.origin!==(configured?.origin??(URL.canParse(settings.baseUrl)?new URL(settings.baseUrl).origin:'')))):undefined;
   const seat:StudySeat={role:'lead',model,effort,sent:false,calls:0,tokens:null,duration:0,state:'stopped'};
@@ -117,7 +119,7 @@ export async function runStudy(s:MarketStudy,request:StudyRequest,settings:Setti
       samples:Object.fromEntries(levelKinds.map(k=>[k,s.archive!.levels[k].length]))},marketHistory:Object.fromEntries(tapeKinds.map(k=>[k,k==='heatmap'?(s.archive!.heatmap?.length??0):s.archive!.markets.filter(m=>m.hours.some(h=>h[k])).length]))}:null,
     quality:Object.fromEntries(s.venues.map(v=>[v.market.id,tradeQuality(s,v)])),
     intervals:(request.data?.series??s.frames)?.map(v=>v.tf)??[s.event?'1m':s.tf],
-    schools:agent&&wire.loadSchool&&!s.parent?METHODS:[],tools:agent?Object.fromEntries(studyTools.filter(k=>(k!=='purchase'||!!wire.purchasable?.length)&& (k!=='inspect'||!!wire.read||!!s.parent)).map(k=>[k,toolLabels[k][zh?0:1]])):undefined};
+    schools:agent&&wire.loadSchool&&!s.parent?METHODS:[],tools:agent?Object.fromEntries(studyTools.filter(k=>(k!=='purchase'||!!wire.purchasable?.length)&& (k!=='inspect'||(s.parent?!!s.inspections?.length:!!wire.read))).map(k=>[k,toolLabels[k][zh?0:1]])):undefined};
   const emit=stream?(d:StudyDelta)=>{
     check();seat.firstMs??=Date.now()-at;
     if(d.channel==='answer'){seat.answerMs??=Date.now()-at;seat.answerParts=(seat.answerParts??0)+1;}
@@ -209,7 +211,12 @@ export async function runStudy(s:MarketStudy,request:StudyRequest,settings:Setti
     const issue=timer.aborted?'timeout':e instanceof IncompleteStudy?e.issue:isModelGovernanceError(e)?(
       e.code==='model_request_timeout'?'timeout':e.code==='model_run_budget'||e.code==='model_budget_exhausted'?'budget':
       e.code==='model_context_limit'?'input':e.code==='model_busy'||e.code==='model_queue_timeout'?'busy':'unavailable'):'unavailable';
-    degrade(issue,zh?'研究未完成，不补推缺失结论':'Incomplete investigation');
+    const reason=isModelGovernanceError(e)&&e.code==='model_budget_exhausted'
+      ?(zh?'站点调用次数或预留输出额度已达上限，请在「用量与费用」查看。':'Site call or reserved output limit reached. Check Usage.')
+      :issue==='timeout'?(zh?'本次模型请求超时。':'The model request timed out.')
+      :issue==='budget'?(zh?'本轮调用、输出或运行时间受限，调查已停止。':'This investigation reached a call, output or runtime limit.')
+      :(zh?'研究未完成，不补推缺失结论':'Incomplete investigation');
+    degrade(issue,reason);
     if(seat.calls){seat.tokens=null;delete seat.inputTokens;delete seat.outputTokens;delete seat.cachedTokens;}
   }finally{
     seat.duration=Math.max(0,Date.now()-at);

@@ -19,6 +19,16 @@ export function mixedTeaching(input:string){
   return teachingRequest(input)&&!/(?:只讲|只解释|只要概念|不要行情|无需行情|concept only|educational only)/i.test(input)&&
     /现在|目前|当前|此刻|今天|最新|刚才|行情|高吗|低吗|偏高|偏低|\b(?:now|current(?:ly)?|today|latest|right now)\b/i.test(input);
 }
+// Only complete, standalone product questions. A second clause may need live data.
+export function assistantInfoIntent(input:string){
+  const q=input.normalize('NFKC').trim().replace(/[。.!！?？~～]+$/u,'').trim().toLowerCase();
+  const cn=q.replace(/\s+/g,'').replace(/^(?:你好[,，]?|请问一下[,，]?|请问[,，]?|告诉我[,，]?)/,'').replace(/(?:呀|吗|啊|呢|吧)$/,'');
+  if(/^(?:(?:你|你们|我|系统|本次|这里|当前对话|这个对话|现在|当前|目前)?(?:目前|现在|当前|正在|默认|实际)?(?:是|用|使用|调用|接入|运行|选择|选中|配置|连接|基于|使用的是|用的是|调用的是|接入的是|选中的是|配置的是|选择的是|用的|使用的|调用的|的)?(?:什么|哪个|哪种|哪款|哪一个|哪一款)(?:ai|大语言|语言|大|ai大)?模型(?:在回答|版本)?|(?:你|我|当前|现在|目前|本次|系统|你当前|当前使用|现在使用|当前用|现在用|我用|你用|你使用|我使用)(?:的)?(?:ai|大)?模型(?:名|名称|版本)?(?:是|叫)(?:什么|哪个|哪款)|你是谁)$/.test(cn)||/^(?:who are you|(?:what|which) (?:ai |language )?model (?:are you(?: using| running)?|am i using|is (?:active|selected|this)|do you use)|what(?:'s| is) (?:your|the current|my) model(?: name)?)$/.test(q))return 'identity';
+  if(/^(?:你好|您好|嗨|哈喽|早上好|晚上好|在吗|hi|hello|hey)$/.test(q))return 'hello';
+  if(/^(?:你能做什么|你可以做什么|你有哪些功能|你能干什么|你能帮我做什么|你能做啥|怎么用|what can you do|help)$/.test(q))return 'help';
+  if(/^(?:谢谢|谢谢你|多谢|thanks|thank you)$/.test(q))return 'thanks';
+}
+
 export function studyIntent(input:string,selectedSchool=false,autonomous=false){
   const text=input.normalize('NFKC').trim();
   if(autonomous&&mixedTeaching(text)&&!/(?:我的持仓|我的账户|我的仓位|my (?:position|account)|撤销|删除|补画|修改)/i.test(text))return 'study';

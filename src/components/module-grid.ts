@@ -83,9 +83,15 @@ export function fitModules(modules:ModuleSize[],width:number,height:number,plan?
   }
   const base=verticalCompactor.compact(defaults,columns);
   if(!plan?.items.length)return base;
-  let end=bottom(plan.items.filter(old=>modules.some(m=>m.id===old.i)));
+  // A saved full-width row of native decks used 11 units. Compact that row in
+  // memory only; preserve manually stacked, resized and overlapping layouts.
+  const oldDecks=plan.items.filter(p=>p.i.startsWith('deck-'));
+  const slim=decks.length===7&&decks.every(d=>d.minHeight===32)&&oldDecks.length===7&&
+    oldDecks.every(p=>p.y===0&&p.h===11)&&plan.items.every(p=>p.i.startsWith('deck-')||p.y>=11);
+  const saved=slim?plan.items.map(p=>p.i.startsWith('deck-')?{...p,h:rows(32)}:{...p,y:p.y-11+rows(32)}):plan.items;
+  let end=bottom(saved.filter(old=>modules.some(m=>m.id===old.i)));
   const items=base.map(m=>{
-    const old=plan.items.find(p=>p.i===m.i);
+    const old=saved.find(p=>p.i===m.i);
     if(!old){const y=end;end+=m.minH!;return {...m,y,h:m.minH!}}
     const w=Math.min(columns,Math.max(m.minW!,old.w));
     return {...m,x:Math.min(columns-w,old.x),y:old.y,w,h:Math.max(m.minH!,old.h)};

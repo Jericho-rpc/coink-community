@@ -46,7 +46,7 @@ function explanationReader(append:(text:string)=>void){
 // A study is text-only. Keep the same final payload validation, accounting and
 // citation checks as non-streaming replies. Never put the provider's intermediate
 // reasoning in the reconstructed completion or pass it to another role.
-export async function readStudyStream(response:Response,protocol:ModelProtocol,role:AnalystRole,send:(d:StudyDelta)=>void){
+export async function readStudyStream(response:Response,protocol:ModelProtocol,role:AnalystRole,send:(d:StudyDelta)=>void,native=false){
   if(!response.body)throw new IncompleteStudy('interrupted');
   const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
   let pending='',bytes=0,thinking=0,content='',model:string|undefined,usage:unknown,finish:string|undefined;
@@ -56,16 +56,18 @@ export async function readStudyStream(response:Response,protocol:ModelProtocol,r
     if(channel!=='answer'&&(thinking+=text.length)>512_000)throw new IncompleteStudy('length');
     for(let i=0;i<text.length;i+=16384)send({role,channel,text:text.slice(i,i+16384)});
   };
+  let reasoning='';
+  const calls=new Map<number,{id:string,type:'function',function:{name:string;arguments:string}}>();
   const explanation=explanationReader(text=>emit('answer',text));
   const add=(text:string)=>{
     if(typeof text!=='string'||finish)throw new IncompleteStudy('interrupted');
     content+=text;
     if(content.length>studyTextLimit)throw new IncompleteStudy('length');
-    explanation(text);
+    if(native)emit('answer',text);else explanation(text);
   };
   const complete=()=>{
     if(!finish)throw new IncompleteStudy('interrupted');
-    return {model,usage,choices:[{finish_reason:finish,message:{role:'assistant',content}}]};
+    return {model,usage,choices:[{finish_reason:finish,message:{role:'assistant',content,...(native?{reasoning_content:reasoning,tool_calls:[...calls].sort(([a],[b])=>a-b).map(([,v])=>v)}:{})}}]};
   };
   const handle=(raw:string)=>{
     if(raw==='[DONE]')return complete();
@@ -78,6 +80,7 @@ export async function readStudyStream(response:Response,protocol:ModelProtocol,r
         if(!packet.response)throw new IncompleteStudy('interrupted');
         return packet.response;
       }
+      if(native&&packet.type==='response.function_call_arguments.delta')return;
       if(['error','response.failed','response.refusal.delta','response.function_call_arguments.delta'].includes(packet.type))throw new IncompleteStudy('interrupted');
       return;
     }
@@ -86,7 +89,18 @@ export async function readStudyStream(response:Response,protocol:ModelProtocol,r
     const choice=packet.choices?.[0];if(!choice)return;
     if(choice.index!=null&&choice.index!==0||packet.choices.length!==1)throw new IncompleteStudy('interrupted');
     const part=choice.delta??{};
-    if(part.refusal||part.function_call||part.tool_calls?.length)throw new IncompleteStudy('interrupted');
+    if(native){
+      if(part.reasoning_content)reasoning+=part.reasoning_content;
+      const pieces=part.tool_calls??(part.function_call?[{index:0,function:part.function_call}]:[]);
+      for(const piece of pieces){
+        const index=piece.index??0;
+        if(!Number.isInteger(index)||index<0||index>63||finish)throw new IncompleteStudy('interrupted');
+        const call=calls.get(index)??{id:'',type:'function',function:{name:'',arguments:''}};
+        call.id+=piece.id??'';call.function.name+=piece.function?.name??'';call.function.arguments+=piece.function?.arguments??'';
+        calls.set(index,call);
+      }
+    }
+    if(part.refusal||!native&&(part.function_call||part.tool_calls?.length))throw new IncompleteStudy('interrupted');
     if(part.reasoning_content)emit('thinking',part.reasoning_content);
     if(part.content)add(part.content);
     if(choice.finish_reason){if(finish)throw new IncompleteStudy('interrupted');finish=choice.finish_reason;}

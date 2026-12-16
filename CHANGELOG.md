@@ -1,4 +1,14 @@
+**Coink 1.5.0 · 单 Agent 预览 / Single-agent preview** — [配置、工具与回滚 / Setup, tools and rollback](docs/v1.5.md)
+
 # Changelog / 更新日志
+
+## 1.5.0 · Single-agent preview / 单模型预览
+
+- Desktop market controls now open as seven dropdowns. Create or duplicate a local module layout from the workspace selector.
+- 桌面看盘工具栏收为七组下拉菜单；点击工作区旁的「＋」可新建或复制布局。AI 付费补查逐次请求授权。
+
+- Free text uses native tool calls, on-demand market reads, evidence references and Markdown. Legacy messages remain readable. See [setup and limitations](docs/v1.5.md).
+- 站长预览与本机社区版先行，支持快照追问、调查记录、模型用量和 12 种研究方法。真实模型验收尚未完成。
 
 ## 1.4.1 · 2026-12-16 · Claw402 quote compatibility
 

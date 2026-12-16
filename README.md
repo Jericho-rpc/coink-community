@@ -1,6 +1,8 @@
-# Coink Community 1.4.1 · Research preview
+**Coink 1.5.0 · 单 Agent 预览 / Single-agent preview** — [配置、工具与回滚 / Setup, tools and rollback](docs/v1.5.md)
 
-[简体中文](README.zh-CN.md) · [Research architecture](docs/v1.4.md) · [Changes](CHANGELOG.md) · [Terms and privacy](public/policies.html)
+# Coink Community 1.5.0 · Research preview
+
+[简体中文](README.zh-CN.md) · [Research architecture](docs/v1.5.md) · [Changes](CHANGELOG.md) · [Terms and privacy](public/policies.html)
 
 Coink is a local market research workspace. Its browser terminal connects directly to public exchange feeds. Compare spot and perpetual activity, inspect volume by price, review market news, annotate a chart and return to a frozen study. Coverage depends on the instrument, exchange and local network. No trading or custody.
 
@@ -14,7 +16,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:5173/ or use `npm run dev` for development. On Windows, after `npm ci`, `Coink-v1.4.cmd` uses http://127.0.0.1:5184/ and the previous preview workspace. Stop older instances using that workspace first. Back up your data before upgrading. The first build installs the pinned terminal dependencies. Use a local loopback address only. Community has no account boundary.
+Open http://127.0.0.1:5173/ or use `npm run dev` for development. On Windows, after `npm ci`, `Coink-v1.5.cmd` uses http://127.0.0.1:5184/ and the previous preview workspace. Stop older instances using that workspace first. Back up your data before upgrading. The first build installs the pinned terminal dependencies. Use a local loopback address only. Community has no account boundary.
 
 ## Try it
 
@@ -29,4 +31,4 @@ The screenshot is from the Chinese interface. A catalog listing is not a checkou
 
 ## Development and license
 
-See [development notes](docs/v1.4.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md), and [upstream notices](THIRD_PARTY_NOTICES.md). MIT applies to Coink Community code. Data and dependencies retain their own terms. [Data: liquiditymapper.com](https://liquiditymapper.com/). Research and education only; no financial advice or returns guaranteed.
+See [development notes](docs/v1.5.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md), and [upstream notices](THIRD_PARTY_NOTICES.md). MIT applies to Coink Community code. Data and dependencies retain their own terms. [Data: liquiditymapper.com](https://liquiditymapper.com/). Research and education only; no financial advice or returns guaranteed.

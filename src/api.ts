@@ -49,7 +49,7 @@ const flushUnauthorized = () => {
   }, 0);
 };
 const reportUnauthorized = (version: number) => { unauthorizedVersions.add(version); flushUnauthorized(); };
-const authenticationPaths = new Set(['/auth/otp/verify', '/auth/register/complete', '/auth/email/change/verify', '/auth/reauth/verify', '/auth/refresh', '/auth/logout']);
+const authenticationPaths = new Set(['/auth/owner/login', '/auth/owner/reset/complete', '/auth/otp/verify', '/auth/register/complete', '/auth/email/change/verify', '/auth/reauth/verify', '/auth/refresh', '/auth/logout']);
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly data: any) { super(message); this.name = 'ApiError'; }
@@ -87,27 +87,33 @@ export type Item = Record<string, any>;
 export type Market = Omit<import('../shared/types').MarketData, 'interval' | 'source'> & {interval:string;source:string;snapshotToken?:string};
 export type ChartPattern = {type:'trend'|'rectangle';first:{time:number;price:number};second:{time:number;price:number};label?:string;color?:string};
 export type Analysis = {memoryLineage?:import('../shared/memory-scope').MemoryLineage;correction?:import('../shared/chart-correction').ChartCorrection} & Pick<import('../shared/types').Analysis, 'modelProvider' | 'modelFallback'> & {attachmentReceipt?:import('../shared/attachment-evidence').AttachmentReceipt;evolution?:import('../shared/analysis-evolution').AnalysisEvolution;taskResults?:import('../shared/analysis-tasks').AnalysisTaskResult[];observation?:import('../shared/market-observation').MarketObservation;requestedIndicators?:import('../shared/market-observation').RequestedIndicator[];requestScope?:import('../shared/analysis-request').AnalysisRequestScope;scopedInstructions?:import('../shared/instruction-scope').ScopedInstructions;historyContext?:import('../shared/history-context').HistoryContextReceipt;orderFlow?:import('../shared/order-flow').OrderFlowSnapshot;chart?:import('../shared/chart').ChartState;intent?:'general'|'strategy'|'position';symbol:string;interval:string;method:string;bias:string;summary:string;price:number;support:number[];resistance:number[];referenceLevels?:import('../shared/chart').ChartStructure[];indicators:Item;scenarios:(import('../shared/analysis-scenarios').ConditionalScenario&{probability?:number})[];scenarioContext?:import('../shared/analysis-scenarios').ScenarioContext;trade?:{direction:string;directionSource?:'method-bias'|'user-request';entry:number;stopLoss:number;takeProfit:number;takeProfits?:{price:number;allocation:number}[];riskReward:number;quantity:number;riskAmount:number;notional:number;basis?:string;roundTripCostBps?:number|null;calculation?:import('../shared/plan-calculation').PlanCalculation;assumptions?:import('../shared/trade-request').TradeAssumptions};drawings:{price:number;label:string;color:string}[];chartPatterns?:ChartPattern[];context?:import('../shared/types').AnalysisContext;dataSource:string;isDemo:boolean;limitations:string[]};
-export type Message = {id:string;role:string;content:string;createdAt:number;analysis?:Analysis;study?:import('../shared/market-study').MarketStudy;review?:import('../shared/desk-review').DeskReview;teaching?:import('../shared/analysis-request').TeachingResult;attachment?:import('../shared/attachment').AnalysisAttachment};
+export type Message = {id:string;role:string;content:string;createdAt:number;analysis?:Analysis;agent?:import('../shared/agent.ts').AgentRecord; study?:import('../shared/market-study').MarketStudy;review?:import('../shared/desk-review').DeskReview;teaching?:import('../shared/analysis-request').TeachingResult;attachment?:import('../shared/attachment').AnalysisAttachment};
+import {agentRecord,agentChallenge,type AgentChallenge} from '../shared/agent';
 import {challenge,type Challenge} from '../shared/study-inspection';
 import {validStudy,studyDelta,studyRunMs,type StudyDelta} from '../shared/market-study';
 import {validDeskReview} from '../shared/desk-review';
-export type AnalysisEvent = { challenge?:Challenge; teaching?: import('../shared/analysis-request').TeachingResult; type: 'status' | 'chart' | 'result' | 'error' | 'heartbeat' | 'study-delta' | 'study-read'; delta?:StudyDelta; requestId: string; stage?: string; text?: string; chart?: import('../shared/chart').ChartState; sessionId?: string; message?: Message; analysis?: Analysis; error?: string; diagnosticId?: string; recovered?: boolean };
+export type AnalysisEvent = { agentRead?:AgentChallenge; challenge?:Challenge; teaching?: import('../shared/analysis-request').TeachingResult; type: 'status' | 'chart' | 'result' | 'error' | 'heartbeat' | 'study-delta' | 'study-read' | 'agent-read'; delta?:StudyDelta; requestId: string; stage?: string; text?: string; chart?: import('../shared/chart').ChartState; sessionId?: string; message?: Message; analysis?: Analysis; error?: string; diagnosticId?: string; recovered?: boolean };
 const isRecord = (value: unknown): value is Record<string, any> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 function readAnalysisEvent(value: unknown, request: unknown): AnalysisEvent {
   const expected = isRecord(request) ? request : {};
   const desk=expected.chartSnapshot?.desk;
   const invalid = () => { throw new Error('分析响应与当前请求不一致或不完整'); };
-  if (!isRecord(value) || !['status', 'chart', 'result', 'error', 'heartbeat','study-delta','study-read'].includes(value.type)
+  if (!isRecord(value) || !['status', 'chart', 'result', 'error', 'heartbeat','study-delta','study-read','agent-read'].includes(value.type)
     || typeof value.requestId !== 'string' || !value.requestId
     || typeof expected.requestId === 'string' && value.requestId !== expected.requestId) return invalid();
+  if(value.type==='agent-read'){
+    const j=agentChallenge.safeParse(value.challenge);
+    if(!j.success||!expected.agent||j.data.request!==value.requestId||j.data.observed!==expected.agent.observed||j.data.market!==expected.agent.market||j.data.tf!==expected.agent.tf||j.data.range&&j.data.range.to>j.data.observed)return invalid();
+    return {type:'agent-read',requestId:value.requestId,agentRead:j.data};
+  }
   if(value.type==='study-read'){
     const job=challenge.safeParse(value.challenge);
-    if(expected.study?.version!==3||!job.success||job.data.task.to>job.data.cut||job.data.cut>job.data.observed)return invalid();
+    if(!expected.agent&&expected.study?.version!==3||!job.success||job.data.task.to>job.data.cut||job.data.cut>job.data.observed)return invalid();
     return {type:'study-read',requestId:value.requestId,challenge:job.data};
   }
   if(value.type==='study-delta'){
     const part=studyDelta.safeParse(value.delta);
-    if(!expected.study?.stream||expected.study.mode==='local'||!part.success||expected.study.mode!=='deep'&&part.data.role!=='lead')return invalid();
+    if(!expected.agent&&!expected.study?.stream||expected.study?.mode==='local'||!part.success||expected.study?.mode!=='deep'&&part.data.role!=='lead')return invalid();
     return {type:'study-delta',requestId:value.requestId,delta:part.data};
   }
   const matchesTarget = (target: Record<string, any>) =>
@@ -123,6 +129,11 @@ function readAnalysisEvent(value: unknown, request: unknown): AnalysisEvent {
   if (value.type === 'chart' && (!validChart(value.chart) || regionChartIssue(value.chart))) return invalid();
   if (value.type === 'result') {
     const { message, analysis } = value;
+    if(expected.agent||message?.agent){
+      const parsed=agentRecord.safeParse(message?.agent);
+      if(!parsed.success||!expected.agent&&!value.recovered||!matchesTarget(parsed.data)||parsed.data.requestId!==value.requestId||parsed.data.sessionId!==value.sessionId||expected.sessionId&&value.sessionId!==expected.sessionId||message.role!=='assistant'||!message.id||typeof message.content!=='string'||!message.content||message.study||message.review||message.teaching||!!analysis!==!!message.analysis||analysis&&(!validChart(analysis.chart)||analysis.chart.sessionId!==value.sessionId||JSON.stringify(analysis)!==JSON.stringify(message.analysis)))return invalid();
+      return value as AnalysisEvent;
+    }
     if(message?.study!==undefined||expected.study!==undefined){
       const s=message?.study,r=expected.study;
       if(!isRecord(message)||message.role!=='assistant'||typeof message.id!=='string'||!message.id||typeof message.content!=='string'||!Number.isFinite(message.createdAt)||
@@ -183,7 +194,7 @@ export async function analyzeEvents(body: unknown, signal: AbortSignal, receive:
   signal.throwIfAborted();
   const deadline = new AbortController();
   const transportSignal = AbortSignal.any([signal, deadline.signal]);
-  const timer = setTimeout(() => deadline.abort(new AnalysisDeliveryError(true)), isRecord(body)&&body.study?.stream?studyRunMs+60000:120000);
+  const timer = setTimeout(() => deadline.abort(new AnalysisDeliveryError(true)), isRecord(body)&&(body.agent||body.study?.stream)?studyRunMs+60000:120000);
   let canRecover = true;
   try {
     const response = await fetch('/api/analyze', { method: 'POST', signal: transportSignal, headers: requestHeaders(), body: JSON.stringify(body) });

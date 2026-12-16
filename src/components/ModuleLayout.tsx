@@ -1,6 +1,7 @@
+import {useEffect} from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Grip, LayoutGrid } from 'lucide-react';
+import { Copy, Grip, LayoutGrid, Plus } from 'lucide-react';
 import Grid from 'react-grid-layout/legacy';
 import { bottom, calcGridItemPosition, type Layout } from 'react-grid-layout/core';
 import 'react-grid-layout/css/styles.css';
@@ -12,7 +13,12 @@ import './ModuleLayout.css';
 
 const storageKey='coink:modules:1',slotKey=storageKey+':selected';
 const slotId=(n:number)=>n===1?storageKey:`${storageKey}:preset:${n}`;
-function selectedLayout(){try{const n=Number(getScopedItem(slotKey));return n===2||n===3?n:1}catch{return 1}}
+const countKey=storageKey+':count';
+function slotNumber(key:string){try{const n=Number(getScopedItem(key));return Number.isInteger(n)&&n>0&&n<=100?n:1}catch{return 1}}
+function workspaceCount(){
+  const prior=[3,2].find(n=>['',':compact',':global'].some(suffix=>saved(slotId(n)+suffix)));
+  return Math.max(prior??1,slotNumber(slotKey),slotNumber(countKey));
+}
 function saved(key=storageKey){try{return readPlan(getScopedItem(key))}catch{return}}
 type Tile=ModuleSize & {node:HTMLElement;name:string};
 type Board={tiles:Tile[];width:number;height:number;root:HTMLElement;doc:Document;available:boolean};
@@ -22,6 +28,11 @@ function collect(root:HTMLElement,doc:Document,en:boolean):Board {
   const label=(zh:string,english:string)=>en?english:zh;
   for(const node of doc.querySelectorAll<HTMLElement>('.toolbar.cockpit>[data-deck]')){
     const key=node.dataset.deck!;
+    if(node.classList.contains('ck-trigger')){
+      const minWidth=key==='market'?235:key==='heat'?130:key==='time'?100:en?95:78;
+      tiles.push({id:'deck-'+key,name:node.querySelector('span')?.textContent||key,node,deck:true,minWidth,minHeight:32});
+      continue;
+    }
     const englishExtra:Record<string,number>={market:36,panels:170,chart:212,alerts:42};
     tiles.push({id:'deck-'+key,name:node.querySelector('legend')?.textContent||key,node,deck:true,minWidth:(deckWidth[key]||200)+(en?englishExtra[key]??0:0),minHeight:78});
   }
@@ -73,13 +84,26 @@ function observeBoard(host:HTMLElement,en:boolean,update:(b:Board|undefined)=>vo
 // layer uses the same grid as the order-flow terminal; only geometry crosses frames.
 export function ModuleLayout(){
   const t=useText(),lang=useLanguage(),anchor=useRef<HTMLSpanElement>(null);
-  const [preset,setPreset]=useState<number>(selectedLayout);
+  const [preset,setPreset]=useState(()=>slotNumber(slotKey));
+  const [count,setCount]=useState(workspaceCount);
+  const addMenu=useRef<HTMLDetailsElement>(null);
+  const spaces=document.getElementById('coink-workspaces');
   const id=slotId(preset),compactKey=id+':compact',globalKey=id+':global';
   const [board,setBoard]=useState<Board>(),[plan,apply]=useState<Plan|undefined>(()=>saved(id)),[editing,edit]=useState(false);
   const [error,fail]=useState(false);
   const compact=useRef<Plan|undefined>(undefined),overlay=useRef<Plan|undefined>(undefined);
   const slot=document.getElementById('coink-modules');
   const active=board?.available&&!!plan;
+  useEffect(()=>{
+    const menu=addMenu.current;if(!menu)return;
+    const close=()=>{menu.open=false};
+    const outside=(e:Event)=>{if(!menu.contains(e.target as Node))close()};
+    const escape=(e:KeyboardEvent)=>{if(menu.open&&e.key==='Escape'){close();menu.querySelector('summary')?.focus()}};
+    document.addEventListener('pointerdown',outside);document.addEventListener('focusin',outside);
+    window.addEventListener('blur',close);document.addEventListener('keydown',escape);
+    return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('focusin',outside);
+      window.removeEventListener('blur',close);document.removeEventListener('keydown',escape)};
+  },[spaces,board?.available,editing,count]);
   useLayoutEffect(()=>observeBoard(anchor.current!.parentElement!,lang==='en',setBoard),[lang]);
   useLayoutEffect(()=>{
     if(!board||!active)return;
@@ -128,17 +152,44 @@ export function ModuleLayout(){
     apply(plan??{mode:'compact',items:[],stack:[]});edit(true);
   }
   const global=plan?.mode==='global';
+  useEffect(()=>{
+    if(!active||!editing)return;
+    const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){apply(saved(id));edit(false)}};
+    window.addEventListener('keydown',esc);return()=>window.removeEventListener('keydown',esc);
+  },[active,editing,id]);
   function switchSlot(value:number){
     if(editing||value===preset)return;
     setPreset(value);apply(saved(slotId(value)));board?.root.scrollTo(0,0);
     try{setScopedItem(slotKey,String(value));fail(false)}catch{fail(true)}
   }
+  function addWorkspace(copy:boolean){
+    if(editing)return;
+    if(addMenu.current)addMenu.current.open=false;
+    const n=workspaceCount()+1;
+    if(n>100){setCount(100);return}
+    try{
+      for(const suffix of ['',':compact',':global']){
+        const source=copy?(suffix?saved(id+suffix):plan):undefined;
+        const key=slotId(n)+suffix;
+        if(source)setScopedItem(key,JSON.stringify(source));else removeScopedItem(key);
+      }
+      setScopedItem(countKey,String(n));setCount(n);switchSlot(n);
+    }catch{fail(true)}
+  }
   return <><span hidden ref={anchor}/>
+    {spaces&&board?.available&&createPortal(<>
+      <select aria-label={t('切换工作区','Switch workspace')} disabled={editing} value={preset} onChange={e=>switchSlot(Number(e.target.value))}>
+        {Array.from({length:count},(_,i)=><option key={i} value={i+1}>{i===0?t('默认工作区','Default workspace'):`${t('工作区','Workspace')} ${i+1}`}</option>)}
+      </select>
+      {!editing&&count<100&&<details ref={addMenu} name="terminal-tools">
+        <summary title={t('新建工作区','New workspace')} aria-label={t('新建工作区','New workspace')}><Plus size={17}/></summary>
+        <div><button onClick={()=>addWorkspace(false)}><Plus size={15}/>{t('空白工作区','Blank workspace')}</button>
+        <button onClick={()=>addWorkspace(true)}><Copy size={15}/>{t('复制当前工作区','Duplicate workspace')}</button></div>
+      </details>}
+      {error&&<span role="alert">{t('工作区未保存','Workspace not saved')}</span>}
+    </>,spaces)}
     {slot&&board?.available&&createPortal(<>
-      {!editing?<><button title={t('调整模块位置与大小','Move and resize modules')} onClick={start}><LayoutGrid size={13}/>{global?t('全局式','Free'):plan?t('紧凑式','Compact'):t('模块布局','Layout')}</button>
-        <select aria-label={t('切换布局方案','Switch layout preset')} value={preset} onChange={e=>switchSlot(Number(e.target.value))}>
-          {[1,2,3].map(n=><option key={n} value={n}>{t('布局','Layout')} {n}</option>)}
-        </select></>:<>
+      {!editing?<button title={t('调整模块位置与大小','Move and resize modules')} onClick={start}><LayoutGrid size={13}/>{global?t('全局式','Free'):plan?t('紧凑式','Compact'):t('模块布局','Layout')}</button>:<>
         <button aria-pressed={!global} onClick={()=>{if(global){overlay.current=plan;apply(compact.current??{mode:'compact',items:[],stack:[]})}}}>{t('紧凑式','Compact')}</button>
         <button aria-pressed={global} onClick={()=>{if(!global){compact.current=plan;apply(overlay.current??{...plan!,items:merge(layout),mode:'global'})}}}>{t('全局式','Free')}</button>
         <button onClick={()=>finish(true)}>{t('恢复默认','Reset')}</button>
@@ -148,6 +199,7 @@ export function ModuleLayout(){
       {error&&<span role="alert">{t('布局未保存','Layout not saved')}</span>}
     </>,slot)}
     {active&&editing&&board&&plan&&<div className="module-editor" style={{height}}>
+      <div className="grid-actions"><span>{t('拖动排列 · 拉角缩放','Drag to move · Resize at corners')}</span><button onClick={()=>{apply(saved(id));edit(false)}}>{t('取消','Cancel')}</button><button onClick={()=>finish()}>{t('保存布局','Save layout')}</button></div>
       <Grid width={board.width} layout={layout} cols={columns} rowHeight={pitch-gap} margin={[gap,gap]} containerPadding={[0,0]}
         allowOverlap={global} compactType={global?null:'vertical'} resizeHandles={['se','sw']} useCSSTransforms={false}
         onDragStop={next=>apply(prev=>({...prev!,items:merge(next)}))} onResizeStop={next=>apply(prev=>({...prev!,items:merge(next)}))}>

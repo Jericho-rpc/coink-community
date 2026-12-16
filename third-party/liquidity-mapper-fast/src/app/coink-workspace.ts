@@ -1,3 +1,5 @@
+import {DrawingLayer} from './coink-drawings.ts';
+import {switchLanguage} from './i18n-load.ts';
 import { THEMES, THEME_OPTIONS, isLightTheme, type Theme } from '../../../order-flow-screener/lib/theme.ts';
 import { TERMINAL_CHANNEL, type TerminalFrame, type TerminalLine, type TerminalTrade, type TerminalEvents,type VenueComparison } from '../../../../shared/terminal-feed.ts';
 import {marketIds} from './scope.ts';
@@ -149,8 +151,17 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
     if(s.replay||focus?.market!==s.marketId||focus.interval!==s.timeframe)focus=undefined;
     heat.invalidate();
   };
+  const drawings=new DrawingLayer();
+  heat.root.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.shiftKey||!drawings.marks.length||picking||drawings.key!==key()||store.state.replay||e.target!==heat.overlay)return;
+    const box=heat.overlay.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top;
+    const hit=drawings.hit(x,y);
+    if(hit){e.stopImmediatePropagation();emitStudy('drawing-picked',{run:drawings.run,id:hit.id,x:e.clientX,y:e.clientY});}
+  },true);
   heat.coinkLines=(ctx,w,h)=>{
     const s=store.state;
+    drawings.hits.length=0;drawings.segments.length=0;
+    if(drawings.key===key()&&!s.replay&&s.marketId===s.seriesInstrument&&s.timeframe===s.candlesTimeframe&&drawings.marks.length)drawings.draw(ctx,heat.view,w,h);
     if(focus&&focus.market===s.marketId&&focus.interval===s.timeframe&&s.seriesInstrument===s.marketId&&s.candlesTimeframe===s.timeframe&&!s.replay){
       const v=heat.view,x=v.xOf(focus.from,w),width=Math.max(4,v.xOf(focus.to,w)-x);
       ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();ctx.fillStyle=ctx.strokeStyle=paletteOf(s.theme).ui;
@@ -183,10 +194,32 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
     }
     ctx.restore();
   };
+  let savedDepth:Pick<typeof store.state,'depthSource'|'depthFirst'> & {visible:boolean}|undefined;
+  function layers(){const s=store.state;emitStudy('layers',{levels:s.liqLevels.on,history:s.show.depth&&s.depthSource==='liq'})}
   const pendingStudy=new Map<string,AbortController>();
   const receive=(e:MessageEvent)=>{
     if (e.source!==parent || e.origin!==location.origin || e.data?.channel!==TERMINAL_CHANNEL) return;
     const {action,theme,enabled}=e.data;
+    if(action==='language'){void switchLanguage(e.data.lang).then(()=>heat.invalidate()).catch(()=>emitStudy('language-error',{}));return;}
+    if(action==='getLayers'){layers();return;}
+    if(['applyDrawingOverlay','selectDrawing','setLayers','setHistoryWindow','restoreViewport'].includes(action)){
+      const s=store.state,ack=(ok:boolean)=>emitStudy('terminal-ack',{requestId:e.data.requestId,operation:action,ok});
+      if(e.data.key!==key()||s.replay){ack(false);return;}
+      if(action==='applyDrawingOverlay'){
+        drawings.key=key();drawings.run=e.data.run;drawings.marks=e.data.marks;drawings.selected='';drawings.hits.length=0;drawings.segments.length=0;
+      }else if(action==='selectDrawing'){
+        if(drawings.run!==e.data.run||drawings.key!==key()){ack(false);return;}
+        drawings.selected=e.data.id;
+      }else if(action==='setLayers')store.set({liqLevels:{...s.liqLevels,on:!!enabled}});
+      else if(action==='setHistoryWindow'){
+        if(enabled&&!(s.show.depth&&s.depthSource==='liq')){savedDepth={visible:s.show.depth,depthSource:s.depthSource,depthFirst:s.depthFirst};store.set({show:{...s.show,depth:true},depthSource:'liq',depthFirst:true});}
+        else if(!enabled&&s.show.depth&&s.depthSource==='liq'){store.set({show:{...s.show,depth:savedDepth?.visible??false},depthSource:savedDepth?.depthSource??s.depthSource,depthFirst:savedDepth?.depthFirst??s.depthFirst});savedDepth=undefined;}
+      }else{
+        const {from,to}=e.data;if(!Number.isFinite(from)||!Number.isFinite(to)||from>=to){ack(false);return;}
+        store.set({followLive:false});heat.view.t0=from;heat.view.t1=to;
+      }
+      heat.invalidate();ack(true);layers();return;
+    }
     if(action==='inspect-stop'){pendingStudy.get(e.data.id)?.abort();return;}
     if(action==='inspect'){
       const {challenge:c,key:origin}=e.data;
@@ -236,6 +269,8 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
     publish();
   };
   const unsubscribe=store.subscribe((s,c)=>{
+    if(c.has('marketId')||c.has('timeframe')||c.has('replay')){drawings.marks=[];drawings.hits=[];savedDepth=undefined;}
+    if(c.has('liqLevels')||c.has('show')||c.has('depthSource'))layers();
     if(c.has('levels'))reader.sample();
     if(c.has('markets')||c.has('scope')||c.has('disabledVenues')||c.has('replay'))updateComparison();
     if(c.has('marketId')||c.has('timeframe')||c.has('replay'))subscribe();

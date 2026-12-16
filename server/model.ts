@@ -62,6 +62,20 @@ export function endpointUrl(value: string): string {
 export async function testModel(settings: Settings) {
   return (await testModelConnection(settings)).capability;
 }
+function probeHttpError(status:number,step:number){
+  const reasons:Record<number,string>={
+    400:'服务商不接受当前模型的请求格式，请核对模型名称和工具支持。',
+    401:'服务商未接受 API Key，请核对密钥和对应的服务商。',
+    402:'服务商提示余额不足，请检查模型账户余额。',
+    403:'服务商拒绝访问，请核对模型权限和服务地区。',
+    404:'未找到模型或接口，请核对模型名称和服务地址。',
+    422:'服务商不接受当前模型参数或工具格式。',
+    429:'服务商限流或额度不足，请检查供应商配额。'
+  };
+  const reason=reasons[status]??(status>=500?'服务商暂时不可用。':'服务商未接受请求。');
+  // A provider 401 must not sign the user out of Coink. Never relay provider bodies.
+  return new RuntimeError(502,'model_probe_http_'+status,(step===1?'工具调用':'工具回执')+'验证失败（上游 HTTP '+status+'）：'+reason);
+}
 export async function testModelConnection(settings: Settings) {
   return withModelRun('connection-test', async () => {
     settings = resolveModelSettings(settings);
@@ -73,7 +87,8 @@ export async function testModelConnection(settings: Settings) {
       const nonce = randomUUID(), deadline = Date.now() + 20000, probe = { ticket, callIds: [] as string[], reportedModels: [] as (string | null)[] };
       const messages: ModelMessage[] = [{ role: 'system', content: '这是无副作用的模型协议测试，不会执行图形或其他操作。先按要求调用指定工具，然后只输出工具结果中的回执。' },
         { role: 'user', content: `探测版本 ${MODEL_PROBE_VERSION}。调用 select_chart_structures，参数严格为 ids:[]、replace:false、reason:${nonce}；不输出分析，不执行真实操作。` }];
-      const first = await completion(settings, messages, 256, Math.max(1, deadline - Date.now()), undefined, chartTools, 'select_chart_structures', undefined, probe);
+      const probeTools=supportsStudyEffort(settings)?chartTools.filter(t=>t.function.name==='select_chart_structures') as typeof chartTools:chartTools;
+      const first = await completion(settings, messages, 256, Math.max(1, deadline - Date.now()), undefined, probeTools, 'select_chart_structures', undefined, probe);
       const call = first.tool_calls?.[0];
       let args: Record<string, unknown> | undefined;
       try { args = JSON.parse(call!.function.arguments); } catch { /* rejected below */ }
@@ -125,6 +140,12 @@ async function completion(settings: Settings, messages: ModelMessage[], maxToken
   const study=activeStudyRole(),effort=study?.effort;
   if(effort&&!supportsStudyEffort(settings))throw new ModelResponseError('研究模型设置已变化，请重新选择。');
   const request=modelRequestBody(protocol, settings.model, messages, maxTokens, tools, forcedTool, effort);
+  // The roundtrip requires a forced tool followed by an exact plain-text receipt.
+  // DeepSeek thinking mode is incompatible with forced calls. Do not enable JSON mode here.
+  if(probe&&protocol==='chat-completions'&&supportsStudyEffort(settings)){
+    Object.assign(request,{thinking:{type:'disabled'}});
+    Reflect.deleteProperty(request,'parallel_tool_calls');
+  }
   if(study&&'max_output_tokens' in request)request.max_output_tokens=maxTokens;
   const body=JSON.stringify(study?.emit?{...request,stream:true,
     ...(protocol==='chat-completions'?{stream_options:{include_usage:true}}:{})}:request);
@@ -147,6 +168,7 @@ async function completion(settings: Settings, messages: ModelMessage[], maxToken
       if (!response.ok) {
         lease.finish('http-error', undefined, response.status);
         await response.body?.cancel().catch(() => {});
+        if(probe)throw probeHttpError(response.status,probe.callIds.length);
         throw new ModelResponseError(`模型 ${protocol === 'responses' ? 'Responses' : 'Chat Completions'} 请求失败（HTTP ${response.status}）；未自动切换协议或重复计费。请检查网关是否支持该端点。`);
       }
       let payload: unknown;

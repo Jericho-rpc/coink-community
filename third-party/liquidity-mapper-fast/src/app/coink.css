@@ -68,3 +68,37 @@ html[data-palette=obsidian] .panel { background:#151517; border:1px solid #36363
   .pane.ladder:has(.coink-obi:not([hidden])){overflow-y:auto}
   .pane.ladder .coink-obi:not([hidden]){gap:3px;flex:0 0 87px;min-height:87px;padding:4px 8px}
 }
+
+/* Coink desktop: one compact strip; menu contents never change the chart geometry. */
+#coink-terminal:not([data-coink-grid]) .toolbar.ck-menus.cockpit:not(.collapsed){padding:5px 14px 6px;gap:6px;align-items:center;min-height:0;zoom:1}
+#coink-terminal .toolbar.ck-menus:not(.collapsed)>.ck-trigger{height:32px;display:flex;align-items:center;gap:10px;min-width:0;width:clamp(90px,7.6vw,124px);padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer}
+#coink-terminal .toolbar.ck-menus>.ck-trigger[data-deck=market]{width:clamp(244px,21vw,310px)}
+#coink-terminal .toolbar.ck-menus>.ck-trigger[data-deck=time]{width:112px}
+#coink-terminal .toolbar.ck-menus>.ck-trigger[data-deck=heat]{width:156px}
+#coink-terminal .ck-trigger b{font-weight:550;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+#coink-terminal .ck-trigger:has(b:not(:empty)) span{color:var(--muted)}
+#coink-terminal .ck-trigger:after{content:'';margin:-3px 1px 0 auto;width:5px;height:5px;flex:none;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+#coink-terminal .toolbar.ck-menus:not(.collapsed)>.ck-trigger:is(:hover,:focus-visible,[aria-expanded=true]){background:var(--face);border-color:color-mix(in srgb,var(--text) 32%,var(--line))}
+#coink-terminal .ck-trigger[aria-expanded=true]:after{transform:rotate(225deg);margin-top:3px;border-color:var(--text)}
+#coink-terminal .toolbar.ck-menus>.deck:not(.ck-open),#coink-terminal .toolbar.ck-menus>.deck>legend{display:none!important}
+#coink-terminal .toolbar.ck-menus.cockpit:not(.collapsed)>.deck.ck-open{position:fixed;box-sizing:border-box;z-index:51;margin:0;padding:10px;min-width:168px;width:max-content;max-width:calc(100vw - 12px);max-height:calc(100dvh - 58px);overflow:auto;overscroll-behavior:contain;justify-content:flex-start;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 26px #0005,0 1px 4px #0002}
+#coink-terminal .ck-menus .ck-open .deck-row{gap:6px}
+#coink-terminal .ck-menus .ck-open :is(button,select){height:30px;font-size:12px;min-width:0}
+#coink-terminal .ck-menus .ck-open :is(.deck-row>select,.deck-row>.seg,.deck-row>.split,.split>button:first-child,.deck-row>.scale){flex:1}
+#coink-terminal .ck-menus .ck-open .split>button+button{width:27px;flex:none}
+#coink-terminal .ck-menus .ck-open.deck-market select.market{min-width:204px}
+#coink-terminal .ck-menus .ck-open.deck-heat{min-width:288px}
+#coink-terminal .ck-menus .ck-open.deck-time .seg{grid-template-columns:repeat(4,52px)}
+#coink-terminal .ck-menus .ck-open.deck-panels .seg.toggles{grid-template-columns:repeat(3,minmax(82px,1fr));gap:4px;background:none;border:none}
+#coink-terminal .ck-menus .ck-open.deck-panels .seg.toggles button{padding-inline:9px;border-radius:5px;margin:0}
+#coink-terminal .ck-menus .ck-open:is(.deck-chart,.deck-alerts){display:grid;grid-template-columns:repeat(2,minmax(134px,1fr));gap:6px}
+#coink-terminal .ck-menus .ck-open:is(.deck-chart,.deck-alerts)>.deck-row{display:contents}
+#coink-terminal .ck-menus .ck-open.deck-tools>.bar-collapse{position:static;width:100%;height:24px;border:1px solid var(--line);border-radius:5px}
+@media(max-width:1050px){
+ #coink-terminal .toolbar.ck-menus.cockpit:not(.collapsed)>.ck-trigger{width:auto;flex:1;padding-inline:8px;gap:6px}
+ #coink-terminal .toolbar.ck-menus.cockpit:not(.collapsed)>.ck-trigger[data-deck=market]{flex:2.8}
+ #coink-terminal .toolbar.ck-menus.cockpit:not(.collapsed)>.ck-trigger[data-deck=time]{flex:1.2}
+ #coink-terminal .ck-trigger[data-deck=heat] b{display:none}
+ #coink-terminal .ck-trigger[data-deck=heat] span{color:var(--text)}
+}
+@media(max-width:740px){#coink-terminal .toolbar.ck-menus.cockpit:not(.collapsed)>.ck-trigger{flex:none;width:auto}}

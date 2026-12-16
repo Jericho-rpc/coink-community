@@ -45,21 +45,22 @@ function save(state: z.infer<typeof stateSchema>) {
   } catch { throw storageFailure(); }
 }
 const find = (binding: CapabilityBinding) => read().entries.find(row => row.key === binding.key);
+const obsolete=(e:Entry|undefined)=>e?.status==='unavailable'&&e.source==='explicit-probe';
 export type CapabilityTicket = { binding: CapabilityBinding; generation: number };
 export function capabilityTicket(binding: CapabilityBinding): CapabilityTicket { return { binding, generation: find(binding)?.generation ?? 0 }; }
 export function assertCapability(binding: CapabilityBinding, tools: boolean) {
   const entry = find(binding);
-  if (entry?.status === 'unavailable' && (tools || entry.scope === 'protocol')) throw new ModelCapabilityError(
+  if (!obsolete(entry) && entry?.status === 'unavailable' && (tools || entry.scope === 'protocol')) throw new ModelCapabilityError(
     entry.scope === 'protocol' ? '模型协议能力已变化，模型暂不可用；请重新测试模型能力后恢复。' : '模型工具能力已变化，自动画线暂不可用；请重新测试模型能力后恢复。');
 }
 function commit(ticket: CapabilityTicket, change: Pick<Entry, 'status' | 'scope' | 'evidence' | 'reason' | 'source'>, callIds: string[], explicit: boolean) {
   const state = read(), current = state.entries.find(row => row.key === ticket.binding.key);
   // A late, weaker failure cannot relax an established protocol-wide block.
   // Its failed provider call remains in the separate governance receipts.
-  if (change.status === 'unavailable' && change.scope === 'tools' && current?.status === 'unavailable' && current.scope === 'protocol') return;
+  if (change.status === 'unavailable' && change.scope === 'tools' && !obsolete(current) && current?.status === 'unavailable' && current.scope === 'protocol') return;
   if (change.status === 'available') {
     if ((current?.generation ?? 0) !== ticket.generation) throw new ModelCapabilityError('模型能力记录已在本轮期间变化，未采用过期成功结果；请重新测试。');
-    if (!explicit && current?.status === 'unavailable') throw new ModelCapabilityError('模型能力暂不可用，普通回答不能解除门禁；请重新测试。');
+    if (!explicit && !obsolete(current) && current?.status === 'unavailable') throw new ModelCapabilityError('模型能力暂不可用，普通回答不能解除门禁；请重新测试。');
     if (!explicit && current?.status === 'available') return;
   }
   if (!current && state.entries.length >= 256) throw storageFailure();
@@ -78,7 +79,7 @@ export function confirmCapabilityProbe(ticket: CapabilityTicket, callIds: string
   commit(ticket, { status: 'available', scope: 'tools', evidence: 'tool-roundtrip', reason: 'verified', source: 'explicit-probe' }, callIds, true);
 }
 export function capabilitySnapshot(binding: CapabilityBinding): ModelCapability {
-  try { const entry = find(binding); return entry ? { status: entry.status, version: entry.generation, evidence: entry.evidence, reason: entry.reason, checkedAt: entry.checkedAt }
+  try { const entry = find(binding); return entry && !obsolete(entry) ? { status: entry.status, version: entry.generation, evidence: entry.evidence, reason: entry.reason, checkedAt: entry.checkedAt }
     : { status: 'unprobed', version: 0, evidence: 'none', reason: 'not-probed' }; }
   catch { return { status: 'unavailable', version: 0, evidence: 'none', reason: 'state-unavailable' }; }
 }

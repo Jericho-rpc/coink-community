@@ -1,3 +1,4 @@
+import {QuoteInvitation} from './QuoteInvitation';
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ChevronDown,Crosshair,ExternalLink,Settings2,ScanLine,ChartNoAxesCombined,PenLine,Bookmark,MessagesSquare,GitCompareArrows} from 'lucide-react';
 import {agentTurnLimit,factGroups,researchFocus,studyEffort,toolLabels,type StudyEffort,type StudyPreferences,type Fact,type MarketStudy,type StudyFocus} from '../../shared/market-study';
@@ -31,11 +32,11 @@ export function marketLabel(id:string){
 }
 const num=(n:number)=>n.toLocaleString('en-US',{maximumSignificantDigits:6});
 export function StudyControls(p:{busy:boolean;unavailable:boolean;choices:StudyChoice[];
-  mainLabel:string;mainEffort:boolean;canStream:boolean;preferences:StudyPreferences;onPreferences:(r:StudyPreferences)=>void;
+  drawing:boolean;onDraw:()=>void;defaultEffort?:StudyEffort;mainLabel:string;mainEffort:boolean;canStream:boolean;preferences:StudyPreferences;onPreferences:(r:StudyPreferences)=>void;
   picking:boolean;pick:()=>void;clear:()=>void;selection?:string;check:(metric?:import('../../shared/market-study').StudyRequest['verify'])=>void;handleViews:boolean;onViews:()=>void}){
   const t=useText();const [expanded,toggle]=useState(false);
   const [verify,metric]=useState<import('../../shared/market-study').StudyRequest['verify']>();
-  const {modelId,effort='off'}=p.preferences;
+  const {modelId,effort=p.defaultEffort??'off'}=p.preferences;
   const selected=modelId?p.choices.find(m=>m.id===modelId):undefined;
   const supports=(id?:string)=>id?p.choices.some(m=>m.id===id&&m.effort):p.mainEffort;
   const useEffort=p.canStream&&supports(modelId);
@@ -48,7 +49,7 @@ export function StudyControls(p:{busy:boolean;unavailable:boolean;choices:StudyC
     <div className="study-mode">
       <button type="button" disabled={p.busy} onClick={()=>p.check(verify)}><ChartNoAxesCombined size={14}/>{t('核对数据','Evidence')}</button>
       <button type="button" className={p.picking?'study-picking':''} disabled={p.busy} aria-pressed={p.picking} onClick={p.pick}><ScanLine size={14}/>{p.picking?t('取消','Cancel'):t('选 K 线','Select bars')}</button>
-      <button type="button" disabled={p.busy} onClick={p.onViews} aria-pressed={p.handleViews}><PenLine size={13}/>{t('画图','Draw')}</button>
+      <button type="button" disabled={p.busy} onClick={p.onDraw} aria-pressed={p.drawing}><PenLine size={13}/>{p.drawing?t('退出画图','Exit draw'):t('画图','Draw')}</button>
       <button type="button" disabled={p.busy} aria-expanded={expanded} aria-label={t('研究模型与工具','Research models and tools')} onClick={()=>toggle(!expanded)}><Settings2 size={15}/></button>
     </div>
     {verify&&!expanded&&<button type="button" onClick={()=>metric(undefined)}>{t('附加核对','Also check')} · {verify} ×</button>}
@@ -155,7 +156,7 @@ export function StudyCard({study:s,busy,locate,follow,compare,previous,trace}:{s
   const status={missing:t('缺失','Missing'),partial:t('部分','Partial'),full:t('完整','Full')};
   const states={ready:t('完成','Done'),invalid:t('未通过核对','Invalid'),missing:t('缺数据','No data'),stopped:t('未执行','Skipped'),failed:t('未完成','Failed')};
   const issues={length:t('达到输出上限','Output limit reached'),interrupted:t('传输中断','Stream interrupted'),timeout:t('请求超时','Request timed out'),
-    budget:t('达到研究预算上限','Research budget reached'),busy:t('模型队列繁忙','Model queue busy'),input:t('证据超出输入容量','Evidence exceeds input capacity'),unavailable:t('模型服务未启用或不可用','Model disabled or unavailable'),
+    budget:t('调查受限，已停止继续调用','Investigation stopped at a limit'),busy:t('模型队列繁忙','Model queue busy'),input:t('证据超出输入容量','Evidence exceeds input capacity'),unavailable:t('模型服务未启用或不可用','Model disabled or unavailable'),
     format:t('回答格式不完整','Invalid reply format'),references:t('引用编号无效','Invalid citations'),bias:t('方向与引用不符','Unsupported direction'),
     counter:t('缺少对应反证','Missing counterevidence'),watch:t('观察价位缺少依据','Unverified watch level'),wording:t('含未经核对的数值或断言','Unverified quantities or claims'),support:t('描述与引用不符','Evidence mismatch')};
   const issue=s.seats.find(r=>r.role==='lead')?.issue??(!head?s.seats.find(r=>r.issue)?.issue:undefined);
@@ -169,7 +170,6 @@ export function StudyCard({study:s,busy,locate,follow,compare,previous,trace}:{s
   const own=s.facts.filter(f=>f.market===s.market.id&&f.coverage!=='missing');
   const ranges=own.filter(f=>f.metric?.startsWith('range:')).sort((a,b)=>a.to-a.from-(b.to-b.from));
   const aggregates=s.facts.filter(f=>f.members);
-  const [dismiss,decline]=useState(false);
   const primary=s.lookups?.filter(q=>s.mode==='agent'||q.by==='auto')??[];
   const focused=primary.length>0&&primary.length<=3;
   const bookOnly=focused&&primary.every(q=>q.tool==='depth'||q.tool==='walls');
@@ -215,7 +215,7 @@ export function StudyCard({study:s,busy,locate,follow,compare,previous,trace}:{s
     <div className="study-meta"><span>{marketLabel(s.market.id)} · {s.market.kind==='spot'?t('现货','Spot'):t('永续','Perp')}</span><span>{t('成交样本','Markets')} {covered}/{s.venues.length}</span></div>
     <small className="study-window">{!s.event&&t('成交窗 · ','Trades · ')}{at(s.from,true)} – {at(s.to,date(s.from)!==date(s.to))} <span>{s.zone}</span></small>
     {(s.archive?.hosted||s.facts.some(f=>f.metric==='inspect:bands'||f.metric==='inspect:heat'))&&<a href={archiveLink} target="_blank" rel="noreferrer" style={{fontSize:12,textDecoration:'underline',color:'inherit'}}>{archiveCredit}</a>}
-    {s.offer&&!dismiss&&s.offer.expires>Date.now()&&<section className="study-replay"><strong>{t('补充数据 · 尚未付款','Supplementary data · unpaid')}</strong><p>{s.offer.purpose}</p><small>{s.offer.path}</small><button onClick={()=>decline(true)}>{t('仅使用免费数据','Free only')}</button><button onClick={()=>window.dispatchEvent(new CustomEvent('coink:offer',{detail:s.offer}))}>{t('查看参数与报价','Review parameters & quote')}</button></section>}
+ {s.offer&&<QuoteInvitation key={s.requestId} id={s.requestId} offer={s.offer}/>}
     {s.archive&&<details className="study-replay"><summary>{t('历史覆盖','Historical coverage')} · {levelStatus(s.archive.levels.state,s.language==='zh')}</summary>
       {levelKinds.map((k,i)=>{const rows=s.archive!.levels[k];return <small key={k}>{[t('潜在强平','Potential liquidations'),t('止损','Stops'),t('止盈','Take profits')][i]} · {rows.length?`${at(rows[0].at,true)} – ${at(rows.at(-1)!.at,true)} · ${rows.length} ${t('个样本','samples')}`:'—'}</small>})}
       {tapeKinds.map((k,i)=>{

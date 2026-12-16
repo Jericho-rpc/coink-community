@@ -1,3 +1,4 @@
+import {agentRecord} from '../shared/agent';
 import { chartHistoryReceiptSchema, chartHistoryAt } from '../shared/chart-history';
 import { scenarioContextSchema, scenarioObservationSchema, scenarioContextIssue } from '../shared/analysis-scenarios';
 import { evidenceBalanceSchema, evidenceBalanceIssue } from '../shared/research-balance';
@@ -95,6 +96,10 @@ export function readAnalysisRecord(value: unknown, expectedId: string): Session 
   for (const item of row.messages) {
     requireMatch(!item.attachment || item.role === 'user');
     if(item.review!==undefined)requireMatch(item.role==='assistant'&&validDeskReview(item.review,item.analysis as unknown as import('../shared/types').Analysis));
+    if(item.agent!==undefined){
+      const parsed=agentRecord.safeParse(item.agent);
+      if(!parsed.success||item.role!=='assistant'||item.study||item.review||item.teaching||parsed.data.sessionId!==row.id||parsed.data.symbol!==row.symbol||item.analysis&&item.analysis.chart?.runId!==parsed.data.requestId)return fail();
+    }
     if(item.study!==undefined){
       requireMatch(item.role==='assistant'&&!item.review&&!item.teaching);
       if(!validStudy(item.study,row.id))return fail();

@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Coink v1.4 - Local preview
+title Coink v1.5 - Local preview
 set "COINK_EDITION=community"
 set "COINK_HOST=127.0.0.1"
 set "COINK_IGNORE_LEGACY_ENV=1"

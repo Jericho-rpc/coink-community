@@ -33,3 +33,15 @@
 .module-editor .react-grid-item.react-grid-placeholder{background:var(--accent);border-radius:8px}
 .module-editor .module-handle .react-resizable-handle{background-image:none;width:26px;height:26px;opacity:1}
 .module-editor .module-handle .react-resizable-handle::after{width:10px;height:10px;border-color:var(--accent)}
+
+#coink-workspaces:empty{display:none}
+#coink-workspaces{display:flex;align-items:center;gap:5px;flex:none;padding-right:10px;border-right:1px solid var(--border);position:relative}
+#coink-workspaces :is(summary,select,button){display:flex;align-items:center;gap:10px;box-sizing:border-box;height:var(--ui-control);padding:0 10px;font-weight:500;line-height:1.3;font-size:12px;font-family:inherit;color:var(--text-heading);background:var(--surface);border:1px solid var(--border);border-radius:6px;cursor:pointer;white-space:nowrap}
+#coink-workspaces select{min-width:142px;font-weight:550;background-color:var(--surface-soft)}
+#coink-workspaces summary{padding:0;justify-content:center;width:30px;list-style:none}
+#coink-workspaces summary::-webkit-details-marker{display:none}
+#coink-workspaces details{position:relative}
+#coink-workspaces details>div,#coink-workspaces [role=alert]{position:absolute;top:calc(100% + 6px);left:0;padding:5px;z-index:55;min-width:182px;width:max-content;border-radius:8px;border:1px solid var(--border);background:var(--surface);box-shadow:0 10px 26px #0004}
+#coink-workspaces details button{height:34px;border-color:transparent;width:100%;justify-content:flex-start;font-size:13px}
+#coink-workspaces :is(button,summary,select):hover,#coink-workspaces details[open]>summary{background:var(--surface-active);border-color:var(--border-emphasis)}
+#coink-workspaces :focus-visible{outline:2px solid var(--accent);outline-offset:1px}

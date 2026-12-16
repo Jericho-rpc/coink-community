@@ -9,6 +9,8 @@ export function researchTarget(input: string, origin = window.location.origin) {
     // Keep saved links and sign-in return targets on the single live terminal.
     const view = requested==='brief' ? 'workspace' : requested;
     if (view && views.has(view)) result.searchParams.set('view',view);
+    const feature=url.searchParams.get('open');
+    if(view==='workspace'&&(feature==='research'||feature==='data-market'))result.searchParams.set('open',feature);
     if (symbol && /^[A-Z0-9]{2,30}$/.test(symbol)) result.searchParams.set('symbol',symbol);
     if (interval && (intervals.has(interval) || view==='workspace'&&interval==='30m')) result.searchParams.set('interval',interval);
     return result.pathname + result.search;

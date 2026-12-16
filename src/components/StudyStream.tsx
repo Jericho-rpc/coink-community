@@ -46,21 +46,8 @@ function RoleText({role,part,live,preview}:{role:AnalystRole;part:Part;live:bool
   </div>;
 }
 
-// Preserve the author's words, including the last incomplete sentence of a live answer.
-// Compact replies often contain no paragraph breaks. Split only at sentence boundaries.
 export function StudyAnswer({text}:{text:string}){
-  const blocks:string[]=[];
-  for(const paragraph of text.split(/\n+/)){
-    let block='';
-    for(const sentence of paragraph.split(/(?<=[。！？])|(?<=[.!?])(?=\s+[A-Z])/u)){
-      if(block&&(block.length>=115||blocks.length===0||/^(?:最强反证|数据缺口|后续观察|反证|局限|但需注意|消息方面|新闻方面|Counterevidence|Limitations)/i.test(sentence.trimStart()))){
-        blocks.push(block);block='';
-      }
-      block+=sentence;
-    }
-    if(block.trim())blocks.push(block);
-  }
-  return <div className="study-answer">{blocks.map((body,i)=><p key={i}>{body}</p>)}</div>;
+  return <div className="study-answer markdown sd-prose"><Markdown sourceLinksOnly>{text}</Markdown></div>;
 }
 
 export function StudyStream({trace,live=false,onFollow}:{trace:StudyTrace;live?:boolean;onFollow?:()=>void}){

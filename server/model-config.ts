@@ -1,3 +1,4 @@
+import { chosenRoute } from './model-routing.ts';
 import { coinkEnv } from '../shared/legacy-coink.ts';
 import type { Settings } from '../shared/types.ts';
 import { modelEndpointScope } from '../shared/model-endpoint.ts';
@@ -12,6 +13,8 @@ const configuredBaseUrl = () => (coinkEnv(process.env, 'COINK_MODEL_BASE_URL') ?
 export function assertModelDestination(value: string, website = coinkEnv(process.env, 'COINK_EDITION') === 'commercial'): void {
   const override=studyOverride();
   if(override){if(value!==override.baseUrl)throw new Error('研究模型地址已变更');return;}
+  const route=chosenRoute();
+  if(route){if(value!==route.baseUrl)throw new Error('所选模型服务已变化。');return;}
   if (!website) return;
   let destination: URL;
   try { destination = new URL(value); } catch { throw new Error('模型地址无效'); }
@@ -31,6 +34,8 @@ export function modelDefaults(): Pick<Settings, 'provider' | 'baseUrl' | 'model'
 }
 export function modelApiKey(settings: Settings): string {
   const override=studyOverride();if(override){if(settings.baseUrl!==override.baseUrl||settings.model!==override.model)throw new Error('研究模型配置已变更');return override.apiKey;}
+  const route=chosenRoute();
+  if(route){if(settings.model!==route.model||settings.baseUrl!==route.baseUrl)throw new Error('所选模型已变化。');return route.key();}
   if (settings.provider === 'local') return '';
   if (coinkEnv(process.env, 'COINK_EDITION') !== 'commercial' && settings.apiKey) return settings.apiKey;
   // A server credential is inherited only by requests to its configured endpoint.
@@ -40,6 +45,8 @@ export function modelApiKey(settings: Settings): string {
 
 export function modelCredentialStatus(settings: Settings): ModelCredential {
   const scope = modelEndpointScope(configuredBaseUrl());
+  const route=chosenRoute();
+  if(route)return {source:'server',stored:false,serverAvailable:true};
   const serverAvailable = Boolean(scope && modelEndpointScope(settings.baseUrl) === scope && (coinkEnv(process.env, 'COINK_MODEL_API_KEY') ?? '').trim());
   const stored = Boolean(settings.apiKey);
   return { source: settings.provider === 'local' ? 'none' : stored ? 'stored' : serverAvailable ? 'server' : 'none', stored, serverAvailable };
