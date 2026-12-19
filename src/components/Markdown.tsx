@@ -112,7 +112,7 @@ export default function Markdown({ children, chart, sourceLinksOnly=false, highl
     strong: ({ children }) => <strong className={sourceLinksOnly&&typeof children==='string'&&children.length<=18?'sd-label':undefined}>{children}</strong>,
     a: ({ href, children }) => {
       const id=href?.startsWith('#coink-')?href.slice(7):undefined;
-      if(id&&citations?.has(id)&&onCitation)return <button type="button" className="agent-citation" onClick={()=>onCitation(id)}>{children}</button>;
+      if(id&&citations?.has(id)&&onCitation)return <button type="button" className="agent-citation" onClick={()=>onCitation(id)}>[{[...citations].indexOf(id)+1}]</button>;
       const target = sourceLinksOnly?undefined:safeLink(href);
       return target ? <a href={target} target={target.startsWith('#') ? undefined : '_blank'} rel="noopener noreferrer">{children}</a> : <span>{children}</span>;
     },

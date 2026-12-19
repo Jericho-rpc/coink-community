@@ -3,7 +3,7 @@ export type WireFeed = 'latest' | 'important' | 'equation';
 export const wireKey = /^(?:event|report|eq)-[1-9]\d{0,15}$/;
 export type Story = {
   key: string; id: string; title: string; en?: string; time: number; summary: string; summaryEn?: string;
-  original: string; source: string; url: string; symbols: string[]; sources: number; importance?: number;
+  original: string; originalEn?: string; source: string; url: string; symbols: string[]; sources: number; importance?: number;
 };
 export type EventDetail = { key: string; title: string; first: number; firstSource: string; reports: Story[] };
 export type WireResult<T> = { data: T; checked: number; stale: boolean; archived?: boolean };

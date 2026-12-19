@@ -101,7 +101,6 @@ export async function readStudyStream(response:Response,protocol:ModelProtocol,r
       }
     }
     if(part.refusal||!native&&(part.function_call||part.tool_calls?.length))throw new IncompleteStudy('interrupted');
-    if(part.reasoning_content)emit('thinking',part.reasoning_content);
     if(part.content)add(part.content);
     if(choice.finish_reason){if(finish)throw new IncompleteStudy('interrupted');finish=choice.finish_reason;}
   };

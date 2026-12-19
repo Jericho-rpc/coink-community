@@ -22,7 +22,7 @@ class FeatureBoundary extends Component<{
 }
 
 /** Keep navigation and other open panels usable if a deferred module fails. */
-export function loadFeature<P extends object>(load: () => Promise<{ default: ComponentType<P> }>, label: string, options: { recoverRootAssets?: boolean } = {}) {
+export function loadFeature<P extends object>(load: () => Promise<{ default: ComponentType<P> }>, label: string, options: { recoverRootAssets?: boolean; fallback?:ReactNode } = {}) {
   const loadCurrent = async () => {
     try { return await load(); }
     catch (error) {
@@ -40,7 +40,7 @@ export function loadFeature<P extends object>(load: () => Promise<{ default: Com
     const retry = () => setFeature(previous => ({ Content: lazy(loadCurrent), attempt: previous.attempt + 1 }));
     const t=useText();
     return <FeatureBoundary key={feature.attempt} label={label} retry={retry} t={t}>
-      <Suspense fallback={<div className="feature-loading" role="status" aria-live="polite"><Spinner /><span>{t(`正在打开${label}…`,'Loading…')}</span></div>}>
+      <Suspense fallback={options.fallback ?? <div className="feature-loading" role="status" aria-live="polite"><Spinner /><span>{t(`正在打开${label}…`,'Loading…')}</span></div>}>
         <Content {...props} />
       </Suspense>
     </FeatureBoundary>;

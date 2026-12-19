@@ -157,17 +157,17 @@ const okxPage = async (i: string, end: number, get: Fetcher, symbol: string, lim
   return rowsOf('okx', j, at(j, 'code') === '0', at(j, 'data'));
 };
 const bitgetPage = async (url: string, get: Fetcher): Promise<unknown[]> => { const j = await get(url); return rowsOf('bitget', j, at(j, 'code') === '00000', at(j, 'data')); };
-const BINANCE = { 60_000: '1m', 300_000: '5m', 900_000: '15m', 1_800_000: '30m', 3_600_000: '1h', 14_400_000: '4h', 86_400_000: '1d' } as const;
+const BINANCE = { 180000:'3m',7200000:'2h',21600000:'6h',28800000:'8h',43200000:'12h', 60_000: '1m', 300_000: '5m', 900_000: '15m', 1_800_000: '30m', 3_600_000: '1h', 14_400_000: '4h', 86_400_000: '1d' } as const;
 
 const SPECS: Readonly<Record<string, CandleSpec>> = {
   binance: { intervals: BINANCE, limit: 1500, page: async (i, _ms, end, get, symbol, limit = 1500) => binanceRows(await get(`https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${i}&endTime=${end}&limit=${limit}`)) },
   binancespot: { intervals: BINANCE, limit: 1000, page: async (i, _ms, end, get, symbol, limit = 1000) => binanceRows(await get(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${i}&endTime=${end}&limit=${limit}`)) },
   bybit: {
-    intervals: { 60_000: '1', 300_000: '5', 900_000: '15', 1_800_000: '30', 3_600_000: '60', 14_400_000: '240', 86_400_000: 'D' }, limit: 1000,
+    intervals: { 180000:'3',7200000:'120',21600000:'360',43200000:'720',60_000: '1', 300_000: '5', 900_000: '15', 1_800_000: '30', 3_600_000: '60', 14_400_000: '240', 86_400_000: 'D' }, limit: 1000,
     page: async (i, _ms, end, get, symbol, limit = 1000) => bybitRows('linear', i, end, get, symbol, limit),
   },
   bybitspot: {
-    intervals: { 60_000: '1', 300_000: '5', 900_000: '15', 1_800_000: '30', 3_600_000: '60', 14_400_000: '240', 86_400_000: 'D' }, limit: 1000,
+    intervals: { 180000:'3',7200000:'120',21600000:'360',43200000:'720',60_000: '1', 300_000: '5', 900_000: '15', 1_800_000: '30', 3_600_000: '60', 14_400_000: '240', 86_400_000: 'D' }, limit: 1000,
     page: async (i, _ms, end, get, symbol, limit = 1000) => bybitRows('spot', i, end, get, symbol, limit),
   },
   okx: {
@@ -297,7 +297,17 @@ export async function readCandles(instrumentId: string, tfMs: number, from: numb
   // (the venue's newest before a quiet stretch) must not make time count as known whose bars were let go (Sol, code review 2026-11-10).
   coveredFrom = Math.max(coveredFrom, from - tfMs);
   const u = market.unit, kept = [...rows.values()].filter(r => r.start >= from - tfMs && r.start <= to);
-  return { rows: aggregateCandles(u === 1 ? kept : kept.map(r => ({ ...r, open: r.open / u, high: r.high / u, low: r.low / u, close: r.close / u, ...(r.volume === undefined ? {} : { volume: r.volume * u }), ...(r.buy === undefined ? {} : { buy: r.buy * u }) })), tfMs, options?.buy === true), coveredFrom, stop };
+  if(native<tfMs){
+    const now=options?.now??Date.now();
+    for(const bar of kept){
+      const start=Math.floor(bar.start/tfMs)*tfMs;
+      for(let at=start;at<start+tfMs&&at<=now;at+=native){
+        if(!rows.has(at)||at>to){rows.delete(bar.start);break;}
+      }
+    }
+  }
+  const complete=kept.filter(r=>rows.has(r.start));
+  return { rows: aggregateCandles(u === 1 ? complete : complete.map(r => ({ ...r, open: r.open / u, high: r.high / u, low: r.low / u, close: r.close / u, ...(r.volume === undefined ? {} : { volume: r.volume * u }), ...(r.buy === undefined ? {} : { buy: r.buy * u }) })), tfMs, options?.buy === true), coveredFrom, stop };
 }
 
 /**

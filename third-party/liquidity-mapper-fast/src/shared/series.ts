@@ -1,6 +1,6 @@
 /** Candle and open-interest series aggregated to a display timeframe. Compact array-of-arrays wire form. */
 /** Timeframe name to length in ms. It has no prototype, so a name that merely sounds like an object method ("constructor") is not a timeframe. */
-export const TIMEFRAMES: Readonly<Record<string, number>> = Object.freeze(Object.assign(Object.create(null) as Record<string, number>, { '1m': 60_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000, '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000 }));
+export const TIMEFRAMES: Readonly<Record<string, number>> = Object.freeze(Object.assign(Object.create(null) as Record<string, number>, { '1m': 60_000, '3m':180_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000, '1h': 3_600_000, '2h':7_200_000, '4h':14_400_000, '6h':21_600_000, '8h':28_800_000, '12h':43_200_000, '1d':86_400_000, '3d':259_200_000 }));
 /** The length of the timeframe named `name`, or null when there is none (whatever the name is: a request can say anything). */
 export const timeframeMs = (name: unknown): number | null => typeof name === 'string' && Object.hasOwn(TIMEFRAMES, name) ? TIMEFRAMES[name]! : null;
 

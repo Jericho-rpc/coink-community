@@ -90,7 +90,7 @@ export function useComposerInput(scope: string, disabled: boolean, onText: (text
       catch { cancelVoice(); current.current.toast('语音输入已停止，请重新开始'); }
       return;
     }
-    const browser = window as typeof window & { SpeechRecognition?: new () => VoiceRecognition; webkitSpeechRecognition?: new () => VoiceRecognition };
+    const browser = window as unknown as { SpeechRecognition?: new () => VoiceRecognition; webkitSpeechRecognition?: new () => VoiceRecognition };
     const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
     if (!Speech) { current.current.toast('当前浏览器未提供语音识别，请使用文字输入'); return; }
     let operation: VoiceRecognition;

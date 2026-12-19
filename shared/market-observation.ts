@@ -24,7 +24,7 @@ export type MarketObservation = z.infer<typeof marketObservationSchema>;
 export type RequestedIndicator = { name:string; kind:'MA'|'EMA'; period:number; sampleBars:number; value:number|null; reason?:string };
 
 /** Only the final contiguous, closed segment can support confirmed structures. */
-export function continuousClosedCandles(market: Pick<MarketData,'candles'|'interval'|'updatedAt'>): Candle[] {
+export function continuousClosedCandles(market: Pick<MarketData,'candles'|'updatedAt'> & {interval: import('./market-intervals.ts').CandleInterval}): Candle[] {
   const bars=market.candles.filter(c=>nextCandleTime(c.time,market.interval)<=market.updatedAt);
   let start=0;
   for(let n=1;n<bars.length;n++) if(bars[n].time!==nextCandleTime(bars[n-1].time,market.interval)) start=n;

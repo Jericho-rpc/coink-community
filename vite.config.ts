@@ -41,7 +41,10 @@ export default defineConfig({
     },
   }],
   resolve: { alias: [
-    { find: '@coink/edition', replacement: resolve(edition === 'commercial' ? 'commercial/src/edition.tsx' : 'src/edition-community.tsx') },
+    // The website owns its entry and the presentation slots used by the shared research workspace.
+      { find: /^\/src\/main\.tsx$/, replacement: resolve('src/ui/terminal/main.tsx') },
+      { find: /^\.\/(AgentAnswer|QuoteInvitation|RequestPurpose)$/, replacement: resolve('src/ui/terminal/$1.tsx') },
+    { find: '@coink/edition', replacement: resolve('src/edition-community.tsx') },
     { find: /^@\//, replacement: `${terminal}/` },
     { find: /^(?:node:)?https$/, replacement: resolve(terminal, 'lib/shims/https.vite.ts') },
     { find: /^(?:node:)?crypto$/, replacement: resolve(terminal, 'lib/shims/crypto.vite.ts') },

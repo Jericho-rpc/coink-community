@@ -18,8 +18,17 @@ async function contractUnit(venue:string,pair:string,get:Fetcher){
   sizes.set(key,size);return size;
 }
 
-export async function sdkCandles(id:string,tf:number,from:number,to:number,get:Fetcher=webGet){
+export async function sdkCandles(id:string,tf:number,from:number,to:number,get:Fetcher=webGet):Promise<ReturnType<typeof aggregateCandles>>{
   const [venue,pair]=id.split(':'),idx=periods.indexOf(tf/60000);
+  if(idx<0&&[180000,7200000,21600000,28800000,43200000,259200000].includes(tf)){
+    const native=tf===180000?60000:tf===259200000?86400000:3600000;
+    const source=(await sdkCandles(id,native,from,to,get)).map(([start,open,high,low,close,volume])=>({start,open,high,low,close,volume}));
+    const times=new Set(source.map(r=>r.start));
+    return aggregateCandles(source,tf).filter(r=>{
+      for(let at=r[0];at<r[0]+tf&&at<=Date.now();at+=native)if(!times.has(at))return false;
+      return true;
+    });
+  }
   if(!venue||!pair||!/^[a-zA-Z0-9_/-]+$/.test(pair)||idx<0)return [];
   const spot=venue.endsWith('spot'),symbol=encodeURIComponent(pair),rows:CandleRow[]=[];
   let step=tf;

@@ -9,5 +9,5 @@ import './readability.css';
 const App = loadFeature(() => import('./App'), '研究空间', { recoverRootAssets: true });
 const PublicNews = loadFeature(() => import('./components/MarketNews'), '市场资讯');
 const query = new URLSearchParams(location.search);
-const publicNews = query.get('view')==='news' && (query.has('event') || query.has('article') || __COINK_BUILD_EDITION__==='commercial');
+const publicNews = query.get('view')==='news' && (query.has('event') || query.has('article'));
 createRoot(document.getElementById('root')!).render(<React.StrictMode><AppErrorBoundary>{publicNews ? <PublicNews/> : <EditionBoundary><App /></EditionBoundary>}</AppErrorBoundary></React.StrictMode>);

@@ -1,8 +1,10 @@
+import {THEMES} from '../third-party/order-flow-screener/lib/theme';
+import type {WalletSession} from './feeds/wallet';
 import './terminal-ui.css';
 import {AccountMenu,SettingsForm} from '@coink/edition';
 import {configureTimeDisplay,formatMarketEvidenceTime} from '../shared/market-time';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
-import {Plus,Wallet,Bell,BookOpen,Settings,HelpCircle,ChevronRight,ChevronLeft,Check,X,Menu,ExternalLink,ChartNoAxesCombined,Cable} from 'lucide-react';
+import {Plus,Globe,Sun,Wallet,Bell,BookOpen,Settings,HelpCircle,ChevronRight,ChevronLeft,Check,X,Menu,ExternalLink,ChartNoAxesCombined,Cable} from 'lucide-react';
 import Workspace from './components/Workspace';
 import {ModelSettingsContext} from './components/ModelDestination';
 import type {InstructionCandidate} from './components/ScopedInstructionControls';
@@ -23,10 +25,12 @@ import {MarketContext} from './components/useLiveMarket';
 import {defaultChoice, type MarketChoice} from './feeds/mapper';
 import {bindStatePolling,createStatePolling,STATE_POLL_MS} from './state-polling';
 import {initialResearchTarget} from './entry-context';
-import {MARKET_INTERVALS,intervalDurationHint} from '../shared/market-intervals';
+import {MARKET_INTERVALS,intervalDurationHint,chartInterval} from '../shared/market-intervals';
 import {PriceWatch} from './components/PriceWatch';
 import {terminalThemes,useTerminalTheme} from './terminal-theme';
-import {ModuleLayout} from './components/ModuleLayout';
+import {DeskLink,Surface,useDesk,routes} from './components/Desk17';
+import './desk17.css';
+const Feeds17=loadFeature(()=>import('./components/Feeds17'),'新闻资讯');
 import type {TerminalFrame,TerminalEvents} from '../shared/terminal-feed';
 import OrderFlowTerminal,{sharedSelection} from './components/OrderFlowTerminal';
 import type {MapSend,MapSelection} from './components/LiquidityMap';
@@ -43,6 +47,7 @@ const StrategyStudio=loadFeature(()=>import('./components/StrategyStudio'), '策
 const AutomationCenter=loadFeature(()=>import('./components/AutomationCenter'), '自动任务与消息');
 const MemoryWorkspace=loadFeature(()=>import('./components/MemoryWorkspace'), '个人记忆');
 const ResearchReports=loadFeature(()=>import('./components/ResearchReports'), '研究报告');
+const WalletHost=loadFeature(()=>import('./components/WalletConnection'),'钱包');
 const DataMarket=loadFeature(()=>import('./components/DataMarket'),'数据市场');
 const LiquidityMap=loadFeature(()=>import('./components/LiquidityMap'), '专业看盘');
 
@@ -113,10 +118,10 @@ export default function App(){
  const [guestCharts,setGuestCharts]=useState<2|4>(2);
  const [entryTarget]=useState(()=>{
    const entry=initialResearchTarget(),orderFlow=entry.view==='order-flow';
-   return {...entry,orderFlow,view:guest||entry.view==='liquidity'||orderFlow?'workspace':entry.view};
+   return {...entry,orderFlow,view:guest||entry.view==='news'||entry.view==='liquidity'||orderFlow?'workspace':entry.view};
  });
  const [frame,setFrame]=useState<TerminalFrame>();
- const canDraw=!!frame?.rows.length&&MARKET_INTERVALS.some(i=>i===frame.interval);
+ const canDraw=!!frame?.rows.length&&!!chartInterval(frame.interval);
  const [remote,setRemote]=useState(false);
  const [panelRequest,setPanelRequest]=useState(()=>!guest&&new URLSearchParams(location.search).get('open')==='research'?1:0);
  const [autoLines,setAutoLines]=useState(false),[showStats,setShowStats]=useState(false);
@@ -142,13 +147,23 @@ export default function App(){
  const {theme,mode,select:selectTheme}=useTerminalTheme(data.settings.theme);
  const [restoringSession,setRestoringSession]=useState(()=>{try{return !guest&&!entryTarget.explicitMarket&&Boolean(getScopedItem('coink:active-session'))}catch{return false}});
  const liveMarketActive=view==='workspace'&&!restoringSession;
- const [activeOffer,setOffer]=useState<import('../shared/market-study').MarketStudy['offer']>();
- useEffect(()=>{const open=(e:Event)=>{setOffer((e as CustomEvent).detail);setMarketplace(true);};window.addEventListener('coink:offer',open);return ()=>window.removeEventListener('coink:offer',open);},[]);
- const [marketplace,setMarketplace]=useState(()=>!guest&&new URLSearchParams(location.search).get('open')==='data-market');
+ const [aiHost,setAIHost]=useState<HTMLDivElement|null>(null);
+ const [material,sendMaterial]=useState<{body:string}>();
+ const [wallet,connectWallet]=useState<WalletSession>();
+ const [walletBalance,setWalletBalance]=useState('');
+ const [walletRequest,requestWallet]=useState(0);
+ const showWallet=()=>guest?location.assign('/?login=1'):requestWallet(v=>v+1);
+ const [search17,setSearch17]=useState('');
+ const [offer,setOffer]=useState<import('../shared/market-study').MarketStudy['offer']>();
  const signInFor=(feature:'research'|'data-market')=>{
    const query=new URLSearchParams({view:'workspace',open:feature,symbol:symbol.replace('/',''),interval});
    location.assign('/?login=1&next='+encodeURIComponent('/?'+query.toString()));
  };
+ const desk=useDesk(guest,()=>setView('workspace'),signInFor);
+ const analyze=(body:string)=>{if(!guest&&body)sendMaterial({body});desk.navigate('ai',desk.route==='chart')};
+ useEffect(()=>{const invite=(e:Event)=>{setOffer((e as CustomEvent).detail);desk.navigate('data',desk.route==='chart')};
+ const dismiss=(e:Event)=>{for(const d of document.querySelectorAll<HTMLDetailsElement>('details[name=desk17][open]'))if(e instanceof KeyboardEvent?e.key==='Escape':!d.contains(e.target as Node))d.open=false};
+ window.addEventListener('coink:offer',invite);document.addEventListener('pointerdown',dismiss);document.addEventListener('keydown',dismiss);return()=>{window.removeEventListener('coink:offer',invite);document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',dismiss)}});
  const inMarkets=view==='workspace';
  const activeMap=inMarkets&&!restoringSession;
  const mapped=useMemo(()=>activeMap&&frame&&liveMarketActive?readTerminalMarket(frame):undefined,[frame,activeMap,liveMarketActive]);
@@ -206,7 +221,7 @@ export default function App(){
    else if(next.quote&&/^[A-Z0-9]+$/.test(next.base+next.quote)){
      setSymbol(next.base+next.quote);
      // Legacy sessions use a one-minute anchor for custom 30m studies; the research snapshot retains its own interval.
-     setTimeframe(next.interval==='30m'?'1m':next.interval);
+     setTimeframe(MARKET_INTERVALS.find(v=>v===next.interval)??'1m');
    }
    setMapInitial({symbol:next.base+'USDT',interval:next.interval,venue:next.venue,instrument:next.id});
  };
@@ -271,8 +286,7 @@ export default function App(){
  const locateStory=(time:number,source:'news'|'ledger'='news',price?:number,recordTime?:string)=>{
    if(!frame?.connected||frame.replay||frame.instrument!==frame.id||frame.seriesInterval!==frame.interval){toast(t('当前市场的实时 K 线尚未就绪','Live candles unavailable'));return}
    const start=frame.rows.findLastIndex(r=>r[0]<=time),from=frame.rows[start]?.[0];
-   const tf=MARKET_INTERVALS.find(i=>i===frame.interval);
-   const step=frame.interval==='30m'?1800000:tf?intervalDurationHint[tf]*1000:0;
+   const step=Object.hasOwn(intervalDurationHint,frame.interval)?intervalDurationHint[frame.interval as keyof typeof intervalDurationHint]*1000:0;
    if(!from||!step||time>=from+step||time>Date.now()){toast(t('时间不在当前已加载的 K 线内','Time outside the loaded candles'));return}
    sendMap.current('focus',{key:frame.id+'|'+frame.interval,focus:{from,to:from+step,market:frame.id,interval:frame.interval,price}});
    const label=source==='news'?t('已定位报道时间','Report located'):t('记录时间 · 现货参考','Record time · Spot reference');
@@ -302,10 +316,10 @@ export default function App(){
  },[anchor]);
  const terminal=<div className="terminal-host">{activeMap&&<>
    {showStats&&!remote&&<TerminalStats frame={frame}/>}
-   {!remote&&<ModuleLayout/>}
+
    <LiquidityMap key={scope+':'+mapEpoch} initial={mapInitial} theme={theme} auto={autoLines} market={market} frame={frame} onFrame={acceptFrame} sendRef={sendMap} onRemote={value=>{setRemote(value);setRecordings(false);setStudies(false);setCompare(false);setExtraMarkets(false)}} capture={recordings&&!!feed} stream={stream} compare={compare}/>
    {compare&&!remote&&<VenueTable frame={frame} close={()=>setCompare(false)}/>}
-   {wireOpen&&!remote&&<aside className="terminal-wire"><MarketNews panel guest={guest} base={frame?.base} locate={locateStory}/></aside>}
+
    {extraMarkets&&!remote&&<aside className="flow-tools metals-tools">
      <header className="tool-heading">{t('金银与外汇','Metals & FX')}<button className="icon-btn" aria-label={t('关闭金银与外汇','Close metals & FX')} onClick={()=>setExtraMarkets(false)}><X size={15}/></button></header>
      <OrderFlowTerminal restoreSelection={false} symbol="XAUUSDT" interval="5m" type="perpetual" theme={theme}/>
@@ -315,67 +329,54 @@ export default function App(){
      <OrderFlowTerminal key={scope+feed.feedKey} restoreSelection={false} {...feed} theme={theme} stream={stream}/>
    </aside>}
  </>}</div>;
- return <ModelSettingsContext.Provider value={dataReady?data.settings:null}><div className={'app '+(guest?'guest-app ':collapsed?'sidebar-collapsed ':'')+(mobile?'mobile-nav-open':'')}>
-  {mobile&&<div className="sidebar-scrim" onClick={()=>setMobile(false)}/>}
-  {!guest&&<aside className="sidebar coink-rail">
-    <a className="brand" aria-label="Coink" href="/" onClick={e=>{e.preventDefault();go('workspace')}}><img width="30" height="30" src="/coink.svg" alt=""/><div>Coink</div></a>
-    <button className="new-task" title={t('新建分析','New analysis')+' · Ctrl+K'} aria-label={t('新建分析','New analysis')} onClick={newTask}><Plus size={17}/><span>{t('新建分析','New analysis')}</span></button>
-    <div className="sidebar-scroll"><nav aria-label={t('导航','Navigation')}>
-      {groups.filter(g=>__COINK_BUILD_EDITION__==='commercial'||g.pages[0][0]!=='developer').map(g=>{const label=t(g.label[0],g.label[1]);return <button key={g.pages[0][0]} aria-label={label} title={label} aria-current={g===group?'page':undefined} className={g===group?'active':''} onClick={()=>go(g.pages[0][0])}>
-        <g.icon size={17}/><span>{label}</span>{g.pages[0][0]==='inbox'&&unread>0&&<small className="count">{unread}</small>}
-      </button>})}
-    </nav></div>
-    <div className="sidebar-bottom"><AccountMenu/>
-      <button title={t('偏好与模型','Settings')} aria-label={t('偏好与模型','Settings')} disabled={settingsBusy||!dataReady} onClick={()=>void openSettings()}><Settings size={17}/><span>{t('偏好与模型','Settings')}</span></button>
-      <button title={t('帮助','Help')} aria-label={t('帮助','Help')} onClick={()=>setModal({kind:'help'})}><HelpCircle size={17}/><span>{t('帮助','Help')}</span></button>
-      <button className="collapse-button" title={collapsed?t('展开侧栏','Expand'):t('收起侧栏','Collapse')} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<ChevronRight size={16}/>:<ChevronLeft size={16}/>}<span>{t('收起侧栏','Collapse')}</span></button>
-    </div>
-  </aside>}
-  <main className={inMarkets?'main':'main secondary-main'}><header className="app-topbar coink-bar">
-    {guest?<a className="guest-brand" href="/guide.html" title={t('使用文档','User guide')}><img width="23" height="23" src="/coink.svg" alt="Coink"/></a>:<button className="mobile-menu icon-btn" aria-label={t('打开导航','Navigation')} onClick={()=>setMobile(!mobile)}><Menu size={18}/></button>}
-    {activeMap&&!remote&&liveMarketActive&&<div id="coink-workspaces"/>}
-    <Toolbar label={t(group.label[0],group.label[1])} page={page}>
-      {group.pages.map(([id,zh,en])=><button key={id} aria-current={page===id?'page':undefined} onClick={()=>go(id)}>{t(zh,en)}</button>)}
-      {activeMap&&!remote&&liveMarketActive&&<>          <button aria-pressed={wireOpen} onClick={()=>{if(!wireOpen)window.dispatchEvent(new Event('coink:show-news'));toggleWire(!wireOpen);try{setScopedItem('coink:news-pane',wireOpen?'0':'1')}catch{/* session only */}}}>{t('市场资讯','News')}</button></>}
-      <button onClick={()=>guest?signInFor('data-market'):setMarketplace(true)} title={guest?t('登录使用 x402 数据市场','Sign in for x402'):undefined}>{t('数据市场','Data market')}</button>
-
-      {view==='workspace'&&<>
+ const titles={chart:t('看盘','Chart'),data:t('数据市场','Data market'),news:t('新闻资讯','News'),ai:t('AI 分析','AI research')};
+ return <ModelSettingsContext.Provider value={dataReady?data.settings:null}><div className="app app17"><main className={inMarkets?'main':'main secondary-main'}>
+ <header className="d17-top"><a className="d17-logo" href="/chart" onClick={e=>{e.preventDefault();desk.navigate('chart')}}><img src="/coink.svg" width="27" alt=""/>COINK</a>
+ <nav>{routes.map(id=><DeskLink key={id} id={id} desk={desk} label={titles[id]}>{id==='chart'&&<>
+ <button onClick={()=>{desk.navigate('chart');sendMap.current('backup')}}>{t('备份与恢复','Backup & restore')}</button>
+ <button onClick={()=>{desk.navigate('chart');sendMap.current('screenshot')}}>{t('截图','Screenshot')}</button>      {view==='workspace'&&<>
         {activeMap&&!remote&&liveMarketActive&&<>
-          <ToolGroup label={t('布局','Layout')}><span id="coink-modules"/></ToolGroup>
-          <ToolGroup label={t('图层','Layers')}>
+
 
           <button disabled={!frame} aria-pressed={frame?.heat===false} onClick={()=>sendMap.current('heat',{enabled:!frame?.heat})}>{frame?.heat===false?t('显示热图','Show heatmap'):t('隐藏热图','Hide heatmap')}</button>
           <button disabled={!frame} title={t('比较当前盘口买卖挂单金额，挂单不代表已成交','Compare resting bid and ask value, not executed trades')} aria-pressed={frame?.obi??false} onClick={()=>sendMap.current('obi',{enabled:!frame?.obi})}>{t('挂单失衡','Book imbalance')}</button>
           <span id="coink-levels"/>
           <button disabled={!canDraw&&!autoLines} title={canDraw?'':t('等待当前市场支持的 K 线','Waiting for supported candles')} aria-pressed={autoLines} onClick={()=>setAutoLines(v=>!v)}>{t('自动画线','Auto draw')}</button>
-          </ToolGroup>
-          <ToolGroup label={t('工具','Tools')}>
+
+
           <button title={t('查看成交额与价格波动，按当前市场数据计算','Volume and price movement for the selected market')} aria-pressed={showStats} onClick={()=>setShowStats(v=>!v)}>{t('量能与波动','Volume & volatility')}</button>
           <button title={t('比较各交易所最近 60 秒主动成交；覆盖不完整时不排名','Compare 60 s of trades across venues; incomplete windows are not ranked')} aria-pressed={compare} onClick={()=>setCompare(v=>!v)}>{t('跨所对比','Compare venues')}</button>
           <PriceWatch key={frame?.id} frame={frame} toast={toast}/>
-          <button onClick={()=>setModal({kind:'simulate'})}>{t('浏览器回测','Backtest')}</button></ToolGroup>
+          <button onClick={()=>setModal({kind:'simulate'})}>{t('浏览器回测','Backtest')}</button>
 
         </>}
         {!remote&&liveMarketActive&&<>
-          <ToolGroup label={t('窗口','Windows')}><button aria-pressed={studies} disabled={!studies&&(!matches||frame?.replay)} title={!matches?marketError:''} onClick={()=>setStudies(v=>!v)}>{t('多图与指标','Multi-chart & studies')}</button>
+          <button aria-pressed={studies} disabled={!studies&&(!matches||frame?.replay)} title={!matches?marketError:''} onClick={()=>setStudies(v=>!v)}>{t('多图与指标','Multi-chart & studies')}</button>
           <button aria-pressed={recordings} disabled={!feed&&!recordings} title={!feed?t('此市场或周期不支持订单流录制','Recording unavailable for this market or interval'):''} onClick={()=>setRecordings(v=>!v)}>{t('订单流工具','Order flow tools')}</button>
-          <button aria-pressed={extraMarkets} onClick={()=>setExtraMarkets(v=>!v)}>{t('金银与外汇','Metals & FX')}</button></ToolGroup>
+          <button aria-pressed={extraMarkets} onClick={()=>setExtraMarkets(v=>!v)}>{t('金银与外汇','Metals & FX')}</button>
         </>}
       </>}
-    </Toolbar>
-    <div className="topbar-right">
-      {guest&&<button onClick={()=>signInFor('research')} title={t('登录后使用 AI 分析','Sign in for AI research')}>{t('AI 分析','AI analysis')}</button>}
-      {view==='workspace'&&!remote&&<span id="coink-analysis-switch"/>}
-      {__COINK_BUILD_EDITION__==='community'&&activeMap&&<span id="coink-history-switch"/>}
-      <select className="switch-language theme-switch" value={theme} onChange={e=>selectTheme(e.target.value)} aria-label={t('主题','Theme')}>{terminalThemes.map(v=><option key={v.value} value={v.value}>{t(v.zh,v.label)}</option>)}</select>
-      <button className="switch-language" lang={lang==='zh'?'en':'zh-CN'} title={t('切换为英文','Switch to Chinese')} onClick={()=>setLanguage(lang==='zh'?'en':'zh')}>{lang==='zh'?'EN':'中文'}</button>
-      {guest?<a className="switch-language guest-login" href="/?login=1">{t('登录','Sign in')}</a>:<button className="icon-btn notifications" title={t('消息中心','Inbox')} aria-label={t('消息中心','Inbox')+' · '+(unreadStatus==='current'?unread:'—')} onClick={()=>go('inbox')}><Bell size={16}/>{unread>0&&<i/>}</button>}
-    </div>
-  </header>
-  {!guest&&marketplace&&<DataMarket activeOffer={activeOffer} close={()=>{setMarketplace(false);setOffer(undefined)}}/>}
+<span id="coink-history-switch"/></>}{id==='ai'&&!guest&&<button onClick={()=>{desk.navigate('ai');newTask()}}>{t('新对话','New chat')}</button>}</DeskLink>)}</nav>
+ <form className="d17-wide" onSubmit={e=>{e.preventDefault();desk.navigate('data');setSearch17((e.currentTarget.elements.namedItem('q') as HTMLInputElement).value)}}><input name="q" placeholder={t('搜索数据或供应商','Search data sources')}/></form>
+ {(['language','theme'] as const).map(id=><details key={id} name="desk17" className="preferences171"><summary aria-label={id==='language'?t('界面语言','Language'):t('界面主题','Theme')}>{id==='language'?<Globe size={17}/>:<Sun size={18}/>}</summary>
+ <div className="d17-pop right" onClick={e=>e.currentTarget.closest('details')!.open=false}>
+ {id==='language'?(['zh','en'] as const).map(l=><button key={l} aria-pressed={lang===l} onClick={()=>setLanguage(l)}>{l==='zh'?'简体中文':'English'}{lang===l&&<Check size={14}/>}</button>):terminalThemes.map(o=><button key={o.value} aria-pressed={theme===o.value} onClick={()=>selectTheme(o.value)}>
+ <i style={{background:'linear-gradient(120deg,'+THEMES[o.value]['--bg-panel']+' 54%,'+THEMES[o.value]['--accent']+' 54%)'}}/>{t(o.zh,o.label)}{theme===o.value&&<Check size={14}/>}</button>)}
+ </div></details>)}
+ <button title={t('钱包','Wallet')} onClick={showWallet}><Wallet size={17}/>{wallet&&<span>{wallet.address.slice(0,6)}…{wallet.address.slice(-4)}</span>}</button>
+ {!guest&&<button title={t('消息中心','Inbox')} onClick={()=>go('inbox')}><Bell size={16}/>{unread||''}</button>}
+ <details name="desk17"><summary>{guest?t('访客','Guest'):t('账户','Account')} ▾</summary><div className="d17-pop right" onClick={e=>{if((e.target as HTMLElement).closest('button,a'))e.currentTarget.closest('details')!.open=false}}>
+ {guest?<a href="/?login=1">{t('登录','Sign in')}</a>:<><AccountMenu/><button onClick={()=>void openSettings()} disabled={!dataReady||settingsBusy}>{t('偏好、模型与用量','Preferences & models')}</button>{groups.flatMap(g=>g.pages).filter(([id])=>!['workspace','liquidity','order-flow','news','strategies','backtest'].includes(id)&&(__COINK_BUILD_EDITION__==='commercial'||id!=='developer')).map(([id,zh,en])=><button key={id} onClick={()=>go(id)}>{t(zh,en)}</button>)}</>}
+ <a href="/guide.html">{t('使用指南','Guide')}</a></div></details></header>
+ {!guest&&walletRequest>0&&<WalletHost onBalance={setWalletBalance} request={walletRequest} onChange={connectWallet} mode={mode}/>}
+ <div className="d17-stack" hidden={!inMarkets}>
+ {desk.seen.includes('news')&&<Surface id="news" label={titles.news} desk={desk}><Feeds17 active={desk.active('news')} analyze={analyze} locate={time=>{desk.navigate('chart');locateStory(time)}}/></Surface>}
+ {!guest&&desk.seen.includes('data')&&<Surface id="data" label={titles.data} desk={desk}><DataMarket walletBalance={walletBalance} connected={wallet} showWallet={showWallet} activeOffer={offer} search={search17} base={frame?.base} onAnalyze={analyze}/></Surface>}
+ {!guest&&<Surface id="ai" label={titles.ai} desk={desk}><div className="d17-chat"><aside><button onClick={newTask}>＋ {t('新对话','New chat')}</button><b>{t('最近研究','Recent research')}</b>{data.sessions.map((s:Item)=><button key={s.id} onClick={()=>loadSession(s)}>{s.title||s.symbol}</button>)}<button onClick={()=>go('history')}>{t('全部记录','All sessions')} →</button></aside><div className="terminal-workspace d17-host" ref={setAIHost}/></div></Surface>}
+ </div>
   {bootError&&<div className="error-banner" role="alert">{t('工作区加载失败','Workspace unavailable')} · {bootError}<button onClick={refreshData}>{t('重试','Retry')}</button></div>}
   {unreadStatus==='stale'&&<div className="warning-text" role="status">{t('未读数未更新','Unread count unavailable')} · <button onClick={()=>setView('inbox')}>{t('消息中心','Inbox')}</button></div>}
-  {!dataReady?<div className="empty" role="status">{!bootError&&<Spinner/>}<h3>{bootError?t('加载失败','Could not load workspace'):t('加载中…','Loading…')}</h3></div>:<section className="workspace-view" hidden={!inMarkets} aria-label={t('行情终端','Market terminal')}>
+  {!dataReady?<div className="empty" role="status">{!bootError&&<Spinner/>}<h3>{bootError?t('加载失败','Could not load workspace'):t('加载中…','Loading…')}</h3></div>:<section className="workspace-view" style={inMarkets&&desk.route!=='chart'?{visibility:'hidden',pointerEvents:'none'}:undefined} hidden={!inMarkets} aria-label={t('行情终端','Market terminal')}>
     <MarketContext.Provider value={{choice:resolvedChoice,pulse}}>{guest?<div className="workspace pro-workspace terminal-workspace workspace-expanded">
       {terminal}
       {studies&&matches&&!frame?.replay&&<section className="chart-workspace added-studies">
@@ -385,7 +386,7 @@ export default function App(){
         <div className="chart-container multi-mode"><GuestCharts symbol={symbol} layout={guestCharts} onLayoutChange={setGuestCharts} theme={mode}/></div>
       </section>}
     </div>:<Workspace
-      studyBridge={!remote&&frame?{frame,send:sendMap.current}:undefined} openTool={go}
+      aiHost={aiHost} showAI={desk.active('ai')} hideAI={()=>desk.close('ai')} material={material} materialUsed={()=>sendMaterial(undefined)} studyBridge={!remote&&frame?{frame,send:sendMap.current}:undefined} openTool={go}
       studies={studies&&!!matches&&!frame?.replay} terminal={terminal}
       requestPanel={panelRequest} analysisHint={marketError} closeStudies={()=>setStudies(false)}
       pausedTarget={remote?'BTC':frame?.base&&frame.replay?`${frame.base}/${frame.quote} · ${frame.interval}`:undefined}

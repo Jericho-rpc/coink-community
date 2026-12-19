@@ -1,6 +1,6 @@
 {
   "name": "coink",
-  "version": "1.5.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,21 +8,17 @@
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env --use-env-proxy --import tsx server/index.ts",
-    "dev:community": "node scripts/run-edition.mjs community",
     "build": "node scripts/build-edition.mjs community",
-    "build:community": "node scripts/build-edition.mjs community",
-    "quality:regression": "node --import tsx scripts/quality/regression.mjs",
-    "quality:compare": "node scripts/quality/compare.mjs",
-    "recovery:local": "node --import tsx server/local-recovery.ts",
-    "start": "node --env-file-if-exists=.env --use-env-proxy --import tsx server/index.ts --production",
-    "start:community": "node scripts/run-edition.mjs community --production"
+    "start": "node --env-file-if-exists=.env --use-env-proxy --import tsx server/index.ts --production"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@noble/hashes": "2.2.0",
+    "@rainbow-me/rainbowkit": "2.2.11",
     "@siebly/htx-api": "1.0.8",
     "@siebly/hyperliquid-api": "1.0.3",
     "@siebly/kraken-api": "1.1.10",
+    "@tanstack/react-query": "5.108.7",
     "@x402/core": "2.29.0",
     "@x402/evm": "2.29.0",
     "binance": "3.6.12",
@@ -39,6 +35,7 @@
     "kucoin-api": "2.6.10",
     "lightweight-charts": "^5.1.0",
     "lucide-react": "^0.468.0",
+    "mipd": "0.0.7",
     "okx-api": "3.2.10",
     "orderflow-lucide": "npm:lucide-react@1.59.0",
     "papaparse": "^5.5.0",
@@ -51,8 +48,18 @@
     "remark-gfm": "^4.0.1",
     "tsx": "^4.20.0",
     "viem": "2.57.16",
+    "wagmi": "2.19.5",
     "zod": "^4.1.0",
-    "zustand": "5.0.15"
+    "zustand": "5.0.15",
+    "@assistant-ui/react": "0.15.43",
+    "@radix-ui/react-progress": "1.2.5",
+    "@tsparticles/engine": "4.6.0",
+    "@tsparticles/react": "4.6.0",
+    "@tsparticles/slim": "4.6.0",
+    "ldrs": "1.1.9",
+    "motion": "15.0.3",
+    "react-loading-skeleton": "3.5.0",
+    "streamdown": "2.8.3"
   },
   "devDependencies": {
     "@types/express": "^5.0.3",
@@ -65,5 +72,7 @@
     "vite": "^7.1.0"
   },
   "description": "Coink Community: local AI-assisted crypto research workspace",
-  "license": "MIT"
+  "license": "Apache-2.0",
+  "repository": "github:waeaiteam/coink-community",
+  "bugs": "https://github.com/waeaiteam/coink-community/issues"
 }

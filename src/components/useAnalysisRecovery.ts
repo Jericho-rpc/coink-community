@@ -3,7 +3,7 @@ import { api, readSavedAnalysis, type AnalysisEvent } from '../api';
 import { scopedStorageKey } from '../storage';
 import { ANALYSIS_FLIGHT_EVENT, clearPendingAnalysis, pendingAnalysisBlocks, readPendingAnalyses, savePendingAnalysis, type PendingAnalysis, type AnalysisRecoveryRequest } from '../analysis-recovery';
 
-export type AnalysisRecoveryState = { status: 'unknown' | 'running' | 'saved' | 'not_found' | 'deleted' | 'failed' | 'interrupted'; result?: AnalysisEvent; error?: string; operation?: 'chart-undo' | 'chart-redo' };
+export type AnalysisRecoveryState = { draft?:string;canResume?:boolean; status: 'unknown' | 'running' | 'saved' | 'not_found' | 'deleted' | 'failed' | 'interrupted'; result?: AnalysisEvent; error?: string; operation?: 'chart-undo' | 'chart-redo' };
 const storageMessage = '无法读取本机分析恢复记录。请恢复浏览器存储后重新读取，核对原结果后再发送。';
 export function useAnalysisRecovery(busy: boolean, owner?: string, sessionId?: string) {
   const [prefix] = useState(() => scopedStorageKey('coink:pending-analysis:'));
@@ -37,7 +37,7 @@ export function useAnalysisRecovery(busy: boolean, owner?: string, sessionId?: s
         try {
           const value = await api(`/analysis-requests/${row.requestId}`, { signal: controller.signal });
           if (value.requestId !== row.requestId || !['running', 'saved', 'not_found', 'deleted', 'failed', 'interrupted'].includes(value.status)) throw new Error('恢复响应与原分析不一致，请重新核对。');
-          next = { status: value.status, ...(value.status === 'saved' ? { result: readSavedAnalysis(value, row) } : {}), ...(typeof value.error === 'string' ? { error: value.error } : {}), ...(value.operation === 'chart-undo' || value.operation === 'chart-redo' ? {operation:value.operation} : {}) };
+          next = { status: value.status, draft:typeof value.draft==='string'?value.draft:undefined,canResume:value.canResume===true, ...(value.status === 'saved' ? { result: readSavedAnalysis(value, row) } : {}), ...(typeof value.error === 'string' ? { error: value.error } : {}), ...(value.operation === 'chart-undo' || value.operation === 'chart-redo' ? {operation:value.operation} : {}) };
         } catch (cause) { next = { status: 'unknown', error: (cause as Error).message }; }
         if (!controller.signal.aborted) setStates(old => ({ ...old, [row.requestId]: next }));
       }
@@ -53,10 +53,10 @@ export function useAnalysisRecovery(busy: boolean, owner?: string, sessionId?: s
     if (state?.status === 'saved' && state.result) return false;
     return pendingAnalysisBlocks(request, prefix, owner, sessionId);
   };
-  const begin = (request: PendingAnalysis) => {
+  const begin = (request: PendingAnalysis, replacing?:string) => {
     let existing: AnalysisRecoveryRequest[];
     try { existing = readPendingAnalyses(prefix); } catch { setStorageError(storageMessage); throw new Error(storageMessage); }
-    if (existing.some(request => blocks(request))) { setRequests(existing); setStorageError(''); throw new Error('有一条分析结果待核对，请先处理恢复提示后再发送。'); }
+    if ((replacing && !existing.some(row=>row.requestId===replacing)) || existing.some(request => request.requestId!==replacing && blocks(request))) { setRequests(existing); setStorageError(''); throw new Error('有一条分析结果待核对，请先处理恢复提示后再发送。'); }
     try { savePendingAnalysis(prefix, request); } catch { setStorageError('本机无法保存分析恢复信息，本次尚未发送。请检查浏览器存储后重新读取。'); throw new Error('本机无法保存分析恢复信息，本次尚未发送。请检查浏览器存储后重新读取。'); }
     setRequests([...existing,request]); setStorageError(''); setNotice('');
   };

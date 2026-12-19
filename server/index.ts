@@ -26,13 +26,7 @@ async function startServer(releaseInstance: () => void) {
   const stops: Array<() => void> = [];
   const stopWorkers = () => { for (const stop of stops.splice(0)) { try { stop(); } catch { /* Continue closing other workers. */ } } };
   try {
-    if (coinkEnv(process.env, 'COINK_EDITION') === 'commercial') {
-      const modulePath = resolve(coinkEnv(process.env, 'COINK_COMMERCIAL_MODULE') ?? 'commercial/server/extension.ts');
-      const loaded = await import((await import('node:url')).pathToFileURL(modulePath).href) as { default?: (() => ProductEdition) | ProductEdition };
-      edition = typeof loaded.default === 'function' ? loaded.default() : loaded.default;
-      if (!edition || edition.id !== 'commercial') throw new Error('商业扩展入口无效');
-    } else if (coinkEnv(process.env, 'COINK_EDITION') && coinkEnv(process.env, 'COINK_EDITION') !== 'community') throw new Error('COINK_EDITION 仅支持 community 或 commercial');
-    process.env.VITE_COINK_BUILD_EDITION = edition ? 'commercial' : 'community';
+    process.env.VITE_COINK_BUILD_EDITION='community';
     const deployment = deploymentConfig(edition);
     const port = Number(process.env.PORT ?? (edition ? 5174 : 5173));
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT 无效');

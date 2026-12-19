@@ -9,7 +9,6 @@ import { restoreLongReturn } from './plus/patreon-return.ts';
 
 takeRestore();
 const sourceParams = new URLSearchParams(location.search);
-document.getElementById('hosted-credit')!.hidden = sourceParams.get('history') === 'off' && sourceParams.get('levels') === 'off';
 // A way back from Patreon to the bare path an over-long address fell back to gets that address first, so its `?lang=` counts (patreon-return.ts).
 restoreLongReturn();
 await loadLanguage();

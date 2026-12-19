@@ -30,7 +30,7 @@ const id = z.string().uuid(), text = z.string().min(1), count = z.number().int()
 const time = z.number().int().positive().max(8_640_000_000_000);
 const interval = z.enum(['1m', '5m', '15m', '1h', '4h', '1d', '1w', '1M']);
 const metadata = z.object({ id, title: z.string(), symbol: text, interval, method: z.string(), createdAt: time, updatedAt: time,
-  pinnedAt: time.nullable().optional(), metadataRevision: count.optional() });
+  multiMarket:z.boolean().optional(),archived:z.boolean().optional(),favorite:z.boolean().optional(),pinnedAt: time.nullable().optional(), metadataRevision: count.optional() });
 const summary = metadata.extend({ messageCount: count, preview: z.string() });
 const point = z.object({ time: z.number().finite().positive().max(1e11), price: z.number().positive() });
 const chart = z.object({ schema: z.literal(1), sessionId: id, symbol: text, interval, revision: count.positive(), runId: text, snapshotId: text,
@@ -98,7 +98,7 @@ export function readAnalysisRecord(value: unknown, expectedId: string): Session 
     if(item.review!==undefined)requireMatch(item.role==='assistant'&&validDeskReview(item.review,item.analysis as unknown as import('../shared/types').Analysis));
     if(item.agent!==undefined){
       const parsed=agentRecord.safeParse(item.agent);
-      if(!parsed.success||item.role!=='assistant'||item.study||item.review||item.teaching||parsed.data.sessionId!==row.id||parsed.data.symbol!==row.symbol||item.analysis&&item.analysis.chart?.runId!==parsed.data.requestId)return fail();
+      if(!parsed.success||item.role!=='assistant'||item.study||item.review||item.teaching||parsed.data.sessionId!==row.id||(!row.multiMarket&&parsed.data.symbol!==row.symbol)||item.analysis&&(item.analysis.symbol!==parsed.data.symbol||item.analysis.chart?.runId!==parsed.data.requestId))return fail();
     }
     if(item.study!==undefined){
       requireMatch(item.role==='assistant'&&!item.review&&!item.teaching);
@@ -140,7 +140,7 @@ export function readAnalysisRecord(value: unknown, expectedId: string): Session 
     if (a.requestScope) requireMatch(a.requestScope.purpose !== 'teaching' && a.requestScope.symbol === a.symbol && a.requestScope.interval === a.interval && a.requestScope.method === a.method);
     // A conversation can change interval and method between analyses. Bind each
     // saved chart to its own analysis, rather than the latest session settings.
-    requireMatch(item.role === 'assistant' && a.symbol === row.symbol && (!a.scopedInstructions || a.scopedInstructions.sessionId === row.id));
+    requireMatch(item.role === 'assistant' && (a.symbol === row.symbol||!!row.multiMarket&&!!item.agent) && (!a.scopedInstructions || a.scopedInstructions.sessionId === row.id));
     if (a.chart) requireMatch(a.chart.sessionId === row.id && a.chart.symbol === a.symbol && a.chart.interval === a.interval
       && unique(a.chart.objects.map(object => object.id)));
     if (a.chart) {

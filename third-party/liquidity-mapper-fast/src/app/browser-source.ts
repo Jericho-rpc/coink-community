@@ -1,3 +1,4 @@
+import { chartHistoryGet } from './coink-history-status.ts';
 import type { VenueStatus } from '../shared/engine.ts';
 import type { FlowFrame } from '../shared/flow.ts';
 import { checkTape } from '../shared/tape.ts';
@@ -298,7 +299,7 @@ export class BrowserSource implements DataSource, VenueControl {
 
   async candles(inst: string, tf: string, from: number, to: number): Promise<CandleRow[]> { return this.#call({ method: 'candles', inst, tfMs: TIMEFRAMES[tf] ?? 3_600_000, from, to }); }
   readonly #coin: Coin;
-  readonly #priceHistory = new PriceHistoryCache(webGet);
+  readonly #priceHistory = new PriceHistoryCache(chartHistoryGet);
   priceHistory(inst: string, tf: string, from: number, to: number): Promise<PriceHistoryAnswer> {
     const target = priceListing(this.#coin, inst), tfMs = priceTimeframeMs(tf);
     if (!target || !tfMs) return Promise.reject(new Error('Unsupported price history'));

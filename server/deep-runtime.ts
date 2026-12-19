@@ -659,7 +659,10 @@ export function attachDeepRuntimeRoutes(app: Application, store: Store, get: typ
     if(!run)return setError(res,404,'执行记录不存在或已超出保留数量。');
     const report=reportDetails(run.reportId);res.json({run,report,notices:runNotices(run,report)});
   });
-  app.get('/api/notifications',(_req,res)=>res.json({notifications:store.data.notifications,unreadCount:store.data.notifications.filter(n=>!n.read).length}));
+  app.get('/api/notifications',(req,res)=>{
+    const notifications=[...(app.locals.siteInbox?.list(req)??[]),...store.data.notifications].sort((a,b)=>b.createdAt-a.createdAt).slice(0,2000);
+    res.json({notifications,unreadCount:notifications.filter(n=>!n.read).length});
+  });
   app.get('/api/notifications/:id',(req,res)=>{
     const notification=store.data.notifications.find(row=>row.id===req.params.id);
     if(!notification)return setError(res,404,'消息不存在或已删除。');
@@ -678,6 +681,7 @@ export function attachDeepRuntimeRoutes(app: Application, store: Store, get: typ
     const {ids:requestedIds}=z.object({ids:z.array(z.string().max(200).refine(value=>Boolean(value.trim()))).max(2000).refine(values=>new Set(values).size===values.length,'消息编号不能重复')}).strict().parse(req.body);
     const requested=new Set(requestedIds),ids:string[]=[];
     for(const item of store.data.notifications)if(requested.has(item.id)){item.read=true;ids.push(item.id);}
+    for(const id of requestedIds)if(id.startsWith('site-')&&app.locals.siteInbox?.read(req,id))ids.push(id);
     store.save();res.json({ok:true,read:true,requestedIds,ids});
   });
   app.delete('/api/notifications/:id',(req,res)=>{const i=store.data.notifications.findIndex(n=>n.id===req.params.id);if(i<0)return setError(res,404,'通知不存在');const [deleted]=store.data.notifications.splice(i,1);store.save();res.json({ok:true,id:deleted.id});});

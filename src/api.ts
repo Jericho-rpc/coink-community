@@ -22,6 +22,7 @@ const requireCurrentScope = (version: number) => {
 
 const requestHeaders = (input?: HeadersInit) => {
   const headers = new Headers(input);
+  if (!headers.has('X-Coink-Language') && typeof document!=='undefined') headers.set('X-Coink-Language',document.documentElement.lang==='en'?'en':'zh');
   headers.set(API_CONTRACT_HEADER, API_CONTRACT_VERSION);
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const workspace = requestWorkspaceId();
@@ -92,7 +93,7 @@ import {agentRecord,agentChallenge,type AgentChallenge} from '../shared/agent';
 import {challenge,type Challenge} from '../shared/study-inspection';
 import {validStudy,studyDelta,studyRunMs,type StudyDelta} from '../shared/market-study';
 import {validDeskReview} from '../shared/desk-review';
-export type AnalysisEvent = { agentRead?:AgentChallenge; challenge?:Challenge; teaching?: import('../shared/analysis-request').TeachingResult; type: 'status' | 'chart' | 'result' | 'error' | 'heartbeat' | 'study-delta' | 'study-read' | 'agent-read'; delta?:StudyDelta; requestId: string; stage?: string; text?: string; chart?: import('../shared/chart').ChartState; sessionId?: string; message?: Message; analysis?: Analysis; error?: string; diagnosticId?: string; recovered?: boolean };
+export type AnalysisEvent = { tools?:{label:string;source:string;ms:number;state:string;params?:string;result?:string;at?:number;reused?:boolean}[]; agentRead?:AgentChallenge; challenge?:Challenge; teaching?: import('../shared/analysis-request').TeachingResult; type: 'status' | 'chart' | 'result' | 'error' | 'heartbeat' | 'study-delta' | 'study-read' | 'agent-read'; delta?:StudyDelta; requestId: string; stage?: string; text?: string; chart?: import('../shared/chart').ChartState; sessionId?: string; message?: Message; analysis?: Analysis; error?: string; diagnosticId?: string; recovered?: boolean };
 const isRecord = (value: unknown): value is Record<string, any> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 function readAnalysisEvent(value: unknown, request: unknown): AnalysisEvent {
   const expected = isRecord(request) ? request : {};
@@ -195,7 +196,10 @@ export async function analyzeEvents(body: unknown, signal: AbortSignal, receive:
   const deadline = new AbortController();
   const transportSignal = AbortSignal.any([signal, deadline.signal]);
   const timer = setTimeout(() => deadline.abort(new AnalysisDeliveryError(true)), isRecord(body)&&(body.agent||body.study?.stream)?studyRunMs+60000:120000);
-  let canRecover = true;
+  let canRecover = true,sequence=0;
+  const decode=(data:unknown)=>{requireCurrentScope(version);transportSignal.throwIfAborted();const event=readAnalysisEvent(data,body);
+    if(isRecord(data)&&Number.isSafeInteger(data.seq)){if(data.seq<=sequence)return;sequence=data.seq}
+    if(event.type==='error'){canRecover=false;throw new Error(withDiagnostic(event.error||'分析未完成',event))}receive(event);return event};
   try {
     const response = await fetch('/api/analyze', { method: 'POST', signal: transportSignal, headers: requestHeaders(), body: JSON.stringify(body) });
     requireCurrentScope(version);
@@ -206,7 +210,7 @@ export async function analyzeEvents(body: unknown, signal: AbortSignal, receive:
       reportAccountChange(response.status, error);
       // 409 may refer to a previously accepted request; 5xx/408 can hide a committed result.
       // Other explicit input/auth/limit rejections happen before the NDJSON receipt begins.
-      const rejected=[400,401,403,404,413,415,422,429].includes(response.status) || response.status === 409 && ['client_contract_mismatch', 'personal_data_saved_chart_excluded', 'memory_saved_chart_scope', 'memory_scope_review_required', 'history_constraints_reconfirmation_required', 'instruction_scope_revision_conflict', 'instruction_scope_saved_chart_retired'].includes(error.code);
+      const rejected=[400,401,403,404,413,415,422,429].includes(response.status) || response.status === 409 && ['checkpoint_changed','client_contract_mismatch', 'personal_data_saved_chart_excluded', 'memory_saved_chart_scope', 'memory_scope_review_required', 'history_constraints_reconfirmation_required', 'instruction_scope_revision_conflict', 'instruction_scope_saved_chart_retired'].includes(error.code);
       canRecover=!rejected;
       const message=withDiagnostic(typeof error.error==='string'?error.error:`分析请求失败 (${response.status})`,error);
       if(rejected)throw new AnalysisRejectedError(message,response.status,error);
@@ -214,10 +218,12 @@ export async function analyzeEvents(body: unknown, signal: AbortSignal, receive:
     }
     if (!response.body || !response.headers.get('content-type')?.includes('application/x-ndjson')) throw new Error('服务未提供分阶段分析，请刷新页面后重试');
     const reader = response.body.getReader(), decoder = new TextDecoder(); let pending = '';
-    const line = (value: string) => { requireCurrentScope(version); if (!value.trim()) return; const event = readAnalysisEvent(JSON.parse(value), body); if (event.type === 'error') { canRecover = false; throw new Error(withDiagnostic(event.error || '分析未完成', event)); } receive(event); return event; };
+    const line=(value:string)=>value.trim()?decode(JSON.parse(value)):undefined;
     try {
       while (true) {
-        const { done, value } = await reader.read(); requireCurrentScope(version); transportSignal.throwIfAborted();
+        let guard:ReturnType<typeof setTimeout>|undefined;
+        const page=await (isRecord(body)&&body.agent?Promise.race([reader.read(),new Promise<never>((_,reject)=>{guard=setTimeout(()=>reject(new AnalysisDeliveryError(true)),32000)})]).finally(()=>clearTimeout(guard)):reader.read());
+        const {done,value}=page;requireCurrentScope(version);transportSignal.throwIfAborted();
         pending += decoder.decode(value, { stream: !done });
         if (pending.length > 8_000_000) throw new Error('分析数据过大');
         const lines = pending.split('\n'); pending = lines.pop()!;
@@ -233,6 +239,22 @@ export async function analyzeEvents(body: unknown, signal: AbortSignal, receive:
     if (!canRecover) throw error;
     const requestId = body && typeof body === 'object' && 'requestId' in body ? body.requestId : undefined;
     if (typeof requestId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+      if(isRecord(body)&&body.agent&&!transportSignal.aborted){
+        let errors=0;
+        while(!transportSignal.aborted&&errors<5){
+          requireCurrentScope(version);
+          receive({type:'status',requestId,text:body.agent.language==='en'?'Reconnecting to original research · AI_LOST':'正在接回原研究 · AI_LOST'});
+          let value;
+          try{value=await api('/analysis-requests/'+requestId+'?after='+sequence,{signal:AbortSignal.any([transportSignal,AbortSignal.timeout(8000)])});errors=0}
+          catch(e){requireCurrentScope(version);signal.throwIfAborted();if(e instanceof ApiError&&[401,403].includes(e.status))break;errors++}
+          if(value){if(value.requestId!==requestId)break;
+            if(value.status==='saved'){const result=decode({...value,type:'result',recovered:true});if(result)return result;break}
+            if(value.status!=='running'||value.oldest>sequence+1)break;
+            for(const event of value.events??[])decode(event);
+          }
+          await new Promise(resolve=>setTimeout(resolve,[850,1000,2000,5000,10000][errors]??1000));
+        }
+      }
       try {
         // Read the committed result only; never retry the model POST implicitly.
         const saved = await api<AnalysisEvent>('/analysis-results/' + requestId, { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) });
@@ -258,7 +280,7 @@ export async function api<T = any>(path:string, options:RequestInit = {}):Promis
   try {
     const response = await fetch('/api'+path,{...options,signal,headers:requestHeaders(options.headers)});
     requireCurrentScope(version);
-    let data: any; try {data=await response.json();} catch (cause) {if(signal.aborted)throw signal.reason;throw new Error(`服务响应异常 (${response.status})`);}
+    let data: any; try {data=await response.json();} catch (cause) {if(signal.aborted)throw signal.reason;throw new ApiError(`服务响应异常 (${response.status})`,response.status,{});}
     requireCurrentScope(version);
     signal.throwIfAborted();
     if(!response.ok) {

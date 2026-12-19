@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const id = z.string().max(200).refine(value => Boolean(value.trim()));
 export const notificationSchema = z.object({
-  id, kind: z.enum(['strategy', 'automation', 'error', 'alert']), title: z.string().refine(value => Boolean(value.trim())),
+  id, path:z.string().optional(),button:z.string().optional(),kind: z.enum(['announcement','strategy', 'automation', 'error', 'alert']), title: z.string().refine(value => Boolean(value.trim())),
   body: z.string(), createdAt: z.number().int().positive().max(8640000000000), read: z.boolean(),
   strategyId: id.optional(), jobId: id.optional(), runId: id.optional(), reportId: id.optional(), alertId: id.optional(),
 });

@@ -1,32 +1,41 @@
-**Coink 1.5.0 · 单 Agent 预览 / Single-agent preview** — [配置、工具与回滚 / Setup, tools and rollback](docs/v1.5.md)
+<p align="center"><img src="docs/banner.svg" width="920" alt="CoinK"></p>
+<h1 align="center">CoinK 社区版</h1>
+<p align="center">在本机运行的毫秒级市场终端与 AI 研究工作区。</p>
+<p align="center"><a href="https://coink.si">官网</a> · <a href="https://coink.si/guide">使用指南</a> · <a href="#安装">快速开始</a> · <a href="../../issues">问题反馈</a> · <a href="CONTRIBUTING.md">贡献</a> · <a href="README.md">English</a></p>
+<p align="center">v1.8.0 · Apache-2.0 · Node.js 24.14+</p>
 
-# Coink 社区版 1.5.0 · 研究体验版
+![专业看盘](public/showcase/chart.jpg)
 
-[English](README.md) · [开发与部署](docs/v1.5.md) · [隐私及免责声明](public/policies.html)
+## 安装
 
-在本机查看交易所公开行情、现货与永续成交、强平、持仓和新闻。保留原有画线、图表分析和历史快照。仅供学习研究，不执行交易，不保证收益。
-
-## 启动
-
-安装 Node.js 24.14 或更新版本及 npm，在项目目录运行：
+安装 Node.js 24.14 或更高版本、npm 和 Git。在可写目录中运行：
 
 ```sh
+git clone https://github.com/waeaiteam/coink-community.git
+cd coink-community
 npm ci
 npm run build
 npm start
 ```
 
-打开 http://127.0.0.1:5173/ 。首次构建会安装行情引擎自己的锁定依赖。Windows 安装依赖后可双击 `Coink-v1.5.cmd`，打开 http://127.0.0.1:5184/ 。启动器沿用 v1.3 预览工作区，先备份 data 并停止共用该工作区的旧实例。社区版无账号隔离，请只绑定本机回环地址。开发模式用 `npm run dev`。
+首次构建会按独立锁文件安装图表依赖。打开终端输出的本机地址，保持服务仅在本机访问，无需官网登录。
 
-## 体验
+## 四个工作区
 
-- 专业看盘选择币种、交易所和时间。灰色表示本机暂时取不到该市场行情，可能和网络、地区或没有近期成交有关。在线不代表历史完整。
-- AI 分析 → 研究模型与工具 → 核对数据 · 可选历史 → 核对数据。此操作不消耗模型额度。七天指 Hyperliquid BTC 潜在价位，实际爆仓只统计已报事件。
-- 在偏好与模型配置兼容模型，或使用服务端环境变量。只把凭据放在本人信任的主机。试问「最近一小时主要是哪个规模的订单在推动？」；在查证记录中查看返回样本。追问沿用原快照，对比现在重新锁定行情。
-- 数据市场按供应商和价格浏览。默认仅免费，报价不扣款。许可或收款方未核准时不能付款。钱包签名只对应单次 Base USDC 查询。状态未知请勿重付，在私密反馈中提供查询编号。
+| [专业看盘](public/showcase/chart.jpg) | [数据市场](public/showcase/market.png) | [新闻资讯](public/showcase/news.png) | [AI 研究](public/showcase/research.png) |
+|---|---|---|---|
+| 热力图、足迹、成交量、画线 | 对比供应商、API 和 x402 报价 | 三栏快讯与行情定位 | 连续追问、证据核对、会话历史 |
 
-![Chrome 数据市场实测，标价以供应商最新报价为准](docs/data-market-v14.jpg)
+## 配置与存储
 
-体验版已在 Chrome 读取目录，验证 CoinAnk 美国 BTC ETF 列表的实时报价与取消。尚未验证链上结算、付费资料分析和真实模型端到端流程。安装不含模型额度，历史可用范围随数据来源变化。
+- 在设置中填写模型接口地址、模型 ID 和自己的 API Key。问题及所选资料将发往模型提供方；费用与前缀缓存由供应商决定。
+- 将 `.env.example` 复制为 `.env`。使用数据密钥存储前，给 `COINK_DATA_ENCRYPTION_KEY` 配置至少 48 字节的私密随机值，单独备份。在数据市场配置供应商密钥，钱包付费需要逐笔签名。
+- 本地数据默认位于 `data/`，停服后备份。不要将该目录和 `.env` 加入提交或反馈材料。
 
-MIT 适用社区版自身代码。第三方软件及数据另有条款，参阅 [第三方声明](THIRD_PARTY_NOTICES.md)。[Data: liquiditymapper.com](https://liquiditymapper.com/)。
+## 开发与社区
+
+运行 `npm run dev` 启动开发环境，`npm run build` 构建正式版本。参阅[贡献流程](CONTRIBUTING.md)、[安全报告](SECURITY.md)、[社区行为准则](CODE_OF_CONDUCT.md)和[更新记录](CHANGELOG.md)。
+
+## 许可
+
+自 v1.8.0 起，自有社区代码使用 [Apache-2.0](LICENSE)，历史版本保留 [MIT](LICENSE-MIT)。独立组件与数据权利见 [NOTICE](NOTICE) 和[第三方声明](THIRD_PARTY_NOTICES.md)。

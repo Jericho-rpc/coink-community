@@ -19,6 +19,6 @@ export function attachProductionFrontend(app: Application, directory: string) {
   });
   app.get('/{*path}', (_request, response) => {
     response.setHeader('Cache-Control', 'no-cache');
-    response.sendFile(resolve(root, 'index.html'));
+    response.sendFile('index.html', {root, dotfiles: 'deny'});
   });
 }

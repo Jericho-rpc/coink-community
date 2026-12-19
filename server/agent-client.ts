@@ -41,7 +41,7 @@ export function agentClient(settings:Settings,record:AgentRecord,guard:()=>void)
      const messages:ModelMessage[]=[{role:'system',content:request.system+(plain?'\n当前接口不支持工具。只能普通对话，无法核对实时数据，不得编造。':'')},...messagesOf(request.messages,replay)];
      const raw=modelRequestBody(protocol,cfg.model,messages,limit,tools,undefined,role.effort);
      Reflect.deleteProperty(raw,'response_format');Reflect.deleteProperty(raw,'parallel_tool_calls');
-     const body=JSON.stringify({...raw,stream:true,...(protocol==='responses'?{max_output_tokens:limit,include:['reasoning.encrypted_content']}:{stream_options:{include_usage:true}})});
+     const body=JSON.stringify({...raw,stream:true,...(new URL(base).hostname==='api.openai.com'?{prompt_cache_key:'ck:'+record.sessionId,...(protocol==='responses'&&(raw as any).reasoning?{reasoning:{...(raw as any).reasoning,summary:'auto'}}:{})}:{}),...(protocol==='responses'?{max_output_tokens:limit,include:['reasoning.encrypted_content']}:{stream_options:{include_usage:true}})});
      return governedModelCall({protocol,body,maxOutputTokens:limit,signal},async lease=>{
        guard();const live=resolveModelSettings(settings);
        if(live.baseUrl!==cfg.baseUrl||live.model!==cfg.model||live.model!==record.model||process.env.COINK_AI_ENABLED==='0')throw new Error('模型配置变化或已暂停');
@@ -52,7 +52,7 @@ export function agentClient(settings:Settings,record:AgentRecord,guard:()=>void)
          throw new HttpFailure(response.status===422?400:response.status);
        }
        const sse=response.headers.get('content-type')?.includes('text/event-stream');
-       const payload=sse?await readStudyStream(response,protocol,'lead',delta=>{guard();if(delta.channel==='answer')record.firstMs??=Date.now()-record.at;send(delta)},true):JSON.parse(await responseText(response,4000000));
+       const payload=sse?await readStudyStream(response,protocol,'lead',delta=>{guard();if(delta.channel==='summary'&&!record.external)record.publicSummary=((record.publicSummary??'')+delta.text).slice(0,12000);if(delta.channel==='answer')record.firstMs??=Date.now()-record.at;send(delta)},true):JSON.parse(await responseText(response,4000000));
        const u=modelTokenUsage(payload,protocol);lease.finish('completed',u,response.status);
        if(u.inputTokens==null||u.outputTokens==null){record.input=record.output=null;delete record.cost;delete record.flashCeiling;}
        else if(record.input!=null&&record.output!=null){record.input+=u.inputTokens;record.output+=u.outputTokens;

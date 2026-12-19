@@ -10,7 +10,7 @@ export type ModelRouting={
   choices:()=>ModelRoute[];
   limits:()=>{daily:number;monthly:number};
   start:(receipt:ModelCallReceipt,route:ModelRoute)=>void;
-  finish:(receipt:ModelCallReceipt,cached?:number)=>void;
+  finish:(receipt:ModelCallReceipt,cached?:number,written?:number)=>void;
 };
 const routing=new AsyncLocalStorage<ModelRouting>();
 export const withRouting=<T>(context:ModelRouting,action:()=>T)=>routing.run(context,action);

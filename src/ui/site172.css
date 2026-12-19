@@ -1,0 +1,154 @@
+.ck-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32em;
+  flex: none;
+  vertical-align: middle;
+  color: inherit;
+  line-height: 1;
+}
+.ck-brand i,
+.ck-brand b {
+  display: block;
+  background: currentColor;
+  width: 1em;
+  height: 1em;
+  mask: url('/coink.svg') center/contain no-repeat;
+}
+.ck-brand b {
+  width: 2.55em;
+  mask-image: url('/coink-word.svg');
+}
+.ck-boot {
+  display: grid;
+  min-height: 100dvh;
+  place-content: center;
+  justify-items: center;
+  gap: 22px;
+  color: var(--ink, #f5f6fa);
+  background: var(--bg, #0b0c10);
+}
+.ck-boot > div {
+  width: 142px;
+  height: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.ck-boot em {
+  display: block;
+  height: 100%;
+  width: 42%;
+  background: var(--ui-accent, #48cfa1);
+}
+.ck-skeleton {
+  width: min(560px, 90%);
+  padding: 18px;
+  margin: auto;
+  color: var(--dim);
+}
+.ck-progress {
+  height: 3px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  overflow: hidden;
+}
+.ck-progress > div {
+  height: 100%;
+  background: var(--ui-accent);
+  transition: transform 0.25s;
+}
+.ck-particles {
+  display: inline-flex;
+  width: 42px;
+  height: 26px;
+  flex: none;
+  vertical-align: middle;
+}
+.ck-particles > div {
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 650px) {
+  .d17-logo .ck-brand b {
+    display: none;
+  }
+}
+.ck-connection {
+  padding: 12px 20px;
+  line-height: 1.7;
+  background: var(--panel, #171b22);
+  color: var(--ink, #fff);
+  overflow-wrap: anywhere;
+  z-index: 8;
+}
+.ck-connection button,
+.ck-connection summary {
+  border: 0;
+  background: none;
+  color: var(--ui-accent, #57d9a8);
+  cursor: pointer;
+  padding: 5px 10px;
+}
+.ck-connection details {
+  display: inline-block;
+}
+.ck-connection details[open] {
+  display: block;
+}
+.ck-connection code {
+  font-size: 12px;
+}
+.ck-requests {
+  width: min(820px, 100%);
+  padding: 20px;
+  margin: auto;
+  overflow: auto;
+  max-height: 100%;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ck-requests header,
+.ck-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ck-requests h2 {
+  margin-right: auto;
+}
+.ck-requests form,
+.ck-requests details {
+  padding: 14px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+.ck-requests label {
+  display: block;
+  margin: 10px 0;
+}
+.ck-requests :is(input:not([type='checkbox']), textarea, select) {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 6px;
+  margin: 5px 0;
+}
+.ck-requests summary {
+  cursor: pointer;
+}
+.ck-requests header select {
+  width: auto;
+}
+.ck-requests button,
+.ck-switch button {
+  padding: 6px 14px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  border-radius: 6px;
+}
+.ck-switch button[aria-pressed='true'] {
+  color: var(--ui-accent);
+  box-shadow: inset 0 0 0 1px currentColor;
+}

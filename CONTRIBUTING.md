@@ -1,5 +1,3 @@
-# Contributing / 参与开发
+# Contributing
 
-Use Node 24.14+, npm ci and npm run dev. Build with npm run build. Start from main and submit a focused patch. Explain how to reproduce the change in the browser, including language, theme and market. Use public evidence only. Keep upstream licenses and attribution. Do not include local data, provider keys or wallet proofs. Do not spend funds in automated tests.
-
-从 main 创建分支，提交单一主题的补丁。附浏览器复现步骤、主题、语言及数据覆盖。保留上游许可，不提交个人数据、凭据或钱包签名，不在自动测试中付款。
+Open an issue for significant changes. Fork the repository, branch from main, run npm ci, npm run build and npm start, and submit a focused pull request. Describe the change and how to reproduce it. Never include local data, payment signatures or keys. Contributions are under Apache-2.0. Keep data integrations read-only.

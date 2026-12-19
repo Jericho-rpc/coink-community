@@ -4,7 +4,7 @@ const news = 'https://api.1ms.news/v1/';
 const equation = 'https://api.eqn.news/public/v1/news';
 const limit = 24;
 export const maxSnapshotAge = 30 * 60_000;
-const text = (v: unknown, max = 500) => typeof v === 'string' ? v.trim().slice(0,max) : '';
+const text = (v: unknown, max = Infinity) => typeof v === 'string' ? v.trim().slice(0,max) : '';
 const numberId = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? String(v) : '';
 // 1ms returns UTC ISO timestamps on reports, but SQL UTC strings without a
 // zone on event.first_at. Parsing the latter as server local time shifts it 8h.
@@ -23,8 +23,8 @@ type Row = Record<string, unknown>;
 const row = (v: unknown): Row => v && typeof v === 'object' && !Array.isArray(v) ? v as Row : {};
 function equationSummary(ai:Row,lang:'zh'|'en') {
   const summary=row(ai.summary), points=summary.points;
-  const lines=Array.isArray(points)?points.slice(0,8).map(p=>text(row(p)[lang])).filter(Boolean).join('\n'):'';
-  return text(lines,1000)||text(summary[lang])||text(row(ai.overview)[lang])||(lang==='zh'?text(ai.summary):'');
+  const lines=Array.isArray(points)?points.map(p=>text(row(p)[lang])).filter(Boolean).join('\n'):'';
+  return text(lines)||text(summary[lang])||text(row(ai.overview)[lang])||(lang==='zh'?text(ai.summary):'');
 }
 function story(value: unknown, eq: boolean): Story | undefined {
   const item = row(value), event = row(item.event), eventId = numberId(event.id);
@@ -37,9 +37,10 @@ function story(value: unknown, eq: boolean): Story | undefined {
     en: eq ? text(item.en) : undefined,
     source: text(eq ? item.source : row(item.source).name, 120),
     sources: Number(numberId(event.sources)) || 1,
-    summary: eq ? equationSummary(ai,'zh') : text(item.summary,1000),
+    summary: eq ? equationSummary(ai,'zh') : text(item.summary),
     summaryEn: eq ? equationSummary(ai,'en') || undefined : undefined,
-    original: eq ? text(item.body, 500) || text(row(item.body).zh) : text(item.original, 500),
+    original: eq ? text(item.body) || text(row(item.body).zh) : text(item.original),
+    originalEn: eq ? text(row(item.body).en) || undefined : undefined,
     url: (eq && link(item.source_url)) || link(item.url),
     symbols: Array.isArray(symbols) ? [...new Set(symbols.map(v=>text(v,40)).filter(Boolean))].slice(0,16) : [],
     importance: typeof item.importance === 'number' ? item.importance : undefined,

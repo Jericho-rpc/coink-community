@@ -18,14 +18,14 @@ export function QuoteInvitation({offer,id}:{offer:Offer;id:string}){
  function declines():Record<string,number>{try{return JSON.parse(getScopedItem(key)||'{}')||{}}catch{return {}}}
  const [hidden,hide]=useState(()=>offer.expires<=Date.now()||declines()[id]===offer.expires);
  useEffect(()=>{if(hidden)return;const timer=setTimeout(()=>hide(true),Math.max(0,offer.expires-Date.now()));return()=>clearTimeout(timer)},[hidden,offer.expires]);
- if(hidden)return null;
+ if(hidden||!offer.path.startsWith('v17-'))return null;
  function decline(){
    hide(true);
    try{const active=Object.entries(declines()).filter(([,exp])=>exp>Date.now()).slice(-49);setScopedItem(key,JSON.stringify({...Object.fromEntries(active),[id]:offer.expires}))}catch{/* still dismissed in this view */}
  }
  return <section className="quote-invitation">
    <strong>{t('付费数据申请 · 未付款','Data request · unpaid')}</strong>
-   <p>{offer.purpose}</p><small>CoinAnk · Base · {offer.path}</small>
+   <p>{offer.purpose}</p><small>{['v17-586','v17-578'].includes(offer.path)?'SiftingIO':'x402 Financial Data'} · Base USDC</small>
    <QuerySpan params={offer.params}/>
    <small>{t('可在报价页调整参数。钱包签名前不会扣款。','Review parameters before signing. No charge to view a quote.')}</small>
    <div><button type="button" onClick={decline}>{t('本次不购买','Decline')}</button>

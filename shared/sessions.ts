@@ -21,6 +21,7 @@ export function sessionSearchSections(session: Session): string[] {
 
 export function newSessionTitle(symbol: string, interval: string, method: string, topic: string) {
   const subject = topic.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 64);
+  if(subject)return subject;
   return `${symbol} · ${interval} · ${method}${subject ? ' · ' + subject : ''}`.slice(0, 160);
 }
 

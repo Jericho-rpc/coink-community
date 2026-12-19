@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
 /** Follow new answers only while the reader stays near the end of this conversation. */
-export function useChatScroll(contextKey:string,messageCount:number,busy:boolean,active:boolean,progress='') {
+export function useChatScroll(contextKey:string,messageCount:number,busy:boolean,active:boolean,progress='',research=false) {
   const container=useRef<HTMLDivElement>(null),content=useRef<HTMLDivElement>(null);
   const follow=useRef(true),initialized=useRef(false);
   const readingTop=useRef(0),mountedBox=useRef<HTMLDivElement|null>(null);
@@ -18,8 +18,11 @@ export function useChatScroll(contextKey:string,messageCount:number,busy:boolean
   };
   const onScroll=()=>{
     const box=container.current;if(!box||!active||!box.clientHeight)return;
+    const movedUp=box.scrollTop<readingTop.current-1;
     readingTop.current=box.scrollTop;
-    follow.current=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+    const gap=box.scrollHeight-box.scrollTop-box.clientHeight;
+    follow.current=research?gap<4||follow.current&&!movedUp&&gap<32:gap<80;
+    if(research&&!follow.current&&busy)setUnread(true);
     if(follow.current)setUnread(false);
   };
   useLayoutEffect(()=>{
@@ -50,7 +53,14 @@ export function useChatScroll(contextKey:string,messageCount:number,busy:boolean
   useLayoutEffect(()=>{
     if(!active||!content.current)return;
     const observer=new ResizeObserver(()=>{
-      if(!follow.current||!container.current)return;
+      if(!container.current)return;
+      if(research){
+        const selection=window.getSelection();
+        if(selection&&!selection.isCollapsed&&content.current?.contains(selection.anchorNode))follow.current=false;
+        if(!follow.current){if(busy)setUnread(true);return;}
+        if(!busy&&initialized.current&&content.current?.querySelector('details[open]'))return;
+      }
+      if(!follow.current)return;
       const box=container.current;
       // Opening evidence or a different tab is a reading action. Preserve the
       // reader's position; a newly delivered card is revealed by the effect above.
@@ -58,6 +68,6 @@ export function useChatScroll(contextKey:string,messageCount:number,busy:boolean
       if(!messageCount&&!busy)box.scrollTop=0;else reveal(box);
     });
     observer.observe(content.current);if(container.current)observer.observe(container.current);return()=>observer.disconnect();
-  },[active,messageCount,busy]);
+  },[active,messageCount,busy,research]);
   return {container,content,onScroll,unread,scrollToLatest};
 }

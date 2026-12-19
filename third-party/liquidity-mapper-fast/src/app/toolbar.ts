@@ -216,7 +216,7 @@ export class Toolbar {
    * words, keeps the labelled split button (lamp and key).
    */
   #notifyBell = el('button', { type: 'button', class: 'notify-key', ariaLabel: t('Notify'), tip: t('Alerts as a pop-up on this computer and as messages to your phone (Telegram, ntfy or Discord), sent by this tab') });
-  #notifyButton = el('button', { class: 'led-btn notify-btn', textContent: t('Notify'), tip: t('Alerts as a pop-up on this computer and as messages to your phone (Telegram, ntfy or Discord), sent by this tab') });
+  #notifyButton = el('button', { class: 'led-btn notify-btn', textContent: language()==='zh'?'通知':t('Notify'), tip: t('Alerts as a pop-up on this computer and as messages to your phone (Telegram, ntfy or Discord), sent by this tab') });
   #notifyPanel: Panel | null = null;
   #notify: Notify | null = null;
   #draw: DrawController | null = null;
@@ -427,6 +427,7 @@ export class Toolbar {
   #fitted: BarFit | null = null; #fittedOrder = ''; #deckBreaks: HTMLElement[] = []; #fitFrame = 0;
   /** The full bar's decks in their own order (the one row's); in rows they stand in `ROWS_ORDER` (bar-fit.ts). */
   #decks: HTMLElement[] = [];
+  #beforeLine: ChartChoice = 'candles';
   #menus?: ReturnType<typeof installDeckMenus>;
   /** The controls given a span by #alignDecks, so that it can be taken back when they leave their deck. */
   #spanned: HTMLElement[] = [];
@@ -508,6 +509,8 @@ export class Toolbar {
       this.#coinNotice.hidden = false;
     }
     this.#market.onchange = () => this.onSelectMarket(this.#market.value);
+    this.root.addEventListener('coink:backup',()=>this.openBackup(this.root));
+    this.root.addEventListener('coink:screenshot',()=>this.#shot.click());
     this.#chartType.onclick = () => {
       // The four types and Hidden (no price), each previewed on the map while the pointer or the keys are on it, and after a line the candles'
       // colours (a panel). A type draws the price that way, Hidden takes it away and keeps the type (chartChoicePatch).
@@ -586,7 +589,7 @@ export class Toolbar {
     // The lamp switches Notify; with nowhere to send yet it opens the panel instead, where a pop-up or a phone channel is set up.
     this.#notifyButton.onclick = () => {
       const notify = this.#notify; if (!notify) return;
-      if (!notify.settings.on && !notify.channels().length) { notify.set({ on: true }); this.#openNotify(this.#alertKeys.notify); return; }
+      if (!window.name.startsWith('coink-map:') && !notify.settings.on && !notify.channels().length) { notify.set({ on: true }); this.#openNotify(this.#alertKeys.notify); return; }
       notify.set({ on: !notify.settings.on });
     };
     const k = this.#settingsKeys;
@@ -973,14 +976,18 @@ export class Toolbar {
         deck('chart', t('Chart'), [sp.footprint, sp.trades, sp.liquidations, ...(liqLevelsUrl() ? [sp.liqLevels] : []), ...(this.#positions ? [this.#positions] : []), sp.absorption], [sp.traded, sp.tpo, sp.keyLevels, sp.vwap, this.#scriptsSplit, ...(inCorner ? [] : [this.#range])]),
         // Waves beside Sounds (Karl, 2026-10-30, from the status bar's corner): with Highlights, the three ways the page says that something large
         // happened, marked, heard and seen across the screen.
-        deck('alerts', t('Alerts'), [this.#alertSplits!.highlights, this.#notifyBell], [this.#alertSplits!.sound, this.#alertSplits!.waves]),
+        deck('alerts', t('Alerts'), [this.#alertSplits!.highlights, this.#alertSplits!.notify], [this.#alertSplits!.sound, this.#alertSplits!.waves]),
         tools];
       // The update notice is a line of the status bar, where it covers nothing (under the bar it would lie over the map's own buttons);
       // without a status bar it waits under the bar with the others.
       const notices = host ? this.#statusNotices : null;
       notices?.replaceChildren(this.#update.root);
       this.root.replaceChildren(...this.#decks, this.#expand, this.#coinNotice, this.#invite.root, ...(notices ? [] : [this.#update.root]));
-      if (window.name.startsWith('coink-map:')) this.#menus = installDeckMenus(this.root, this.#decks);
+      if (window.name.startsWith('coink-map:')) this.#menus = installDeckMenus(this.root, this.#decks,language()==='zh',tf=>{
+        const state=this.store.state, line=state.show.candles&&state.chartType==='line';
+        if(!tf&&!line)this.#beforeLine=chartChoiceOf(state.chartType,state.show.candles);
+        this.store.set({...(tf&&!line?{}:chartChoicePatch(!tf&&!line?'line':this.#beforeLine,state.show)),...(tf?{timeframe:tf}:{})});
+      });
       this.#fit();
       return;
     }
@@ -1198,7 +1205,7 @@ export class Toolbar {
     }
     setValue(this.#market, state.marketId);
     this.#menus?.update('market', this.#market.selectedOptions[0]?.text ?? '');
-    this.#menus?.update('time', state.timeframe);
+    this.#menus?.update('time', state.timeframe, state.show.candles&&state.chartType==='line');
     [...this.#timeframes.children].forEach(b => { if (b !== this.#chartType) b.classList.toggle('on', b.textContent === state.timeframe); });
     // Lit while the price is drawn, as the timeframe in use is; its drawing is the type's, kept while the price is hidden.
     const priceShown = state.show.candles, look = `${state.chartType}|${priceShown}`;

@@ -7,7 +7,7 @@ import {METHODS} from './analysis-method.ts';
 import {studyArchive,validArchive} from './study-archive.ts';
 
 // Cross-frame and storage contract. Times are UTC milliseconds, windows are [from,to).
-export const steps = {'1m':60000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000,'1d':86400000,'1w':604800000,'1M':0} as const;
+export const steps = {'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000,'6h':21600000,'8h':28800000,'12h':43200000,'3d':259200000,'1d':86400000,'1w':604800000,'1M':0} as const;
 export type StudyInterval = keyof typeof steps;
 const tf=z.enum(Object.keys(steps) as [StudyInterval,...StudyInterval[]]);
 const n=z.number().finite().nonnegative().max(1e24), p=n.positive(), time=z.number().int().positive().max(8.64e15);
@@ -221,7 +221,7 @@ export function validStudy(value:unknown,sessionId:string,requestId?:string):val
     (!s.marks||s.mode==='agent'&&!!s.seats[0]?.opinion&&s.marks.every(m=>m.refs.every(k=>returned.has(k))&&!!researchLine(s,m)))&&
     (s.mode!=='agent'||s.seats.every(r=>r.sent===!!r.calls&&(!r.opinion||[...r.opinion.refs,r.opinion.counter,r.opinion.watch].every(k=>k===null||returned.has(k))))&&
       !!s.lookups?.every(q=>q.by==='lead'&&!!q.round&&q.round<=(s.seats[0]?.calls??0)))&&
-    s.symbol.replace('/','')===s.market.base+s.market.quote&&matchesInstrument(s.market)&&s.interval===(s.tf==='30m'?'1m':s.tf)&&
+    s.symbol.replace('/','')===s.market.base+s.market.quote&&matchesInstrument(s.market)&&s.interval===(['30m','3m','2h','6h','8h','12h','3d'].includes(s.tf)?'1m':s.tf)&&
     new Set(s.venues.map(v=>v.market.id)).size===s.venues.length&&s.venues.every(v=>matchesInstrument(v.market)&&v.market.base===s.market.base&&
       (!v.preceding||!v.sampled&&v.preceding.to===s.from&&s.from-v.preceding.from===s.to-s.from&&v.preceding.covered===s.to-s.from)&&
       v.bins.every((b,i)=>b.from>=(i?v.bins[i-1].to:s.from)&&b.to>b.from&&b.to<=s.to&&b.covered<=b.to-b.from&&(!v.sampled||!b.covered)))&&

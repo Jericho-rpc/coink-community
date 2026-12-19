@@ -1,13 +1,15 @@
 import {useLayoutEffect, useState} from 'react';
 import {THEMES, THEME_OPTIONS, isLightTheme, type Theme} from '../third-party/order-flow-screener/lib/theme';
-import {getScopedItem,setScopedItem} from './storage';
+import {coinkStorage,getScopedItem,requestWorkspaceId,setScopedItem} from './storage';
 
 const zh:Record<Theme,string>={dark:'曜石黑',light:'日光白',forest:'森林',futuristic:'霓虹','dark-dull':'石墨灰','light-dull':'纸白'};
 export const terminalThemes=THEME_OPTIONS.map(o=>({...o,zh:zh[o.value]}));
 const key='coink:terminal-theme';
+const guestKey='coink:guest:'+key;
+const guestTheme=()=>typeof __COINK_BUILD_EDITION__!=='undefined' && __COINK_BUILD_EDITION__==='commercial' && !requestWorkspaceId();
 export function useTerminalTheme(fallback:unknown) {
   const [choice,choose]=useState<Theme|undefined>(()=>{
-    try {const stored=getScopedItem(key); return terminalThemes.find(o=>o.value===stored)?.value;} catch {return;}
+    try {const stored=guestTheme()?coinkStorage.getItem(guestKey)??getScopedItem(key):getScopedItem(key); return terminalThemes.find(o=>o.value===stored)?.value;} catch {return;}
   });
   const theme=choice??(fallback==='light'?'light':'dark');
   const mode:'light'|'dark'=isLightTheme(theme)?'light':'dark';
@@ -27,6 +29,6 @@ export function useTerminalTheme(fallback:unknown) {
   },[theme,mode]);
   return {theme,mode,select:(name:string)=>{
     const opt=terminalThemes.find(o=>o.value===name);if(!opt)return;
-    choose(opt.value);try {setScopedItem(key,opt.value)}catch{/* session only */}
+    choose(opt.value);try {if(guestTheme())coinkStorage.setItem(guestKey,opt.value);else setScopedItem(key,opt.value)}catch{/* session only */}
   }};
 }

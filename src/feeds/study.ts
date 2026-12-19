@@ -45,7 +45,7 @@ export function requestWindow(map:StudyBridge,range:StudyWindow|undefined,observ
 // The independent TradingView panes already have a live price feed. Fetch only closed history.
 export async function directStudy(m:Market,range:StudyWindow|undefined,observed:number,trades:TerminalTrade[],signal:AbortSignal,frozen=false):Promise<StudyData>{
   const v=m.market!;if(!v||m.isDemo)throw Error('缺少市场标识 / Missing market ID');
-  const interval=m.interval as Exclude<StudyInterval,'30m'>,market={id:studyMarketId(m),base:v.base,quote:v.quote,kind:v.type};
+  const interval=m.interval as import('../../shared/types').Interval,market={id:studyMarketId(m),base:v.base,quote:v.quote,kind:v.type};
   const end=Math.floor(observed/1000)*1000;
   const {from,to}=range??{from:end-60000,to:end},cut=range?to:observed;
   const frames=[...new Set([interval,...(frozen?[]:['1m','5m','15m','1h','4h','1d'] as const)])];

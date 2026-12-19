@@ -6,7 +6,7 @@ import { articlePath, citation, referenceKey, storyPath, type NewsArticle, type 
 
 type Library={items:Pick<NewsArticle,'title'|'id'|'updated'>[];siteKey?:string};
 type Turnstile={render:(root:HTMLElement,opts:Record<string,unknown>)=>string;remove:(id:string)=>void};
-function Challenge({siteKey,onPass}:{siteKey:string;onPass:(token:string)=>void}){
+export function Challenge({siteKey,onPass,action='article'}:{siteKey:string;action?:string;onPass:(token:string)=>void}){
   const box=useRef<HTMLDivElement>(null),latest=useRef(onPass),t=useText();latest.current=onPass;
   const [error,fail]=useState(false);
   useEffect(()=>{
@@ -14,7 +14,7 @@ function Challenge({siteKey,onPass}:{siteKey:string;onPass:(token:string)=>void}
     let id:string|undefined;
     const ready=()=>{
       if(!box.current||!widget())return;
-      id=widget()!.render(box.current,{sitekey:siteKey,action:'article',size:'flexible',callback:(token:string)=>latest.current(token),'error-callback':()=>fail(true)});
+      id=widget()!.render(box.current,{sitekey:siteKey,action,size:'flexible',callback:(token:string)=>latest.current(token),'error-callback':()=>fail(true)});
     };
     const script=document.createElement('script');
     if(widget())ready();else{

@@ -84,8 +84,10 @@ export function modelTokenUsage(payload: unknown, protocol: 'responses' | 'chat-
   const detail=(usage as {prompt_tokens_details?:{cached_tokens?:number};input_tokens_details?:{cached_tokens?:number}});
   const cached=detail.prompt_tokens_details?.cached_tokens??detail.input_tokens_details?.cached_tokens??number('prompt_cache_hit_tokens');
   if(cached!=null&&Number.isSafeInteger(cached)&&cached>=0&&inputTokens!=null&&cached<=inputTokens)cacheHits.set(result,cached);
+  const written=number('cache_creation_input_tokens')??number('cache_write_tokens');if(written!=null)cacheWrites.set(result,written);
   return result;
 }
+const cacheWrites=new WeakMap<ModelTokenUsage,number>();
 const cacheHits=new WeakMap<ModelTokenUsage,number>();
 const emptyCounter = (now: number): Counter => ({ day: new Date(now).toISOString().slice(0,10), month: new Date(now).toISOString().slice(0,7), dailyCalls:0,monthlyCalls:0,dailyOutputTokens:0,monthlyOutputTokens:0 });
 function refreshCounter(saved: Counter, at: number): Counter {
@@ -209,7 +211,7 @@ export function createModelGovernance(options: { path?: string; limits?: Partial
         const lease:ModelCallLease={receipt,signal:input.signal,finish:(outcome,usage,httpStatus)=>{receipt!.outcome=outcome;if(usage)receipt!.usage=usage;if(httpStatus!==undefined)receipt!.httpStatus=httpStatus;}};
         try {const value=await action(lease);if(receipt.outcome==='started')receipt.outcome='completed';return value;}
         catch(error){if(receipt.outcome==='started')receipt.outcome=input.signal?.aborted?(input.signal.reason?.name==='TimeoutError'?'timeout-unknown':'cancelled-unknown'):'network-unknown';throw error;}
-        finally{receipt.finishedAt=now();receipt.durationMs=Math.max(0,Math.floor(receipt.finishedAt-receipt.startedAt));try{settle(meterKey,!!route?.personal,receipt);persist();}finally{ctx?.finish(receipt,cacheHits.get(receipt.usage));}}
+        finally{receipt.finishedAt=now();receipt.durationMs=Math.max(0,Math.floor(receipt.finishedAt-receipt.startedAt));try{settle(meterKey,!!route?.personal,receipt);persist();}finally{ctx?.finish(receipt,cacheHits.get(receipt.usage),cacheWrites.get(receipt.usage));}}
       }finally{release();}
     },
     snapshot(key=tenant()){
@@ -224,10 +226,10 @@ const controller=()=>shared??=createModelGovernance();
 export const modelCapacitySnapshot=()=>controller().snapshot();
 export const reconcilePersonalUsage=(id:string,rows:ReadonlyArray<Record<string,unknown>>)=>controller().reconcilePersonal(id,rows);
 export const accountCapacity=(id:string,personal=false)=>controller().snapshot(personal?tenantKey('byok:'+tenantKey(id)):tenantKey(id));
-export function withModelRun<T>(operation:ModelOperation,action:()=>T,streamStudy=false,agentCalls?:number):T{
+export function withModelRun<T>(operation:ModelOperation,action:()=>T,streamStudy=false,agentCalls?:number,requestId?:string):T{
   if(runs.getStore())return action();
   const duration=streamStudy&&operation==='analysis'?studyRunMs:controller().limits.maxRunMs;
-  return runs.run({id:randomUUID(),operation,calls:0,agentCalls,inputBytes:0,outputTokens:0,deadline:Date.now()+duration},action);
+  return runs.run({id:requestId??randomUUID(),operation,calls:0,agentCalls,inputBytes:0,outputTokens:0,deadline:Date.now()+duration},action);
 }
 // Keep room for the reviewers still to come. The last reviewer can use every
 // remaining token, including unused capacity from earlier, completed requests.

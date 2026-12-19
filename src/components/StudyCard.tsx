@@ -31,7 +31,7 @@ export function marketLabel(id:string){
   return `${names[exchange]??exchange.charAt(0).toUpperCase()+exchange.slice(1)} · ${symbol.join(':')}`;
 }
 const num=(n:number)=>n.toLocaleString('en-US',{maximumSignificantDigits:6});
-export function StudyControls(p:{busy:boolean;unavailable:boolean;choices:StudyChoice[];
+export function StudyControls(p:{compact?:boolean;busy:boolean;unavailable:boolean;choices:StudyChoice[];
   drawing:boolean;onDraw:()=>void;defaultEffort?:StudyEffort;mainLabel:string;mainEffort:boolean;canStream:boolean;preferences:StudyPreferences;onPreferences:(r:StudyPreferences)=>void;
   picking:boolean;pick:()=>void;clear:()=>void;selection?:string;check:(metric?:import('../../shared/market-study').StudyRequest['verify'])=>void;handleViews:boolean;onViews:()=>void}){
   const t=useText();const [expanded,toggle]=useState(false);
@@ -45,25 +45,46 @@ export function StudyControls(p:{busy:boolean;unavailable:boolean;choices:StudyC
     {p.choices.map(m=><option key={m.id} value={m.id} disabled={!m.available}>{m.model} · {m.origin}</option>)}
     {id&&!p.choices.some(m=>m.id===id)&&<option value={id} disabled>{t('配置不可用','Unavailable')}</option>}
   </>;
-  return <div className="study-controls">
-    <div className="study-mode">
-      <button type="button" disabled={p.busy} onClick={()=>p.check(verify)}><ChartNoAxesCombined size={14}/>{t('核对数据','Evidence')}</button>
-      <button type="button" className={p.picking?'study-picking':''} disabled={p.busy} aria-pressed={p.picking} onClick={p.pick}><ScanLine size={14}/>{p.picking?t('取消','Cancel'):t('选 K 线','Select bars')}</button>
-      <button type="button" disabled={p.busy} onClick={p.onDraw} aria-pressed={p.drawing}><PenLine size={13}/>{p.drawing?t('退出画图','Exit draw'):t('画图','Draw')}</button>
-      <button type="button" disabled={p.busy} aria-expanded={expanded} aria-label={t('研究模型与工具','Research models and tools')} onClick={()=>toggle(!expanded)}><Settings2 size={15}/></button>
-    </div>
+  const [mode,setMode]=useState<'tools'|'model'>('model');
+  const trigger=useRef<HTMLButtonElement>(null),modelTrigger=useRef<HTMLButtonElement>(null),controls=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    if(!p.compact||!expanded)return;
+    const dismiss=(event:Event)=>{if(event.target instanceof Node&&!controls.current?.contains(event.target))toggle(false)};
+    document.addEventListener('pointerdown',dismiss,true);
+    return()=>document.removeEventListener('pointerdown',dismiss,true);
+  },[expanded,p.compact]);
+  const open=(next:typeof mode)=>{setMode(next);toggle(!expanded||next!==mode)};
+  const name=selected?.model??(modelId?t('配置不可用','Unavailable'):p.mainLabel);
+  const tools=<div className="study-mode">
+      <button type="button" disabled={p.busy} onClick={()=>{if(p.compact)toggle(false);p.check(verify)}}><ChartNoAxesCombined size={14}/>{t('核对数据','Evidence')}</button>
+      <button type="button" className={p.picking?'study-picking':''} disabled={p.busy} aria-pressed={p.picking} onClick={()=>{if(p.compact)toggle(false);p.pick()}}><ScanLine size={14}/>{p.picking?t('取消','Cancel'):t('选 K 线','Select bars')}</button>
+      <button type="button" disabled={p.busy} onClick={()=>{if(p.compact)toggle(false);p.onDraw()}} aria-pressed={p.drawing}><PenLine size={13}/>{p.drawing?t('退出画图','Exit draw'):t('画图','Draw')}</button>
+      {!p.compact&&<button type="button" disabled={p.busy} aria-expanded={expanded} aria-label={t('研究模型与工具','Research models and tools')} onClick={()=>toggle(!expanded)}><Settings2 size={15}/></button>}
+    </div>;
+  return <div ref={controls} className="study-controls" onKeyDown={e=>{if(p.compact&&expanded&&e.key==='Escape'){e.stopPropagation();toggle(false);(mode==='model'?modelTrigger:trigger).current?.focus()}}}>
+    {!p.compact?tools:<>
+      <button ref={trigger} type="button" className="rd-tools" title={t('研究工具','Research tools')} aria-label={t('研究工具','Research tools')} aria-expanded={expanded&&mode==='tools'} onClick={()=>open('tools')}><Settings2 size={16}/><span>{t('工具','Tools')}</span></button>
+      <button ref={modelTrigger} type="button" className="rd-model" title={name} aria-label={t('研究模型与思考强度','Model and effort')+' · '+name} aria-expanded={expanded&&mode==='model'} onClick={()=>open('model')}><span>{name}</span>{useEffort&&<small>{t('思考','Thinking')} · {label(effort)}</small>}<ChevronDown size={13}/></button>
+      {p.drawing&&<button className="rd-context-action" disabled={p.busy} onClick={p.onDraw}>{t('退出画图','Exit draw')}</button>}
+    </>}
     {verify&&!expanded&&<button type="button" onClick={()=>metric(undefined)}>{t('附加核对','Also check')} · {verify} ×</button>}
+    {p.picking&&p.compact&&<button className="rd-context-action" onClick={p.pick}>{t('取消选取','Cancel selection')}</button>}
     {p.picking&&<small>{t('在图表上点选或拖选 · Esc 取消','Click or drag on the chart · Esc to cancel')}</small>}
     {!!p.selection&&<button className="study-selection" onClick={p.clear}>{p.selection} ×</button>}
-    {p.canStream&&!expanded&&(modelId||useEffort||p.unavailable)&&<button type="button" className="study-model-summary" disabled={p.busy} onClick={()=>toggle(true)}>
+    {!p.compact&&p.canStream&&!expanded&&(modelId||useEffort||p.unavailable)&&<button type="button" className="study-model-summary" disabled={p.busy} onClick={()=>toggle(true)}>
       <span>{selected?.model??(modelId?t('配置不可用','Unavailable'):p.mainLabel)}</span>
       {useEffort&&<span>{t('思考','Thinking')} · {label(effort)}</span>}<ChevronDown size={12}/>
     </button>}
     {expanded&&<div className="study-config">
+      {p.compact&&<div className="rd-config-title"><strong>{mode==='tools'?t('研究工具','Research tools'):t('模型与思考强度','Model and effort')}</strong><button type="button" onClick={()=>toggle(false)}>{t('完成','Done')}</button></div>}
+      {p.compact&&mode==='tools'&&tools}
+      {(!p.compact||mode==='tools')&&
       <label>{t('核对数据 · 可选历史','Evidence · optional history')}<select disabled={p.busy} value={verify??''} onChange={e=>metric(e.target.value as typeof verify||undefined)}>
        <option value="">{t('当前快照','Current snapshot')}</option>
        {Object.entries({levels:'七天潜在强平',sizes:'订单六档',whale:'鲸鱼 VWAP',footprint:'足迹',bands:'强平价位区间',prints:'大单',forced:'实际爆仓',absorption:'吸收',absorptionProfile:'吸收分布',iceberg:'冰山候选',book:'历史盘口',heat:'热力图',oiProfile:'持仓分布',funding:'资金费率',ratio:'多空比',coverage:'缺口',recover:'回补缺口',candles:'K 线',oi:'持仓量'}).map(([k,v])=><option key={k} value={k}>{t(v,k)}</option>)}
-      </select></label>
+      </select></label>}
+      {(!p.compact||mode==='model')&&<>
+        {!p.canStream&&<small>{name} · {t('可在研究记录下方的模型设置中管理','Manage under Model settings in the sidebar')}</small>}
         {p.canStream&&<label>{t('研究模型','Research model')}<select value={modelId??''} disabled={p.busy} onChange={e=>p.onPreferences({...p.preferences,modelId:e.target.value||undefined,fallbackId:undefined})}>
           <option value="">{p.mainLabel}</option>{modelOptions(modelId)}
         </select></label>}
@@ -76,8 +97,9 @@ export function StudyControls(p:{busy:boolean;unavailable:boolean;choices:StudyC
           {studyEffort.options.map(v=><option key={v} value={v}>{label(v)}</option>)}
         </select></label>}
         <small>{t(`单模型调查 · 最多 ${agentTurnLimit} 次调用`,`Single model · up to ${agentTurnLimit} calls`)}</small>
-      <small>{t('多智能体 · 待开发','Multi-agent · Planned')}</small>
-      <button onClick={p.onViews} aria-pressed={p.handleViews}>{t('绘图与个人资料选项','Drawing & personal context')}</button>
+      {!p.compact&&<small>{t('多智能体 · 待开发','Multi-agent · Planned')}</small>}
+      </>}
+      {(!p.compact||mode==='tools')&&<button onClick={()=>{if(p.compact)toggle(false);p.onViews()}} aria-pressed={p.handleViews}>{t('绘图与个人资料选项','Drawing & personal context')}</button>}
     </div>}
   </div>;
 }

@@ -15,8 +15,8 @@ const querySchema = z.object({
 }).strict().refine(value => !value.from || !value.to || value.from <= value.to, '开始日期不能晚于结束日期');
 const patchSchema = z.object({
   title: z.string().trim().min(1).max(160).refine(value => !/[\r\n\x00-\x1f\x7f]/.test(value), '标题不能包含换行或控制字符').optional(),
-  pinned: z.boolean().optional(), expectedRevision: revision,
-}).strict().refine(value => value.title !== undefined || value.pinned !== undefined, '请选择要修改的标题或置顶状态');
+  archived:z.boolean().optional(),favorite:z.boolean().optional(),pinned: z.boolean().optional(), expectedRevision: revision,
+}).strict().refine(value => value.archived!==undefined||value.favorite!==undefined||value.title !== undefined || value.pinned !== undefined, '请选择要修改的标题或置顶状态');
 const deleteSchema = z.object({ expectedRevision: revision, expectedUpdatedAt: z.number().int().positive(), expectedMessageCount: revision }).strict();
 
 export function attachSessionRoutes(app: Application, store: Store) {
@@ -63,6 +63,8 @@ export function attachSessionRoutes(app: Application, store: Store) {
     if (!session) { response.status(404).json({ error: '分析记录不存在，可能已被删除。' }); return; }
     if ((session.metadataRevision ?? 0) !== input.expectedRevision) { response.status(409).json({ error: '标题或置顶状态已在其他页面修改，请刷新列表后重试。' }); return; }
     if (input.title !== undefined) session.title = input.title;
+    if(input.archived!==undefined)session.archived=input.archived;
+    if(input.favorite!==undefined)session.favorite=input.favorite;
     if (input.pinned !== undefined) session.pinnedAt = input.pinned ? session.pinnedAt || Math.floor(Date.now() / 1000) : null;
     session.metadataRevision = (session.metadataRevision ?? 0) + 1;
     store.save(); response.json(summarizeSession(session));

@@ -14,6 +14,8 @@ export class StudyTrace {
   private value:Snapshot={};
   private listeners=new Set<()=>void>();
   private frame=0;
+  tools: {label:string;source:string;ms:number;state:string;params?:string;result?:string;at?:number;reused?:boolean}[]=[];
+  updateTools(tools:StudyTrace['tools']){this.tools=tools;this.value={...this.value};for(const fn of this.listeners)fn()}
   expanded=false;
   session?:string;
   read=()=>this.value;

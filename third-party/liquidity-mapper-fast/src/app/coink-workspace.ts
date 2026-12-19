@@ -1,3 +1,4 @@
+import { historyHint } from './coink-history-status.ts';
 import {DrawingLayer} from './coink-drawings.ts';
 import {switchLanguage} from './i18n-load.ts';
 import { THEMES, THEME_OPTIONS, isLightTheme, type Theme } from '../../../order-flow-screener/lib/theme.ts';
@@ -117,7 +118,7 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
       const short=!s.replay&&s.marketId&&(!same||s.candles.length<2||(fresh&&!ready));
       reference.hidden=!fallback&&!short;
       reference.textContent=fallback?(language()==='zh'?'参考 K 线：':'Reference candles: ')+s.seriesInstrument:
-        short?(language()==='zh'?'本所历史 K 线待补':'Awaiting market history'):'';
+        short?historyHint(s.marketId,language()==='zh')||(language()==='zh'?'本所历史 K 线待补':'Awaiting market history'):'';
       reference.title=language()==='zh'?'当前市场的历史数据不齐，参考 K 线不用于本所统计。':'History incomplete. Reference candles are excluded from this market’s statistics.';
     }
     const delay=document.getElementById('coink-delay');
@@ -259,6 +260,8 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
     } else if (action==='heat') {
       heat.heatVisible=!!enabled;
       heat.invalidate();
+    } else if(action==='backup'||action==='screenshot') {
+      toolbar?.dispatchEvent(new Event('coink:'+action));
     } else if (action==='timeframe') {
       if(!store.state.replay&&Object.hasOwn(TIMEFRAMES,e.data.interval))store.set({timeframe:e.data.interval});
     } else if (action==='lines') {

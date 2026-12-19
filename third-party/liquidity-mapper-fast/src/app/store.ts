@@ -376,7 +376,8 @@ export const LAYOUT_KEYS = ['timeframe', 'layer', 'show', 'cvd', 'flowView', 'tr
 export type Settings = Pick<AppState, (typeof LAYOUT_KEYS)[number]>;
 
 /** The timeframes (hub.ts TIMEFRAMES; a test keeps the two the same). */
-export const TIMEFRAME_IDS: readonly string[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+import {TIMEFRAMES} from '../shared/series.ts';
+export const TIMEFRAME_IDS: readonly string[] = Object.keys(TIMEFRAMES);
 const HEAT_DEFAULTS: AppState['heat'] = { style: 'size', auto: true, contrast: 50, smooth: 'auto', scale: 'apart', lit: HEAT_LIT.default };
 
 /** A flat settings object from storage or a file: each field the defaults have, kept when it has the default's type (a number must be finite). */

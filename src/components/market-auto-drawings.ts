@@ -28,7 +28,7 @@ export function autoDrawingObservation(context?: ChartExportContext) {
 
 const beyond = (close: number, price: number, direction: 1 | -1, tolerance: number) => direction * (close - price) < -tolerance;
 
-export function marketAutoDrawings(candles: Candle[], interval: Interval, capturedAt: number): AutoDrawing[] {
+export function marketAutoDrawings(candles: Candle[], interval: import('../../shared/market-intervals').CandleInterval, capturedAt: number): AutoDrawing[] {
   if (!Number.isFinite(capturedAt) || capturedAt <= 0) return [];
   const byTime = new Map<number, Candle>();
   for (const candle of candles) {

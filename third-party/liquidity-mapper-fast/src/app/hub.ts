@@ -57,7 +57,8 @@ const SPANS = 64;
 /** The candle histories' requests: a queue per exchange host, which waits after a venue says it was asked too often (`pacedFetcher`). */
 const historyGet = pacedFetcher(webGet);
 
-export const TIMEFRAMES: Readonly<Record<string, number>> = { '1m': 60_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000, '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000 };
+import {TIMEFRAMES} from '../shared/series.ts';
+export {TIMEFRAMES};
 const MINUTE = 60_000;
 /** The most absorption groups one question asks of each instrument (the largest). */
 const ABSORPTION_PER_INSTRUMENT = 4_000;

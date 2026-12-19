@@ -7,7 +7,7 @@ import { getScopedItem, setScopedItem, requestWorkspaceId } from '../storage';
 import { TERMINAL_CHANNEL, type TerminalFrame, type TerminalEvents } from '../../shared/terminal-feed';
 import { marketAutoDrawings } from './market-auto-drawings';
 import type { Market } from '../api';
-import {MARKET_INTERVALS} from '../../shared/market-intervals';
+import {chartInterval} from '../../shared/market-intervals';
 import './OrderFlowTerminal.css';
 
 function HistorySwitch({remote, choose}:{remote:boolean;choose:(v:boolean)=>void}) {
@@ -118,7 +118,7 @@ export default function LiquidityMap({initial,theme,auto,market,frame,onFrame,se
   useEffect(()=>sendRef.current('compare',{enabled:compare}),[compare,sendRef]);
   useEffect(()=>{
     if(!frame?.id)return;
-    const interval=MARKET_INTERVALS.find(i=>i===frame.interval);
+    const interval=chartInterval(frame.interval);
     const own=frame.id===frame.instrument&&interval===frame.seriesInterval&&frame.connected&&!frame.replay&&Math.abs(Date.now()-frame.observed)<12000;
     const bars=market?.candles??(auto&&own?frame.rows.map(([ms,open,high,low,close,volume])=>({time:ms/1000,open,high,low,close,volume})):[]);
     const lines=auto&&own&&interval&&bars.length?marketAutoDrawings(bars,interval,frame.observed/1000):[];

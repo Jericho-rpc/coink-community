@@ -7,6 +7,7 @@ export function Modal({title,children,onClose,wide=false}:{title:string;children
   const restoreFocus=useRef(typeof document==='undefined'?null:document.activeElement as HTMLElement|null);
   useEffect(()=>{
     const element=dialog.current!,previous=restoreFocus.current,overflow=document.body.style.overflow;
+    const website=typeof __COINK_BUILD_EDITION__!=='undefined' && __COINK_BUILD_EDITION__==='commercial' && !!element.closest('.app17');
     document.body.style.overflow='hidden';
     const topmost=()=>Array.from(document.querySelectorAll('[aria-modal="true"]')).at(-1)===element;
     const controls=()=>Array.from(element.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])')).filter(item=>item.tabIndex>=0&&item.getClientRects().length>0);
@@ -18,7 +19,22 @@ export function Modal({title,children,onClose,wide=false}:{title:string;children
     const frame=requestAnimationFrame(focus);
     const keydown=(event:KeyboardEvent)=>{
       if(!topmost())return;
-      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close.current();}
+      if(website && (event.defaultPrevented || event.isComposing))return;
+      if(event.key==='Escape'){
+        event.preventDefault();
+        if(website){
+          event.stopImmediatePropagation();
+          if(event.repeat)return;
+          const menu=element.querySelectorAll<HTMLDetailsElement>('details[open]:focus-within');
+          const current=menu.item(menu.length-1);
+          if(current){
+            current.open=false;
+            current.querySelector('summary')?.focus();
+            return;
+          }
+        }else event.stopPropagation();
+        close.current();
+      }
       if(event.key==='Tab'){
         const items=controls(),first=items[0],last=items.at(-1);
         if(!first){event.preventDefault();element.focus();}
@@ -28,7 +44,13 @@ export function Modal({title,children,onClose,wide=false}:{title:string;children
     };
     const focusin=()=>{if(topmost()&&!element.contains(document.activeElement))focus()};
     document.addEventListener('keydown',keydown);document.addEventListener('focusin',focusin);
-    return()=>{cancelAnimationFrame(frame);document.removeEventListener('keydown',keydown);document.removeEventListener('focusin',focusin);document.body.style.overflow=overflow;if(previous?.isConnected)previous.focus()};
+    return()=>{cancelAnimationFrame(frame);document.removeEventListener('keydown',keydown);document.removeEventListener('focusin',focusin);document.body.style.overflow=overflow;
+      if(!website){if(previous?.isConnected)previous.focus();return;}
+      const parent=Array.from(document.querySelectorAll<HTMLElement>('[aria-modal=true]')).at(-1);
+      const target=previous?.isConnected && previous.offsetWidth && previous!==document.body
+        ? previous : parent?.querySelector('button') ?? document.querySelector<HTMLElement>('.d17-link[data-current=true] a');
+      target?.focus({preventScroll:true});
+    };
   },[]);
   return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><section ref={dialog} tabIndex={-1} className={'modal '+(wide?'modal-wide':'')} role="dialog" aria-modal="true" aria-label={title}><header><h2>{title}</h2><button className="icon-btn" title={t('关闭','Close')} aria-label={t('关闭','Close')} onClick={onClose}><X size={18}/></button></header>{children}</section></div>;
 }

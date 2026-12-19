@@ -1,0 +1,2083 @@
+#root .app17 {
+  --bar: 52px;
+  font-family: Geist, 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#root .app17 .d17-top {
+  background: var(--ui-top);
+  padding-inline: 20px;
+  gap: 4px;
+  font-size: 13px;
+}
+#root .app17 .d17-logo {
+  letter-spacing: 0.3px;
+  font-size: 19px;
+  font-weight: 700;
+  margin-right: 20px;
+}
+#root .app17 .d17-top nav {
+  gap: clamp(6px, 1vw, 20px);
+}
+#root .app17 .d17-link {
+  font-weight: 500;
+  font-size: 14px;
+}
+#root .app17 .d17-link[data-current='true'] {
+  font-weight: 600;
+}
+#root .app17 .d17-link[data-current='true']:after {
+  background: var(--ui-accent);
+  pointer-events: none;
+}
+#root .app17 .d17-link summary {
+  padding: 0 5px;
+  height: 36px;
+  color: var(--dim);
+}
+#root .app17 .d17-link [open] summary svg {
+  transform: rotate(180deg);
+}
+#root .app17 .d17-top form input {
+  font-size: 13px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: var(--line);
+  width: 100%;
+}
+#root .app17 .d17-top form {
+  margin-right: 10px;
+}
+#root .app17 .d17-top .d17-pop {
+  position: fixed;
+  right: auto;
+  max-width: calc(100vw - 12px);
+  overscroll-behavior: contain;
+  white-space: normal;
+}
+#root .app17 .d17-pane > header {
+  height: 42px;
+}
+#root .app17 .d17-pane.full > header strong {
+  font-size: 16px;
+}
+#root .app17 .d17-pane > header button {
+  min-width: 32px;
+  min-height: 32px;
+}
+#root .app17 .d17-pane > .grip {
+  border-width: 2px;
+  border-radius: 0 0 4px 0;
+  bottom: 3px;
+  right: 3px;
+  opacity: 0.7;
+}
+#root
+  .app17
+  :is(.d17-top, .d17-pane, .modal, .management-page)
+  :is(button, summary, a, input, select, textarea) {
+  transition:
+    color 0.12s,
+    background-color 0.12s,
+    border-color 0.12s;
+  touch-action: manipulation;
+}
+#root .app17 :is(.d17-top, .d17-pane, .modal, .management-page) :is(button, summary, a):active:not(:disabled) {
+  background: var(--pick);
+  color: var(--ui-accent);
+}
+#root
+  .app17
+  :is(.d17-top, .d17-pane, .modal, .management-page)
+  :is(button, a, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+#root .app17 :is(.d17-top, .d17-pane, .modal, .management-page) button:disabled {
+  cursor: not-allowed;
+  opacity: 0.56;
+}
+#root .app17 :is(.d17-top, .d17-pane, .modal, .management-page) [aria-busy='true'] {
+  cursor: progress;
+}
+#root .app17 :is(.d17-top, .d17-pane, .modal, .management-page) svg.lucide {
+  stroke-width: 1.75;
+}
+#root .app17 .d17-top details[open] > summary {
+  color: var(--ui-accent);
+  background: var(--ui-select);
+}
+@media (max-width: 1100px) {
+  #root .app17 .d17-top {
+    padding-inline: 8px;
+  }
+  #root .app17 .d17-logo {
+    margin-right: 4px;
+    font-size: 16px;
+  }
+  #root .app17 .d17-top nav {
+    gap: 4px;
+  }
+  #root .app17 .d17-link {
+    font-size: 13px;
+  }
+}
+@media (max-width: 768px) {
+  #root .app17 {
+    --bar: 88px;
+  }
+  #root .app17 .d17-top {
+    gap: 0;
+    padding-inline: 8px;
+  }
+  #root .app17 .d17-logo {
+    margin-right: auto;
+    font-size: 15px;
+    gap: 4px;
+    height: 44px;
+  }
+  #root .app17 .d17-top nav {
+    justify-content: space-between;
+    gap: 0;
+  }
+  #root .app17 .d17-link summary {
+    height: 44px;
+    width: 30px;
+  }
+  #root .app17 .d17-top > details > summary,
+  #root .app17 .d17-top > button,
+  #root .app17 .d17-pane > header button {
+    min-width: 40px;
+    min-height: 42px;
+  }
+  #root .app17 .d17-top .d17-pop > * {
+    min-height: 44px;
+  }
+  #root .app17 .d17-pane.d17-ai.minimized {
+    height: 44px !important;
+    max-width: none;
+  }
+  #root .app17 .d17-pane > header {
+    gap: 0;
+    padding-inline: 12px 4px;
+    height: 44px;
+  }
+}
+@media (max-width: 389px) {
+  #root .app17 .d17-top {
+    padding-inline: 4px;
+  }
+  #root .app17 .d17-link {
+    font-size: 12px;
+  }
+  #root .app17 .d17-link summary {
+    width: 24px;
+    padding: 0;
+  }
+  #root .app17 .d17-link > a {
+    padding-left: 1px;
+  }
+  #root .app17 .d17-top > details > summary,
+  #root .app17 .d17-top > button {
+    min-width: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .app17 :is(.d17-top, .d17-pane, .modal, .management-page) * {
+    transition: none !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Directory and endpoint inspector */
+#root .app17 .d17-data.full > header {
+  position: absolute;
+  right: 4px;
+  top: 0;
+  z-index: 3;
+  height: 44px;
+  background: var(--paper);
+  border: 0;
+  padding: 0 5px;
+}
+#root .app17 .d17-data.full > header strong {
+  display: none;
+}
+#root .app17 .d17-data.full .marketNav171 {
+  margin-right: 148px;
+}
+#root .app17 .marketNav171 {
+  overflow: auto;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+  flex: none;
+  height: 44px;
+  scrollbar-width: thin;
+}
+#root .app17 .marketNav171 button {
+  flex: none;
+}
+#root .app17 .market2 {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(184px, 14.5%, 252px) minmax(0, 1fr);
+  grid-template-rows: 100%;
+  border-top: var(--line);
+}
+#root .app17 .market2[data-detail='true'] {
+  grid-template-columns: clamp(184px, 14.5%, 252px) minmax(0, 1fr) clamp(392px, 36%, 680px);
+}
+#root .app17 .market2 :is(nav, .rows2, .inside2),
+#root .app17 .receipt2 {
+  overflow: auto;
+  min-width: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+#root .app17 .market2 nav {
+  padding: 12px 9px;
+  background: var(--ui-top);
+  border-right: var(--line);
+}
+#root .app17 .market2 nav button {
+  width: 100%;
+  justify-content: start;
+  padding: 7px 9px;
+  gap: 9px;
+  min-height: 35px;
+  text-align: left;
+  white-space: normal;
+  font-weight: 500;
+}
+#root .app17 .market2 nav h3 {
+  color: var(--dim);
+  border-top: var(--line);
+  padding: 12px 9px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  margin: 13px 0 0;
+}
+#root .app17 .market2 small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dim);
+  font-weight: 400;
+}
+#root .app17 .market2 nav small {
+  margin-left: auto;
+  flex: none;
+  white-space: nowrap;
+}
+#root .app17 .market2 nav button[aria-pressed='true'] small {
+  color: inherit;
+}
+#root .app17 :is(.listing2, .inspector2, .compare2) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+#root .app17 .market2 :is(.bar2, .chips2, footer, .inspector2 > header, .brand2, .inside2 h3),
+#root .app17 .compare2 > .dm-inline {
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  gap: 8px;
+  flex: none;
+  min-width: 0;
+}
+#root .app17 .market2 .bar2 {
+  flex-wrap: wrap;
+  border-bottom: var(--line);
+}
+#root .app17 .market2 .bar2 :is(select, input, button) {
+  border: var(--line);
+  height: 34px;
+  min-width: 0;
+  width: auto;
+  padding: 5px 9px;
+  font-size: 13px;
+}
+#root .app17 .market2 .bar2 select {
+  max-width: clamp(108px, 10cqw, 220px);
+}
+#root .app17 .market2 .bar2 label {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: 1 1 145px;
+  min-width: 0;
+  margin: 0;
+}
+#root .app17 .market2 .bar2 label svg {
+  position: absolute;
+  left: 10px;
+  color: var(--dim);
+  pointer-events: none;
+}
+#root .app17 .market2 .bar2 label input {
+  width: 100%;
+  padding-left: 33px;
+}
+#root .app17 .market2 .chips2 {
+  padding-block: 5px;
+  overflow: auto;
+  white-space: nowrap;
+}
+#root .app17 .chips2 button {
+  background: var(--tile);
+  font-size: 12px;
+  min-height: 28px;
+  padding: 4px 8px;
+}
+#root .app17 .rows2 {
+  flex: 1;
+  scrollbar-gutter: stable;
+  scroll-padding-top: 36px;
+  container-type: inline-size;
+}
+#root .app17 .rows2 summary {
+  padding: 8px 16px;
+  cursor: pointer;
+  color: var(--dim);
+}
+#root .app17 .market2 footer {
+  margin-top: auto;
+  border-top: var(--line);
+  font-size: 12px;
+  min-height: 44px;
+  padding-block: 5px;
+  gap: 6px;
+  white-space: nowrap;
+}
+#root .app17 .listing2 footer span {
+  margin-right: auto;
+}
+#root .app17 .listing2 footer select {
+  max-width: 95px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+}
+#root .app17 .listing2 footer button {
+  padding: 4px;
+  min-width: 30px;
+}
+#root .app17 .inspector2 {
+  border-left: var(--line);
+  background: var(--ui-top);
+}
+#root .app17 .market2 .inspector2 > header {
+  justify-content: space-between;
+  border-bottom: var(--line);
+  min-height: 44px;
+  padding-block: 4px;
+}
+#root .app17 .inside2 {
+  padding: 16px 18px;
+  flex: 1;
+}
+#root .app17 .market2 .profile3 .brand2 {
+  padding: 0;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+#root .app17 .brand2 h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 3px;
+  line-height: 1.45;
+}
+#root .app17 .brand2 a {
+  color: var(--dim);
+  font-size: 12px;
+}
+#root .app17 :is(.inside2, .receipt2) > dl {
+  margin: 10px 0;
+}
+#root .app17 :is(.inside2, .receipt2) > dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 7px 0;
+}
+#root .app17 :is(.inside2, .receipt2) dt {
+  color: var(--dim);
+  flex: none;
+}
+#root .app17 :is(.inside2, .receipt2) dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+#root .app17 .market2 .inside2 h3 {
+  font-size: 14px;
+  font-weight: 600;
+  border-top: var(--line);
+  margin: 16px 0 10px;
+  padding: 13px 0 0;
+  justify-content: space-between;
+}
+#root .app17 .inside2 p {
+  margin: 8px 0;
+  color: var(--dim);
+  line-height: 1.65;
+}
+#root .app17 .inside2 form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(164px, 100%), 1fr));
+  gap: 10px;
+}
+#root .app17 .inside2 form label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+#root .app17 .inside2 form label small {
+  color: var(--ink);
+  font-weight: 500;
+}
+#root .app17 .inside2 form input {
+  background: var(--paper);
+  width: 100%;
+  height: 35px;
+  padding: 5px 9px;
+}
+#root .app17 .inside2 :is(.technical2, .received2, .buy17) {
+  margin-top: 14px;
+  width: 100%;
+  border: var(--line);
+  padding: 10px;
+  border-radius: 4px;
+}
+#root .app17 .inside2 .detail171 {
+  padding: 12px 0;
+  border: 0;
+}
+#root .app17 .inside2 .detailGrid171 {
+  grid-template-columns: 1fr;
+}
+#root .app17 .inside2 .buy17 {
+  display: block;
+  background: var(--ui-select);
+  overflow-wrap: anywhere;
+}
+#root .app17 .inside2 .buy17 button {
+  margin-top: 10px;
+  background: var(--paper);
+  border: var(--line);
+}
+#root .app17 .inspector2 footer button {
+  border: var(--line);
+  min-height: 36px;
+}
+#root .app17 .inspector2 footer .do171 {
+  flex: 1;
+  color: var(--paper);
+  background: var(--ink);
+  font-weight: 600;
+}
+#root .app17 .inspector2 footer .do171:hover {
+  background: var(--ui-accent);
+}
+#root .app17 .market2 .return2,
+#root .app17 .swap2 {
+  display: none;
+}
+#root .app17 .none2 {
+  padding: 24px;
+  text-align: center;
+  color: var(--dim);
+}
+#root .app17 .pair2 {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: var(--line);
+}
+#root .app17 .receipt2 {
+  flex: 1;
+  padding: 16px 20px;
+  min-width: 0;
+}
+#root .app17 .receipt2 + .receipt2 {
+  border-left: var(--line);
+}
+#root .app17 .receipt2 h3 {
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+#root .app17 .receipt2 .dm-result {
+  overflow: auto;
+  max-height: 65dvh;
+  overscroll-behavior: contain;
+}
+#root .app17 .receipt2 .dm-result th {
+  position: sticky;
+  top: 0;
+  background: var(--tile);
+  z-index: 1;
+}
+#root .app17 .receipt2 .dm-result tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--tile);
+}
+#root .app17 .receipt2 .dm-result :is(th, td) {
+  min-width: 112px;
+  max-width: 360px;
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: var(--line);
+  font-size: 13px;
+}
+#root .app17 .receipt2 pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#root .app17 .compare2 select {
+  max-width: 100%;
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+@container (max-width:1100px) {
+  #root .app17 .market2,
+  #root .app17 .market2[data-detail='true'] {
+    grid-template-columns: 200px minmax(0, 1fr);
+    position: relative;
+  }
+  #root .app17 .market2 .inspector2 {
+    display: none;
+  }
+  #root .app17 .market2[data-step='detail'] .inspector2 {
+    display: flex;
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(520px, 64%);
+    z-index: 4;
+    box-shadow: -8px 0 22px #0002;
+  }
+}
+@container (max-width:768px) {
+  #root .app17 .market2,
+  #root .app17 .market2[data-detail='true'] {
+    grid-template-columns: 100%;
+  }
+  #root .app17 .market2 nav {
+    display: none;
+  }
+  #root .app17 .market2[data-step='filter'] nav {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+  }
+  #root .app17 .market2 .return2 {
+    display: flex;
+  }
+  #root .app17 .market2 nav .return2 {
+    position: sticky;
+    bottom: 0;
+    background: var(--ink);
+    color: var(--paper);
+    justify-content: center;
+  }
+  #root .app17 .market2[data-step='detail'] .inspector2 {
+    width: 100%;
+  }
+  #root .app17 .market2 .bar2 {
+    padding: 7px 9px;
+    gap: 5px;
+  }
+  #root .app17 .market2 .bar2 label {
+    flex-basis: calc(100% - 50px);
+  }
+  #root .app17 .market2 .bar2 select {
+    flex: 1;
+    max-width: 100%;
+  }
+  #root .app17 .market2 footer {
+    gap: 3px;
+    padding-inline: 6px;
+  }
+  #root .app17 .market2 footer select {
+    max-width: 74px;
+    padding: 3px;
+  }
+  #root .app17 .market2 :is(nav, footer) button {
+    min-height: 40px;
+  }
+  #root .app17 .swap2 {
+    display: flex;
+    gap: 4px;
+  }
+  #root .app17 .swap2 button {
+    flex: 1;
+    white-space: normal;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #root .app17 .pair2[data-side='0'] .receipt2:nth-child(2),
+  #root .app17 .pair2[data-side='1'] .receipt2:first-child:not(:only-child) {
+    display: none;
+  }
+}
+@media (max-width: 768px) {
+  #root .app17 .d17-data.full .marketNav171 {
+    margin-right: 50px;
+  }
+}
+/* News, reading and research */
+#root .app17 .d17-news.full > header {
+  position: absolute;
+  inset: 0 4px auto auto;
+  z-index: 3;
+  background: transparent;
+  height: 52px;
+  border: 0;
+  padding: 0 6px;
+}
+#root .app17 .d17-news.full > header strong {
+  display: none;
+}
+#root .app17 .d17-news.full .n17 > .line17:first-child {
+  padding: 9px 162px 9px var(--ui-pad);
+  min-height: 52px;
+}
+#root .app17 .n17grid header {
+  min-height: 44px;
+  padding-block: 5px;
+}
+#root .app17 .n17grid header button {
+  min-width: 34px;
+  height: 34px;
+}
+#root .app17 .n17grid article :is(p, h3),
+#root .wire-story :is(p, h1, blockquote, .wire-update) {
+  word-break: normal;
+  display: block;
+  white-space: pre-wrap;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+  text-overflow: clip;
+  max-height: none;
+}
+#root .app17 .n17grid article p small {
+  display: inline;
+}
+#root .app17 .n17grid article details summary {
+  font-weight: 400;
+  color: var(--dim);
+  font-size: 12px;
+  margin: 3px 0;
+  width: fit-content;
+}
+#root .app17 .n17grid article details summary:after {
+  content: '⌄';
+  margin-left: 6px;
+}
+#root .app17 .n17grid article details[open] summary:after {
+  content: '⌃';
+}
+#root .app17 .n17grid article > small {
+  color: var(--dim);
+  text-wrap: pretty;
+}
+#root .app17 .n17grid article > small span {
+  white-space: nowrap;
+}
+#root .app17 .n17grid article[data-read='false'] time {
+  color: var(--ui-accent);
+  font-weight: 550;
+}
+#root .app17 .n17grid article .line17 {
+  gap: 2px;
+  align-items: center;
+}
+#root .app17 .n17grid article .line17 a {
+  margin-right: 6px;
+  line-height: 32px;
+}
+#root .app17 .n17grid article .line17 button {
+  min-width: 32px;
+  padding-inline: 5px;
+}
+#root .app17 .n17grid article .line17 button:last-child {
+  font-weight: 500;
+  gap: 4px;
+}
+#root .app17 .n17grid article .line17 :is(button, a):hover {
+  color: var(--ui-accent);
+}
+#root .app17 .n17.single article {
+  max-width: 960px;
+  margin: auto;
+}
+#root .app17 .n17.single .n17grid header {
+  justify-content: space-between;
+  padding-inline: max(14px, calc((100% - 920px) / 2));
+}
+#root .wire-story {
+  font-size: 14px;
+  line-height: 1.7;
+  overscroll-behavior: contain;
+}
+#root .wire-story h1 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+#root .wire-story summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+#root .wire-story .wire-update {
+  width: 100%;
+  padding: 12px;
+  line-height: 1.6;
+}
+#root .app17 .d17-top .wallet2 {
+  border: var(--line);
+  background: var(--tile);
+  border-radius: 4px;
+  font-weight: 500;
+  margin: 0 5px;
+  font-size: 13px;
+}
+#root .app17 .d17-top .wallet2:hover {
+  background: var(--pick);
+  border-color: var(--ui-accent);
+}
+#root .app17 .d17-chat > aside {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: clamp(212px, 18cqw, 296px);
+  overscroll-behavior: contain;
+}
+#root .app17 .d17-chat > aside button {
+  flex: none;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#root .app17 .d17-chat > aside button:last-child {
+  margin-top: auto;
+  border-top: var(--line);
+}
+#root .app17 .d17-chat > aside input {
+  width: 100%;
+  height: 34px;
+  min-height: 34px;
+  border: var(--line);
+  padding: 6px 10px;
+  background: var(--paper);
+  margin-top: 7px;
+}
+#root .app17 .d17-chat > aside b {
+  margin: 12px 9px 4px;
+}
+#root .app17 .d17-chat .d17-host,
+#root .app17 .d17-chat .d17-host > .assistant-panel {
+  max-width: 1120px !important;
+  background: var(--paper);
+}
+#root .app17 .d17-host .assistant-header {
+  height: 44px;
+  border-bottom: var(--line);
+  flex: none;
+  padding-inline: 16px;
+}
+#root .app17 .d17-host .assistant-header > .icon-btn {
+  display: none;
+}
+#root .app17 .d17-host :is(.composer-area, .chat-scroll, .study-source, .study-controls) {
+  padding-inline: clamp(12px, 3cqw, 32px);
+}
+#root .app17 .d17-host .chat-scroll {
+  overscroll-behavior: contain;
+  scroll-padding: 20px;
+}
+#root .app17 .d17-host .chat-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 16px 0;
+}
+#root .app17 .d17-host .suggestions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  width: 100%;
+  gap: 8px;
+  max-width: none;
+}
+#root .app17 .d17-host .suggestions button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: var(--line);
+  border-radius: 5px;
+  background: var(--ui-top);
+  font-size: 13px;
+}
+#root .app17 .d17-host .suggestions button span {
+  flex: 1;
+  text-align: left;
+}
+#root .app17 .d17-host .suggestions button:hover {
+  background: var(--ui-select);
+}
+#root .app17 .d17-host .markdown {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  max-width: 84ch;
+}
+#root .app17 .d17-host .markdown :is(h1, h2, h3, h4) {
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 18px 0 7px;
+  font-weight: 600;
+}
+#root .app17 .d17-host .markdown :is(p, ul, ol) {
+  margin: 8px 0;
+}
+#root .app17 .d17-host .markdown table {
+  display: block;
+  overflow: auto;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  overscroll-behavior-inline: contain;
+}
+#root .app17 .d17-host .markdown :is(th, td) {
+  padding: 7px 10px;
+  min-width: 96px;
+  border-bottom: var(--line);
+}
+#root .app17 .d17-host :is(.agent-foot, .agent-evidence, .quote-invitation, .analysis-recovery) {
+  border: var(--line);
+  border-radius: 5px;
+  padding: 10px 12px;
+  background: var(--ui-top);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-block: 10px;
+  overflow-wrap: anywhere;
+}
+#root .app17 .d17-host .agent-evidence > details {
+  padding: 8px 0;
+  border: 0;
+  border-bottom: var(--line);
+  background: none;
+}
+#root .app17 .d17-host .agent-evidence > details:last-child {
+  border: 0;
+}
+#root .app17 .d17-host summary {
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 13px;
+}
+#root .app17 .d17-host :is(.agent-evidence, .agent-foot) pre {
+  max-height: 300px;
+  overflow: auto;
+  background: var(--paper);
+  font-size: 12px;
+}
+#root .app17 .d17-host .quote-invitation {
+  border-inline-start: 3px solid var(--ui-accent);
+  padding: 14px 16px;
+}
+#root .app17 .d17-host .quote-invitation small {
+  display: block;
+  margin-block: 5px;
+}
+#root .app17 .d17-host .quote-invitation button {
+  padding: 7px 12px;
+  border-radius: 4px;
+  min-height: 34px;
+}
+#root .app17 .d17-host .composer {
+  border: 1px solid var(--outline);
+  border-radius: 7px;
+  padding: 10px 12px;
+  background: var(--ui-top);
+  box-shadow: none;
+}
+#root .app17 .d17-host .composer:focus-within {
+  border-color: var(--ui-accent);
+}
+#root .app17 .d17-host .composer textarea {
+  outline: none;
+  line-height: 1.6;
+  min-height: 64px;
+  max-height: 24dvh;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+}
+#root .app17 .d17-host .composer-bottom {
+  gap: 7px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+#root .app17 .d17-host .composer-bottom button {
+  height: 34px;
+  width: 34px;
+  border-radius: 5px;
+}
+#root .app17 .d17-host .model-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+#root .app17 .d17-host .composer-disclaimer:empty {
+  display: none;
+}
+@container (max-width:780px) {
+  #root .app17 .d17-chat > aside {
+    display: none;
+  }
+  #root .app17 .d17-host .assistant-header > .icon-btn {
+    display: inline-flex;
+  }
+  #root .app17 .d17-host .composer textarea {
+    min-height: 44px;
+  }
+  #root .app17 .d17-host .composer-bottom button {
+    width: 40px;
+    height: 40px;
+  }
+  #root .app17 .n17grid article .line17 button {
+    min-height: 40px;
+    min-width: 38px;
+  }
+  #root .app17 .n17 > .n17tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  #root .app17 .n17 > .n17tabs button {
+    flex: 1;
+    min-width: 0;
+    white-space: normal;
+    padding-inline: 4px;
+    min-height: 40px;
+  }
+}
+@container (max-width:420px) {
+  #root .app17 .n17grid article .line17 {
+    gap: 0;
+    justify-content: space-between;
+  }
+  #root .app17 .n17grid article .line17 a {
+    font-size: 12px;
+    margin-right: 0;
+  }
+  #root .app17 .n17grid article .line17 button {
+    min-width: 36px;
+    padding-inline: 3px;
+  }
+  #root .app17 .n17grid article .line17 button:last-child {
+    margin-left: 0;
+  }
+}
+@media (max-width: 768px) {
+  #root .app17 .d17-news.full .n17 > .line17:first-child {
+    padding-right: 54px;
+    flex-wrap: nowrap;
+  }
+  #root .app17 .n17 > .line17:first-child input {
+    min-width: 0;
+    width: 0;
+  }
+  #root .app17 .d17-top .wallet2 {
+    margin: 0 2px;
+    background: none;
+    border: 0;
+  }
+  #root .app17 .d17-host .composer textarea {
+    font-size: 16px;
+  }
+  #root .app17 .d17-host .composer-area {
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
+  }
+}
+/* Account and personal workspace */
+#root .co-auth,
+#root .co-profile,
+#root .app17 .secondary-main {
+  font-family: Geist, 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#root .co-auth .co-auth-card {
+  border-radius: 7px;
+  box-shadow: none;
+  padding: clamp(20px, 2.6vw, 36px);
+  font-size: 13px;
+  line-height: 1.6;
+  max-width: 420px;
+}
+#root .co-auth .co-auth-card h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 14px 0 6px;
+}
+#root .co-auth .co-auth-card :is(input, button, select, textarea) {
+  border-radius: 5px;
+  font-size: 14px;
+  min-height: 36px;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s;
+}
+#root .co-auth .co-auth-card :is(input, button):focus-visible {
+  outline-offset: 1px;
+  outline-width: 1px;
+  box-shadow: none;
+}
+#root .co-auth .co-auth-card :is(.co-auth-error, .co-auth-warning) {
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 10px 12px;
+}
+#root .app17 .modal {
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#root .app17 .modal > header {
+  padding: 11px 16px;
+  border-bottom: var(--line);
+}
+#root .app17 :is(.modal, .secondary-main, .settings-hub) h2 {
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+#root .app17 :is(.modal, .secondary-main, .settings-hub) h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+#root .app17 :is(.modal, .secondary-main, .settings-hub) :is(input, select, textarea, .button) {
+  font-size: 13px;
+  border-radius: 5px;
+}
+#root
+  .app17
+  :is(.modal, .secondary-main, .settings-hub)
+  :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, .button) {
+  min-height: 34px;
+}
+#root .app17 :is(.modal, .secondary-main, .settings-hub) :is(th, td) {
+  font-size: 13px;
+  text-align: start;
+  padding: 9px 12px;
+  border-bottom: var(--line);
+  font-variant-numeric: tabular-nums;
+}
+#root .app17 :is(.modal, .secondary-main, .settings-hub) th {
+  background: var(--tile);
+  font-size: 12px;
+  font-weight: 500;
+}
+#root .app17 :is(.modal, .secondary-main, .settings-hub) :is(.empty, .form-error, [role='alert']) {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#root .app17 .co-profile-section {
+  padding-block: 14px;
+  border-bottom: var(--line);
+}
+#root .app17 .co-profile-section :is(label, small, p) {
+  line-height: 1.6;
+  font-size: 13px;
+}
+#root .app17 .d17-top .d17-pop:has(.co-account-trigger) {
+  min-width: min(278px, calc(100vw - 12px));
+}
+@media (max-width: 768px) {
+  #root .co-auth .co-auth-card {
+    padding: 16px;
+    max-width: 100%;
+  }
+  #root .co-auth .co-auth-card input {
+    font-size: 16px;
+  }
+  #root .app17 .modal {
+    width: calc(100vw - 16px);
+    max-width: 100%;
+    max-height: calc(100dvh - 16px);
+  }
+  #root .app17 .modal .button {
+    min-height: 42px;
+  }
+}
+#root .app17 .d17-pop :is(details summary, details button) {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 11px;
+  min-height: 34px;
+}
+#root .app17 .d17-pop details summary:after {
+  content: '⌄';
+  margin-left: auto;
+}
+#root .app17 .d17-pop details[open] summary:after {
+  content: '⌃';
+}
+#root .app17 .d17-pop details button {
+  padding-left: 23px;
+  color: var(--dim);
+}
+#root .app17 .d17-pop details button:hover {
+  color: var(--ink);
+}
+#root .app17 .n17grid article h3 {
+  letter-spacing: 0;
+}
+#root .app17 .n17grid article p {
+  color: color-mix(in srgb, var(--ink) 70%, var(--dim));
+}
+#root .app17 .n17grid article details summary:hover {
+  color: var(--ui-accent);
+}
+#root .app17 .n17grid article details[open] {
+  border-left: 2px solid var(--outline);
+  padding-left: 10px;
+}
+#root .app17 .n17grid .line17 a {
+  flex: none;
+}
+#root .app17 .fields2 {
+  border-top: var(--line);
+  padding: 8px 16px;
+  max-height: 32%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#root .app17 .fields2 summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+#root .app17 .fields2 table {
+  width: 100%;
+  table-layout: fixed;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+#root .app17 .fields2 :is(td, th) {
+  padding: 6px 10px;
+  border-bottom: var(--line);
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 13px;
+}
+#root .app17 .fields2 th {
+  background: var(--tile);
+  font-weight: 500;
+}
+#root .app17 .receipt2 .dm-inline {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-block: 8px;
+}
+#root .app17 .receipt2 .dm-inline :is(button, a) {
+  font-size: 13px;
+  padding: 6px 9px;
+  min-height: 32px;
+  border: var(--line);
+  border-radius: 4px;
+  white-space: normal;
+}
+#root .app17 .receipt2 .dm-result svg {
+  color: var(--ui-accent);
+  width: 100%;
+  height: auto;
+  display: block;
+}
+#root .app17 .inside2 .received2 {
+  display: grid;
+  gap: 4px;
+}
+#root .app17 .inside2 .received2 button {
+  background: var(--ui-select);
+  color: var(--ui-accent);
+}
+#root .app17 .inside2 .buy17 > button:first-of-type {
+  background: var(--ink);
+  color: var(--paper);
+}
+#root .app17 .inside2 .buy17 > button:hover {
+  border-color: var(--ui-accent);
+}
+#root .app17 .inside2 :is(.received2, .buy17) :is(small, p) {
+  font-variant-numeric: tabular-nums;
+}
+#root .app17 .m17 > article {
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+  overscroll-behavior: contain;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+#root .app17 .m17 > article > form {
+  padding: 16px 0;
+  border-top: var(--line);
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#root .app17 .m17 > article > form .setting-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#root .app17 .m17 > article > form > .line17 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#root .app17 .m17 > article > form > .line17 input {
+  width: auto;
+  flex: 1;
+  min-width: 130px;
+}
+#root .app17 .m17 > article > form > button {
+  justify-self: start;
+}
+#root .app17 .m17 > article time {
+  font-size: 12px;
+  color: var(--dim);
+}
+#root .app17 .m17 > article > p {
+  padding: 9px 0;
+  border-bottom: var(--line);
+  margin: 0;
+  line-height: 1.65;
+}
+#root .app17 .m17 > article > p button {
+  white-space: normal;
+  text-align: left;
+  font-weight: 500;
+}
+#root .app17 :is(.deep-card, .deep-job, .dev-section, .session-card, .plan-card, .preference-section) {
+  border-radius: 5px;
+  box-shadow: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+#root .app17 :is(.session-card, .plan-card, .deep-job) {
+  padding: 14px 16px;
+  border: var(--line);
+  background: var(--paper);
+  transition:
+    border-color 0.14s,
+    background-color 0.14s;
+}
+#root .app17 :is(.session-card, .plan-card, .deep-job):hover {
+  border-color: var(--border-emphasis);
+}
+#root
+  .app17
+  :is(
+    .section-toolbar,
+    .deep-tabs,
+    .deep-actions,
+    .session-actions,
+    .session-filters,
+    .filter-tabs,
+    .heading-actions,
+    .deep-report-toolbar
+  ) {
+  gap: 8px;
+  align-items: center;
+}
+#root .app17 :is(.deep-tabs, .filter-tabs, .memory-switch) {
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+#root .app17 :is(.deep-tabs, .filter-tabs, .memory-switch) button {
+  font-size: 13px;
+  line-height: 1.5;
+  border-radius: 4px;
+  padding: 6px 10px;
+  min-height: 34px;
+  white-space: nowrap;
+}
+#root .app17 :is(.deep-tabs, .filter-tabs, .memory-switch) button[aria-pressed='true'] {
+  background: var(--ui-select);
+  color: var(--ui-accent);
+}
+#root
+  .app17
+  :is(
+    .session-preview,
+    .deep-job-meta,
+    .dev-note,
+    .settings-form .note,
+    .research-search-help,
+    .memory-status
+  ) {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+#root .app17 :is(.settings-body, .preferences-form-body, .form-footer, .record-form-fields, .deep-pref-layout) {
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+#root .app17 :is(.settings-body, .record-form-fields) .field > span {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+#root .app17 .settings-form .form-footer {
+  padding: 12px 16px;
+  gap: 8px;
+  background: var(--paper);
+  border-top: var(--line);
+}
+#root .app17 :is(.deep-report-content, .deep-news-row, .news-supplied-text) {
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+#root .app17 :is(.table-wrap, .dev-table-wrap, .dev-code) {
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  max-width: 100%;
+}
+#root .app17 .dev-code {
+  font-size: 12px;
+  padding: 10px;
+  border-radius: 4px;
+}
+#root .app17 .management-page .icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+}
+@media (max-width: 768px) {
+  #root .app17 :is(.management-page, .settings-body, .record-form-fields, .m17 > article) {
+    padding: 12px;
+  }
+  #root .app17 :is(.session-cards, .plan-grid, .deep-pref-layout, .model-fields) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #root .app17 :is(.management-page, .settings-form) :is(.icon-btn, .button) {
+    min-height: 40px;
+    min-width: 40px;
+  }
+  #root .app17 :is(.session-filters, .section-toolbar, .deep-report-toolbar, .heading-actions, .form-footer) {
+    flex-wrap: wrap;
+  }
+}
+#root .co-auth .co-auth-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+#root .co-auth .co-auth-card .co-auth-step {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+#root .co-auth .co-auth-card .co-auth-subtitle {
+  margin: 4px 0 18px;
+  color: var(--text-muted);
+}
+#root .co-auth .co-auth-card button:disabled {
+  cursor: not-allowed;
+}
+#root .co-auth .co-auth-card button:not(:disabled):active {
+  transform: translateY(1px);
+}
+#root .co-auth .co-auth-card .co-auth-step button {
+  height: 32px;
+  min-height: 32px;
+  font-size: 12px;
+}
+#root:has(> .co-consent):has(> .app17) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+}
+#root:has(> .co-consent) > .app17 {
+  flex: 1;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden;
+}
+#root:has(> .co-consent) > .app17 > .main {
+  height: 100% !important;
+  min-height: 0 !important;
+}
+#root:has(> .app17) > .co-consent {
+  position: static;
+  order: 5;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: none;
+  width: 100%;
+  background: var(--surface-sidebar);
+  border: 0;
+  border-top: 1px solid var(--border);
+  padding: 3px 10px max(3px, env(safe-area-inset-bottom));
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  box-shadow: none;
+  border-radius: 0;
+  z-index: auto;
+}
+#root:has(> .app17) > .co-consent a {
+  color: var(--text-heading);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#root:has(> .app17) > .co-consent button {
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 4px;
+  border: 1px solid var(--outline);
+  padding: 4px 10px;
+  min-height: 28px;
+  background: var(--surface-soft);
+  color: var(--text-heading);
+}
+#root:has(> .app17) > .co-consent button:hover {
+  background: var(--surface-active);
+}
+@media (max-width: 768px) {
+  #root:has(> .app17) > .co-consent {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  #root:has(> .app17) > .co-consent button {
+    min-height: 38px;
+    min-width: 44px;
+    padding: 4px 7px;
+  }
+  #root .app17 .n17grid article details summary {
+    min-height: 36px;
+    line-height: 36px;
+    margin: 0;
+  }
+  #root .app17 .n17grid article .line17 {
+    margin-top: 0;
+  }
+}
+#root .app17 .citation2 {
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-left: 2px solid var(--ui-accent);
+  background: var(--tile);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#root .app17 .citation2 p {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  max-height: 20dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#root .app17 .citation2 button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: var(--line);
+  font-size: 12px;
+  margin-right: 6px;
+}
+#root .app17 .citation2 button:hover {
+  background: var(--ui-select);
+  color: var(--ui-accent);
+}
+#root .app17 .d17-host .composer-area {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 58%;
+  flex-shrink: 0;
+}
+#root .app17 .market2 .inside2 .buy17 {
+  scroll-margin: 12px;
+}
+#root .app17 .inspector2 footer .do171:disabled {
+  color: var(--dim);
+  background: var(--tile);
+  opacity: 1;
+}
+#root .app17 .d17-pane .grip {
+  z-index: 6;
+}
+#root .wire-public .wire-row > span {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  max-height: none;
+  line-height: 1.6;
+}
+#root .wire-public :is(.wire-story, .wire-list) {
+  border-radius: 5px;
+  overscroll-behavior: contain;
+}
+#root .wire-public :is(button, select, input) {
+  border-radius: 4px;
+  min-height: 32px;
+  font-size: 13px;
+}
+#root .wire-public .wire-story p {
+  max-width: 80ch;
+}
+@media (max-width: 768px) {
+  #root .wire-public :is(button, select, input) {
+    min-height: 40px;
+  }
+  #root .app17 .d17-host .composer-area {
+    max-height: 65%;
+  }
+}
+/* Keep the light palette, with more ink in the small selection labels. */
+html[data-terminal='light'] #root .app17 {
+  --ui-accent: color-mix(in srgb, var(--green) 70%, var(--ink));
+}
+/* Endpoint selection and the adjacent detail form */
+#root .app17 .row2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(86px, 0.7fr) 32px;
+  align-items: center;
+  position: relative;
+  min-height: 60px;
+  padding: 7px 10px 7px 16px;
+  gap: 10px;
+  border-bottom: 1px solid var(--ui-rule);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#root .app17 .row2:not(.heading2):hover {
+  background: var(--tile);
+}
+#root .app17 .row2[data-active='true'] {
+  background: var(--ui-select);
+  box-shadow: inset 3px 0 var(--ui-accent);
+}
+#root .app17 .row2 > span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+  color: var(--dim);
+}
+#root .app17 .row2[data-endpoint] > span:first-of-type {
+  font-weight: 500;
+  color: var(--ink);
+}
+#root .app17 .row2 strong {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+#root .app17 .row2 strong small {
+  display: inline;
+  font-size: 11px;
+}
+#root .app17 .row2 button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 0;
+  line-height: 1.5;
+  font: inherit;
+  background: transparent;
+}
+#root .app17 .row2 button.open2 {
+  display: block;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  line-height: 1.5;
+}
+#root .app17 .row2 button.open2::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+#root .app17 .row2 button.open2 b {
+  font-weight: 600;
+}
+#root .app17 .row2 button.open2 small {
+  display: block;
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#root .app17 .row2 .fav2 {
+  position: relative;
+  min-height: 32px;
+  color: var(--dim);
+}
+#root .app17 .row2 .fav2:is(:hover, [aria-pressed='true']) {
+  color: var(--ui-accent);
+}
+#root .app17 .row2.heading2 {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 36px;
+  padding-block: 2px;
+  background: var(--tile);
+  color: var(--dim);
+  font-size: 12px;
+}
+#root .app17 .row2.heading2 button {
+  justify-content: start;
+  color: inherit;
+  min-height: 30px;
+}
+#root .app17 .row2.heading2 .priceSort3 {
+  justify-content: end;
+}
+#root .app17 .market2 form input:focus {
+  border-color: var(--ui-accent);
+}
+#root .app17 .market2 .relax3 {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#root .app17 .relax3 button {
+  border: var(--line);
+  min-height: 34px;
+}
+#root .app17 .none2 h3 {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+#root .app17 .market2 .inside2 {
+  padding: 18px 20px;
+  font-size: 13px;
+}
+#root .app17 .market2 .inside2 section {
+  min-width: 0;
+}
+#root .app17 .market2 .profile3 dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 12px 0;
+}
+#root .app17 .market2 .profile3 {
+  container-type: inline-size;
+}
+@container (min-width: 410px) {
+  #root .app17 .market2 .profile3 dl:has(> div:nth-child(3):last-child) {
+    grid-template-columns: 1.15fr 1fr 1fr;
+  }
+}
+#root .app17 .market2 .profile3 dt {
+  font-size: 12px;
+}
+#root .app17 .market2 .profile3 dd {
+  text-align: left;
+  margin-top: 2px;
+}
+#root .app17 .market2 .profile3 dd small {
+  display: inline;
+}
+#root .app17 .market2 .inside2 h3 {
+  margin: 18px 0 10px;
+  padding-top: 14px;
+}
+#root .app17 .inputs3 form button {
+  border: var(--line);
+  min-height: 35px;
+  align-self: end;
+}
+#root .app17 .market2 .info3 p[role='status'] {
+  color: var(--ink);
+  margin: 12px 0 0;
+}
+#root .app17 .market2 .inspector2 footer {
+  padding: 10px 16px;
+}
+@container (min-width:1101px) {
+  #root .app17 .market2[data-sparse='true'][data-detail='true'] {
+    grid-template-columns: clamp(184px, 14.5%, 252px) minmax(0, 1fr);
+    grid-template-rows: fit-content(50%) minmax(0, 1fr);
+  }
+  #root .app17 .market2[data-sparse='true'] nav {
+    grid-row: 1/-1;
+  }
+  #root .app17 .market2[data-sparse='true'] .rows2 {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  #root .app17 .market2[data-sparse='true'] .inspector2 {
+    border-left: none;
+    border-top: var(--line);
+  }
+  #root .app17 .market2[data-sparse='true'] .inside2 {
+    display: grid;
+    align-content: start;
+    grid-template-columns: 1fr 1.15fr 1.1fr;
+    padding: 20px 0;
+  }
+  #root .app17 .market2[data-sparse='true'] .inside2 section {
+    padding: 0 20px;
+  }
+  #root .app17 .market2[data-sparse='true'] .inside2 section + section {
+    border-left: var(--line);
+  }
+  #root .app17 .market2[data-sparse='true'] .inside2 h3 {
+    border-top: 0;
+    padding: 0;
+    margin-top: 0;
+    min-height: 32px;
+  }
+  #root .app17 .market2[data-sparse='true'] .inspector2 footer {
+    justify-content: flex-end;
+  }
+  #root .app17 .market2[data-sparse='true'] .inspector2 footer .do171 {
+    max-width: 280px;
+  }
+}
+@container (max-width:620px) {
+  #root .app17 .row2 {
+    gap: 7px;
+    padding-inline: 12px 6px;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.15fr) minmax(0, 1fr) 76px 32px;
+  }
+  #root .app17 .row2 > span {
+    font-size: 12px;
+  }
+}
+@container (max-width:510px) {
+  #root .app17 .row2 {
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+    gap: 3px 6px;
+    padding-block: 9px;
+  }
+  #root .app17 .row2.heading2 > span {
+    display: none;
+  }
+  #root .app17 .row2[data-endpoint] > span:first-of-type {
+    grid-area: 2/1;
+  }
+  #root .app17 .row2[data-endpoint] > span:nth-of-type(2) {
+    grid-area: 2/2;
+    justify-self: end;
+    max-width: 118px;
+    text-align: right;
+  }
+  #root .app17 .row2 strong {
+    grid-area: 1/2;
+    max-width: 118px;
+  }
+  #root .app17 .row2 .fav2 {
+    grid-area: 1/3/3/4;
+    height: 100%;
+    min-height: 44px;
+  }
+}
+/* Story reader stays within the current news pane. */
+#root .app17 .n17 {
+  position: relative;
+}
+#root .app17 .n17[data-reading='true'] > :is(.line17, .n17grid) {
+  visibility: hidden;
+}
+#root .app17 .n17grid article .reports3 {
+  padding-left: 0;
+  color: var(--ink);
+  font-weight: 500;
+}
+#root .app17 .n17grid article .line17 a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#root .app17 .reader3 {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+#root .reader3 .wire-story {
+  height: 100%;
+  max-width: 960px;
+  margin: auto;
+  display: block;
+  overflow: auto;
+  padding: 0 clamp(16px, 4cqw, 44px) 32px;
+  scrollbar-width: thin;
+}
+#root .reader3 .wire-tools {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 52px;
+  padding: 4px 0;
+  gap: 6px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+#root .app17 .reader3 .wire-tools {
+  background: var(--paper);
+}
+#root .reader3 .wire-tools .wire-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#root .reader3 .wire-story h1 {
+  font-size: 18px;
+  line-height: 1.55;
+  margin: 12px 0;
+  color: var(--text-heading);
+}
+#root .reader3 .wire-story > p {
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 14px 0;
+}
+#root .reader3 .wire-story :is(a, summary) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  width: fit-content;
+  cursor: pointer;
+}
+#root .reader3 .wire-story summary:after {
+  content: '+';
+}
+#root .reader3 .wire-story details[open] summary:after {
+  content: '−';
+}
+#root .reader3 .wire-story .wire-update {
+  display: block;
+  text-align: left;
+  white-space: normal;
+  border-bottom: 1px solid var(--border);
+}
+#root .wire-public > .reader3 {
+  flex: 1;
+  min-height: 0;
+}
+@container (max-width:1220px) {
+  #root .app17 .d17-news.full .reader3 .wire-tools {
+    padding-right: 126px;
+  }
+}
+@media (max-width: 768px) {
+  #root .app17 .d17-news.full .reader3 .wire-tools {
+    padding-right: 32px;
+    gap: 2px;
+  }
+  #root .app17 .reader3 .wire-tools button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  #root .app17 .d17-top > details > summary,
+  #root .app17 .d17-top > button,
+  #root .app17 .d17-pane > header button,
+  #root .app17 .d17-top .wallet2,
+  #root .app17 .n17 .n17grid :is(button, a),
+  #root .app17 .n17 > .line17 button,
+  #root .app17 .n17 > .line17 input,
+  #root .app17 .market2 :is(button, select, input),
+  #root .app17 .m17 .marketNav171 button,
+  #root .app17 .d17-pane .reader3 :is(button, a, summary),
+  #root .app17 .market2 .bar2 :is(button, input, select),
+  #root .app17 .d17-top .d17-pop :is(button, a),
+  #root .app17 .modal button,
+  #root:has(> .app17) > .co-consent button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #root .app17 .market2 .bar2 label {
+    flex-basis: calc(100% - 52px);
+  }
+  #root .app17 .market2 .bar2 select {
+    width: 0;
+  }
+  #root .app17 .market2 .listing2 footer {
+    font-size: 11px;
+    gap: 1px;
+    padding-inline: 3px;
+  }
+  #root .app17 .market2 .listing2 footer select {
+    max-width: 64px;
+    padding: 1px;
+  }
+  #root .app17 .market2 .listing2 footer button {
+    min-width: 44px;
+  }
+  #root .app17 .n17grid article details summary {
+    min-height: 44px;
+    line-height: 44px;
+  }
+  #root .app17 .n17grid article .line17 :is(a, button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #root .app17 .d17-link > a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  #root .app17 .d17-link summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(32px, 10vw, 44px);
+    padding: 0;
+  }
+}
+@media (max-width: 389px) {
+  #root .app17 .n17grid article .line17 button:last-child {
+    font-size: 0;
+    gap: 0;
+  }
+  #root .app17 .n17grid article .line17 button {
+    padding-inline: 1px;
+  }
+}
+#root .app17 .otherSources3 {
+  max-width: 760px;
+  margin: 32px auto 0;
+  text-align: left;
+}
+#root .app17 .otherSources3 h3 {
+  padding: 10px 0;
+  border-bottom: var(--line);
+}
+#root .app17 .otherSources3 button {
+  display: grid;
+  grid-template-columns: 20px minmax(115px, 1fr) minmax(0, 3fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 6px;
+  text-align: left;
+  border-bottom: var(--line);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#root .app17 .otherSources3 :is(span, small) {
+  color: var(--dim);
+}
+#root .app17 .otherSources3 small {
+  color: var(--ui-accent);
+}
+@container (max-width:600px) {
+  #root .app17 .otherSources3 button {
+    grid-template-columns: 20px 1fr auto;
+  }
+  #root .app17 .otherSources3 button span {
+    grid-area: 2/2/3/-1;
+  }
+}
+#root .app17 .reader3 .wire-story :is(.wire-meta, .wire-tags, summary, .wire-update span) {
+  font-size: 12px;
+  color: var(--dim);
+  font-weight: 400;
+}
+#root .app17 .reader3 .wire-story .wire-update span {
+  display: block;
+  margin-bottom: 5px;
+}
+#root .app17 .reader3 .wire-story h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#root .app17 .reader3 .wire-story a {
+  color: var(--ui-accent);
+}
+#root .app17 .reader3 .wire-story .wire-tags b {
+  font-weight: 500;
+  color: var(--ink);
+}
+#root .app17 .reader3 .wire-story > p {
+  color: var(--ink);
+  font-weight: 400;
+}
+#root .app17 .d17-link .compactName3 {
+  display: none;
+}
+@media (max-width: 768px) {
+  #root .app17 .d17-top > .preferences171 > summary {
+    min-width: 44px;
+    justify-content: center;
+  }
+  #root .app17 .d17-link summary {
+    width: 44px;
+  }
+  #root .app17 .d17-link > a {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 415px) {
+  #root .app17 .d17-link .compactName3 {
+    display: inline;
+  }
+  #root .app17 .d17-link .fullName3 {
+    display: none;
+  }
+  #root .app17 .d17-top nav {
+    padding: 0;
+  }
+  #root .app17 .d17-link {
+    gap: 0;
+    justify-content: center;
+  }
+  #root .app17 .d17-link > a,
+  #root .app17 .d17-link summary {
+    width: min(44px, calc((100vw - 8px) / 8));
+    min-width: 0;
+  }
+}

@@ -1,3 +1,4 @@
+import {replay172} from './replay172.ts';
 import {investigate} from './agent.ts';
 import {agentInput} from '../shared/agent.ts';
 import {mountAgentReads} from './agent-bridge.ts';
@@ -172,6 +173,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
   installWorkspaceHandlerLeases(app);
   const diagnostics = createDiagnostics();
   const analysisRuns = new Set<string>();
+  const streams=new Map<string,ReturnType<typeof replay172>>();
   const analysisRequests = new Set<string>();
   const deployment = deploymentConfig(edition, deploymentEnvironment), publicOrigin = deployment.publicOrigin ? new URL(deployment.publicOrigin) : undefined;
   app.disable('x-powered-by');
@@ -223,17 +225,18 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     app.get('/api/v1/openapi.json', (_request,response) => response.json(researchOpenApi('community')));
     attachResearchMcp(app, publicResearch, () => ({ allow() {} }));
   }
+  if (edition?.gate) app.use('/api',edition.gate);
   const wire = new WireService(deploymentEnvironment.COINK_1MS_API_KEY);
   const mountEditor = mountWire(app,store.path,deploymentEnvironment,req=>edition ? edition.canEditNews?.(req)===true :
     !publicOrigin && !deployment.trustedProxies.length && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??'') &&
     !req.get('forwarded') && !req.get('x-forwarded-for'),wire);
   const attachMarket=dataMarket(app,store.path,req=>edition?edition.canEditNews?.(req)===true:
     !publicOrigin&&!deployment.trustedProxies.length&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??'')&&
-    ['127.0.0.1','localhost','[::1]'].includes(req.hostname)&&!req.get('forwarded')&&!req.get('x-forwarded-for'),edition?()=>Boolean(workspaceId()):undefined);
+    ['127.0.0.1','localhost','[::1]'].includes(req.hostname)&&!req.get('forwarded')&&!req.get('x-forwarded-for'),edition?req=>Boolean(workspaceId())&&(edition.allows?.(req,'payment')??true):undefined,edition?.allows,edition?.marketFilter);
   edition?.mount(app, store);
   if (edition?.authenticate) app.use('/api', edition.authenticate);
   app.use('/api', (_req, _res, next) => { try { store.assertAvailable(); diagnostics.observe('storage', true); next(); } catch (error) { diagnostics.observe('storage', false, 'storage_unavailable'); throw error; } });
-  app.get('/api/health', (_req, res) => res.json({ ok: true, version: productPackage.version, apiContract: API_CONTRACT_VERSION, time: now(), mode: coinkEnv(process.env, 'COINK_CLOUDFLARE') === '1' ? 'cloud-research' : 'local-research', executionEnabled: false,
+  app.get('/api/health', (_req, res) => res.json({ ok: true, version: edition?.version??productPackage.version, apiContract: API_CONTRACT_VERSION, time: now(), mode: coinkEnv(process.env, 'COINK_CLOUDFLARE') === '1' ? 'cloud-research' : 'local-research', executionEnabled: false,
     layers: { http: { status: 'available' }, authentication: { status: edition ? 'not-verified-by-this-probe' : 'local-only' },
       storage: { ...diagnostics.observation('storage'), validation: 'current-workspace-readability; not backup or recovery proof' },
       market: { status: 'unavailable', code: 'server_market_disabled', validation: 'browser-provided-chart-snapshots' },
@@ -278,7 +281,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
   });
   attachMarket.mount(()=>store.path);
   const freezeRead=mountAgentReads(app,()=>store.path);
-  const agentEnabled=(req:express.Request)=>process.env.COINK_STUDY_ENABLED!=='0'&&process.env.COINK_AGENT_V4!=='0'&&(!edition||process.env.COINK_AGENT_V4==='1'||edition.canEditNews?.(req)===true);
+  const agentEnabled=(req:express.Request)=>process.env.COINK_STUDY_ENABLED!=='0'&&process.env.COINK_AGENT_V4!=='0'&&(!edition||edition.allows?.(req,'agent')===true);
   const browserRead=mountInspection(app,()=>store.path);
   attachSessionRoutes(app, store);
   app.get('/api/study/models',(req,res)=>{
@@ -332,11 +335,14 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     }
     return receipt;
   };
+  app.post('/api/analysis-requests/:requestId/stop',(req,res)=>{const id=z.string().uuid().parse(req.params.requestId);const task=streams.get(store.path+':'+id);task?.abort();res.json({stopped:!!task})});
   app.get('/api/analysis-requests/:requestId', (req, res) => {
     const requestId = z.string().uuid().parse(req.params.requestId), result = savedAnalysis(requestId);
-    if (result) { res.json({ status: 'saved', ...result }); return; }
+    if (result) { res.setHeader('Cache-Control','private,no-store');res.json({ status: 'saved', ...result }); return; }
     const receipt = analysisReceipt(requestId);
-    res.json({ requestId, status: receipt?.status === 'completed' ? 'deleted' : receipt?.status ?? 'not_found', ...(receipt?.error ? { error: receipt.error } : {}), ...(receipt?.operation ? {operation:receipt.operation} : {}) });
+    const task=streams.get(store.path+':'+requestId);res.setHeader('Cache-Control','no-store');
+    const checkpoint=receipt?.checkpoint;
+    res.json({requestId,...(task&&req.query.after!==undefined?task.read(z.coerce.number().int().nonnegative().parse(req.query.after)):{}),...(checkpoint&&checkpoint.at>Date.now()-86400000?{draft:checkpoint.answer,canResume:!checkpoint.restricted}:{}),status: receipt?.status === 'completed' ? 'deleted' : receipt?.status ?? 'not_found', ...(receipt?.error ? { error: receipt.error } : {}), ...(receipt?.operation ? {operation:receipt.operation} : {}) });
   });
   app.get('/api/analysis-results/:requestId', (req, res) => {
     const requestId = z.string().uuid().parse(req.params.requestId);
@@ -378,7 +384,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
       if(!input.message.trim()||!input.requestId||input.chartRunId||input.chartUndo||input.chartCorrection||input.attachment||input.instructionOptions||input.context||input.memoryOptions?.personalDataMode!=='exclude-all'||input.intent&&input.intent!=='general'||study.draw&&(!input.chartSnapshot||study.mode!=='local')||studyOnly&&study.reuse&&input.chartSnapshot)
         throw new RuntimeError(400,'study_scope','仅使用公开行情和问题 / Public evidence only');
       if(study.reuse||study.compare){if(!priorStudy||!existingSession||!validStudy(priorStudy,existingSession.id)||priorStudy.symbol!==input.symbol||priorStudy.interval!==input.interval)throw new RuntimeError(409,'study_missing','原研究快照不可用 / Study unavailable');}
-      if(study.receipt&&!attachMarket.receipt(study.receipt,store.path))throw new RuntimeError(409,'purchase_expired','数据解读凭证已过期 / Expired data');
+      if(study.receipt&&!attachMarket.receipt(study.receipt,store.path,req))throw new RuntimeError(409,'purchase_expired','数据解读凭证已过期 / Expired data');
       if(study.data){
         checkStudyData(study.data,input.symbol,Date.now(),input.chartSnapshot);
         if(input.interval!==(study.data.interval==='30m'?'1m':study.data.interval))throw new RuntimeError(409,'study_interval','周期不一致 / Interval mismatch');
@@ -404,7 +410,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     const target = requestScope;
     if (target.symbol !== input.symbol || target.interval !== input.interval) { res.status(400).json({ error: `提问要求 ${target.symbol} ${target.interval}，但当前请求为 ${input.symbol} ${input.interval}；请切换到对应图表后再提交。`, code: 'analysis_target_mismatch' }); return; }
     if (input.sessionId && !existingSession) { res.status(404).json({ error: '会话不存在，请创建新会话' }); return; }
-    if (existingSession && existingSession.symbol.replace('/', '') !== input.symbol.replace('/', '')) { res.status(409).json({ error: '会话品种已变化，请新建分析' }); return; }
+    if (!agent && existingSession && existingSession.symbol.replace('/', '') !== input.symbol.replace('/', '')) { res.status(409).json({ error: '会话品种已变化，请新建分析' }); return; }
     if (input.chartSnapshot && (input.chartSnapshot.symbol !== input.symbol || input.chartSnapshot.interval !== input.interval)) { res.status(400).json({ error: '图表快照与分析目标不匹配' }); return; }
     const correcting=!teachingOnly&&!studyOnly&&isChartCorrectionRequest(input.message);
     if(correcting&&(!input.sessionId||!input.chartRunId||!input.chartCorrection)){res.status(409).json({error:'请先打开要纠错的原图，绑定图形版本和原快照后再发送。',code:'chart_correction_target_required'});return;}
@@ -500,12 +506,18 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     // Reject unusable public snapshots before starting NDJSON or recording a possibly billed request.
     if (analysisRuns.has(runKey) || analysisRequests.has(requestKey)) { res.status(409).json({ error: '该会话或请求已在处理，请勿重复发送' }); return; }
     if (analysisRuns.size >= 8 || [...analysisRuns].filter(key => key.startsWith(store.path + ':')).length >= 2) { res.setHeader('Retry-After', '10'); res.status(429).json({ error: '当前分析任务较多，请等待已有任务完成后重试' }); return; }
+    const prior=agent?.resume?analysisReceipt(agent.resume):undefined,cp=prior?.checkpoint;
+    const questionHash=createHash('sha256').update(originalMessage).digest('hex');
+    if(agent?.resume&&(!cp||cp.restricted||cp.questionHash!==questionHash||!prior||!['failed','interrupted'].includes(prior.status)||cp.at<Date.now()-86400000||cp.market!==agent.market||cp.tf!==agent.tf||cp.session!==input.sessionId||!agent.freeOnly||agent.receipt||agent.reuse||agent.compare))throw new RuntimeError(409,'checkpoint_changed','请核对原会话和市场 / Check session and market');
     analysisRuns.add(runKey);
     analysisRequests.add(requestKey);
     const controller = new AbortController(), signal = controller.signal;
-    const disconnect = () => { if (!res.writableEnded) controller.abort(); };
+    const point:import('../shared/types.ts').StudyCheckpoint={questionHash,restricted:!!agent?.receipt,at:Date.now(),seq:0,market:agent?.market??'',tf:agent?.tf??'',session:input.sessionId,answer:cp?.answer??'',evidence:cp?.evidence??[]};
+    const task=agent&&edition?replay172(controller,point,()=>{assertRequestAccess();store.save()}):undefined;
+    if(task){streams.set(requestKey,task);const lease=app.locals.researchLease as undefined|((p:Promise<void>)=>void);if(lease){const ended=new Promise<void>(resolve=>{controller.signal.addEventListener('abort',()=>resolve(),{once:true});res.once('finish',resolve);app.locals.researchEnds.set(requestKey,resolve)});lease(ended)}}
+    const disconnect = () => { if(!task&&!res.writableEnded)controller.abort() };
     res.on('close', disconnect); req.on('aborted', disconnect);
-    const emit = (type: string, payload: object) => { if (input.delivery === 'events' && !signal.aborted && !res.destroyed) res.write(JSON.stringify({ type, requestId: runId, ...payload }) + '\n'); };
+    const emit=(type:string,payload:object)=>{if(input.delivery!=='events'||signal.aborted)return;const line=task?task.append(type,payload,runId):JSON.stringify({type,requestId:runId,...payload});if(line&&!res.destroyed&&!res.writableEnded)res.write(line+'\n')};
     if (input.delivery === 'events') { res.status(200).set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' }); res.flushHeaders(); }
     const heartbeat = input.delivery === 'events' ? setInterval(() => emit('heartbeat', {}), 10000) : undefined;
     heartbeat?.unref();
@@ -536,7 +548,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
         request.stream&&input.delivery==='events'?delta=>emit('study-delta',{delta}):undefined,{
           purchasable:request.freeOnly===false&&!request.reuse&&!request.receipt?attachMarket.available(req):[],
           offerRoute:path=>attachMarket.offerRoute(req,path),
-          paid:request.receipt?attachMarket.receipt(request.receipt,store.path):undefined,
+          paid:request.receipt?attachMarket.receipt(request.receipt,store.path,req):undefined,
           read:request.version===3&&input.delivery==='events'?(task,stop)=>browserRead(result,task,stop,challenge=>emit('study-read',{challenge})):undefined,
           around:wire.around.bind(wire),detail:wire.detail.bind(wire),
           loadSchool:request.data&&(snapshot||request.data.event)?(target,school)=>{
@@ -582,26 +594,32 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     };
     try {
       // Keep a durable receipt before any async work or potentially billed model
-      // call. A stopped connection still aborts generation; its ID is not reused.
-      (store.data.analysisRequests ??= []).unshift({ id: runId, status: 'running', createdAt: now(), ...(undoing?{operation:historyAction === 'redo' ? 'chart-redo' as const : 'chart-undo' as const}:{}) });
+      // call. Consume the original checkpoint in the same write as its successor.
+      if(agent?.resume){const original=store.data.analysisRequests?.find(r=>r.id===agent.resume);if(original)delete original.checkpoint}
+      for(const old of store.data.analysisRequests??[])if(old.checkpoint&&old.checkpoint.at<Date.now()-86400000)delete old.checkpoint;
+      (store.data.analysisRequests ??= []).unshift({...(task?{checkpoint:point}:{}), id: runId, status: 'running', createdAt: now(), ...(undoing?{operation:historyAction === 'redo' ? 'chart-redo' as const : 'chart-undo' as const}:{}) });
       store.save();
       if(agent){
         checkResearch();
-        const session:Session=existingSession??{id:sessionId,title:newSessionTitle(input.symbol,input.interval,'Coink AI',originalMessage),symbol:input.symbol,interval:input.interval,method:input.method,createdAt:now(),updatedAt:now(),messages:[]};
+        const session:Session=existingSession??{id:sessionId,title:newSessionTitle(input.symbol,input.interval,'CoinK AI',originalMessage),symbol:input.symbol,interval:input.interval,method:input.method,createdAt:now(),updatedAt:now(),messages:[]};
         const settings=edition?hostedRuntimeSettings(store.data.settings):{...store.data.settings};
         if(!agent.preferences.modelId)requireAnalysisModel(settings);
-        if(agent.receipt&&(agent.reuse||!attachMarket.receipt(agent.receipt,store.path)))throw new RuntimeError(409,'purchase_expired','数据解读凭证已过期 / Expired data');
-        const result=await investigate({input:agent,question:originalMessage,session:{...session,interval:input.interval,method:input.method},runId,settings,signal,guard:checkResearch,wire,
-          paid:agent.receipt?()=>attachMarket.receipt(agent.receipt!,store.path):undefined,
+        if(agent.receipt&&(agent.reuse||!attachMarket.receipt(agent.receipt,store.path,req)))throw new RuntimeError(409,'purchase_expired','数据解读凭证已过期 / Expired data');
+        const result=await investigate({input:agent,question:originalMessage,resume:cp?{answer:cp.answer,evidence:cp.evidence,at:cp.at}:undefined,checkpoint:items=>{point.evidence=items},session:{...session,symbol:input.symbol,interval:input.interval,method:input.method},runId,settings,signal,guard:checkResearch,wire,
+          directory:()=>attachMarket.directory(req,store.path),querySource:(id,params,signal)=>{point.restricted=true;point.evidence=[];point.answer='';return attachMarket.research(req,store.path,id,params,signal)},stepLimit:edition?.researchSteps?.(),paid:agent.receipt?()=>attachMarket.receipt(agent.receipt!,store.path,req):undefined,
           authorizeChart:source=>{if(!existingSession?.messages.some(m=>m.agent&&m.analysis===source)){assertMemoryChart(source);assertScopedChartContext(source,scopedInstructions)}},
-          send:delta=>emit('study-delta',{delta}),progress:text=>emit('status',{stage:'study',text}),
+          send:delta=>emit('study-delta',{delta}),progress:(text,tools)=>emit('status',{stage:'study',text,tools}),
           freeze:(range,stop)=>freezeRead({request:runId,market:agent.market,tf:agent.tf,observed:agent.observed!,range},input.symbol,agentStart,stop,challenge=>emit('agent-read',{challenge})),
           sources:s=>({offerRoute:path=>attachMarket.offerRoute(req,path),purchasable:agent.freeOnly?[]:attachMarket.available(req),read:(task,stop)=>browserRead(s,task,stop,challenge=>emit('study-read',{challenge}))})});
         checkResearch();
+        try{edition?.researchStats?.(runId,result.agent)}catch{console.warn('Research metrics unavailable')}
         const message:ChatMessage={id:randomUUID(),role:'assistant',createdAt:now(),...result};
+        if(existingSession&&!store.data.sessions.includes(existingSession))throw new RuntimeError(409,'session_deleted','会话已删除');
+        if(input.symbol!==session.symbol)session.multiMarket=true;
+        if(session.archived){session.archived=false;session.metadataRevision=(session.metadataRevision??0)+1}
         session.messages.push({id:randomUUID(),role:'user',content:originalMessage,createdAt:now()},message);session.updatedAt=now();
         if(!existingSession)store.data.sessions.unshift(session);
-        store.data.analysisRequests!.find(r=>r.id===runId)!.status='completed';store.save();
+        const done=store.data.analysisRequests!.find(r=>r.id===runId)!;done.status='completed';delete done.checkpoint;if(prior)delete prior.checkpoint;store.save();
         emit('result',{requestId:runId,sessionId,message,analysis:message.analysis});res.end();return;
       }
       if(studyOnly){
@@ -878,7 +896,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
         if (error instanceof RuntimeError && error.retryAfterSeconds && !res.headersSent) res.setHeader('Retry-After', String(error.retryAfterSeconds));
         if (input.delivery === 'events') { emit('error', { error: message, ...code, diagnosticId: res.locals.diagnosticId }); res.end(); } else res.status(error instanceof PersistenceError ? 503 : error instanceof RuntimeError ? error.status : 400).json({ error: message, ...code });
       }
-    } finally { if (heartbeat) clearInterval(heartbeat); analysisRuns.delete(runKey); analysisRequests.delete(requestKey); res.off('close', disconnect); req.off('aborted', disconnect); }
+    } finally { if (heartbeat) clearInterval(heartbeat); app.locals.researchEnds?.get(requestKey)?.();app.locals.researchEnds?.delete(requestKey);streams.delete(requestKey);analysisRuns.delete(runKey); analysisRequests.delete(requestKey); res.off('close', disconnect); req.off('aborted', disconnect); }
   });
   type Collection = 'plans' | 'alerts' | 'positions' | 'journal';
   attachLedgerRoutes(app, store);
