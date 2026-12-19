@@ -909,7 +909,7 @@ export default function DataMarket({
           }}
         />
       ) : view === 'help' ? (
-        <a href="https://github.com/waeaiteam/coink-community/issues">GitHub Issues</a>
+        <a href="https://github.com/coinksi/coink-community/issues">GitHub Issues</a>
       ) : view === 'keys' ? (
         <article>
           <h2>{t('我的资产 · 数据源密钥', 'My assets · Data keys')}</h2>

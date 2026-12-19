@@ -11,7 +11,7 @@
 安装 Node.js 24.14 或更高版本、npm 和 Git。在可写目录中运行：
 
 ```sh
-git clone https://github.com/waeaiteam/coink-community.git
+git clone https://github.com/coinksi/coink-community.git
 cd coink-community
 npm ci
 npm run build

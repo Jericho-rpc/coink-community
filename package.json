@@ -73,6 +73,6 @@
   },
   "description": "Coink Community: local AI-assisted crypto research workspace",
   "license": "Apache-2.0",
-  "repository": "github:waeaiteam/coink-community",
-  "bugs": "https://github.com/waeaiteam/coink-community/issues"
+  "repository": "github:coinksi/coink-community",
+  "bugs": "https://github.com/coinksi/coink-community/issues"
 }

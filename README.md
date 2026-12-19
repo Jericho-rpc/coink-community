@@ -13,7 +13,7 @@ Study live order flow, compare data providers and connect breaking news to price
 Install Node.js 24.14 or later, npm and Git. Run from a writable directory.
 
 ```sh
-git clone https://github.com/waeaiteam/coink-community.git
+git clone https://github.com/coinksi/coink-community.git
 cd coink-community
 npm ci
 npm run build
