@@ -52,7 +52,8 @@ export function mountWire(app:Application, workspace:string, config:WireConfig, 
   app.get('/api/news',(req,res)=>{
     const feed = z.enum(['latest','important','equation']).default('latest').parse(req.query.feed);
     const sort = z.enum(['importance','time']).default('importance').parse(req.query.sort);
-    return respond(res,()=>service.list(feed,undefined,sort));
+    const query = z.string().trim().max(80).optional().parse(req.query.q);
+    return respond(res,()=>service.list(feed,query || undefined,sort));
   });
   app.get('/api/news/events/:key',(req,res)=>respond(res,()=>detail(eventKey.parse(req.params.key))));
   app.get('/api/news/notes/:key',(req,res)=>{

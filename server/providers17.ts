@@ -61,14 +61,19 @@ export function controls(d: SyncDatabase) {
   });
 }
 export function config(d: SyncDatabase, who: string) {
-  return controls(d).map((p) => ({
+  return controls(d).map((p) => {
+    let personal=false, platform=false, storageError=false;
+    try {
+      personal=!!keys(d,who,p.source);
+      platform=!!keys(d,'platform',p.source) || !!process.env['COINK_DATA_'+apiNames[p.source]+'_KEY'];
+    } catch {storageError=true}
+    return {
     ...p,
-    personal: !!keys(d, who, p.source),
-    platform: !!keys(d, 'platform', p.source) || !!process.env['COINK_DATA_' + apiNames[p.source] + '_KEY'],
-    writable: Object.hasOwn(apiNames, p.source) && (master()?.length || 0) >= 32,
-  }));
+    personal,platform,storageError,
+    writable: !storageError && Object.hasOwn(apiNames, p.source) && (master()?.length || 0) >= 32,
+  }});
 }
-export function offer(a: DataCapability, settings: ReturnType<typeof config>, allowed: boolean): DataOffer {
+export function offer(a: DataCapability, settings: ReturnType<typeof config>, allowed: boolean, community=false): DataOffer {
   const key = settings.find((s) => s.source === a.source),
     enabled = displayEnabled(a.id),
     api = a.method === 'api' && Object.hasOwn(apiNames, a.source),
@@ -93,7 +98,7 @@ export function offer(a: DataCapability, settings: ReturnType<typeof config>, al
               ? 'ready'
               : 'key',
     save: enabled && has('SAVE', a.id),
-    ai: !!key?.allowAI && enabled && (has('AI', a.id) || (!!key?.personal && api && has('PERSONAL_AI', a.id))),
+    ai: !!key?.allowAI && enabled && ((community && process.env.COINK_DATA_AI===undefined && (direct.includes(a.id) || (api && process.env.COINK_DATA_PERSONAL_AI===undefined))) || has('AI', a.id) || (!!key?.personal && api && has('PERSONAL_AI', a.id))),
   };
 }
 const eligible = new Set(finance.map((row) => row.id));

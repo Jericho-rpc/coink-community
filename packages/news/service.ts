@@ -110,11 +110,15 @@ export class WireService {
   async list(feed:WireFeed, query?:string, sort:WireSort='importance') {
     const url = new URL(feed==='equation' ? equation : news + (query ? 'search' : 'news'));
     url.searchParams.set('limit',String(feed==='important'&&sort==='importance'?100:limit));
-    if (query) url.searchParams.set('q',query);
+    if (query) url.searchParams.set(feed==='equation' ? 'query' : 'q',query);
     if (feed==='important') url.search += '&hours=24&importance=2'+(sort==='importance'?'&sort=sources':'');
     const result=await this.request(url, feed!=='equation', json=>newsList(json,feed,this.clock(),sort));
     // The rolling window advances during cache hits, upstream 304s and outages.
-    if(feed!=='important')return result;
+    if(feed!=='important'){
+      if(!query)return result;
+      const now=this.clock(), start=now-(feed==='equation'?30:14)*86_400_000;
+      return {...result,data:result.data.filter(item=>item.time>=start && item.time<=now)};
+    }
     const cutoff=this.clock()-86_400_000;
     return {...result,data:result.data.filter(item=>item.time>=cutoff)};
   }

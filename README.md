@@ -1,8 +1,12 @@
 <p align="center"><img src="docs/banner.svg" width="920" alt="CoinK"></p>
 <h1 align="center">CoinK Community</h1>
 <p align="center">Millisecond market intelligence and AI research on your own machine.</p>
-<p align="center"><a href="https://coink.si">Website</a> · <a href="https://coink.si/guide?lang=en">Documentation</a> · <a href="#installation">Quick start</a> · <a href="../../issues">Issues</a> · <a href="CONTRIBUTING.md#modules">Module map</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="README.zh-CN.md">简体中文</a></p>
-<p align="center"><img alt="v1.8.3" src="https://img.shields.io/badge/version-1.8.3-2aa67c?style=flat-square"> <img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"> <img alt="Node 24.14+" src="https://img.shields.io/badge/node-24.14%2B-485060?style=flat-square"></p>
+<p align="center"><a href="https://coink.si">Website</a> · <a href="http://127.0.0.1:5173/guide.html#en">Documentation</a> · <a href="#installation">Quick start</a> · <a href="../../issues">Issues</a> · <a href="CONTRIBUTING.md#modules">Module map</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><img alt="v1.9.0" src="https://img.shields.io/badge/version-1.9.0-2aa67c?style=flat-square"> <img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"> <img alt="Node 24.14+" src="https://img.shields.io/badge/node-24.14%2B-485060?style=flat-square"></p>
+
+[Latest release](https://github.com/coinksi/coink-community/releases/latest) · [History recorder](docs/history-recorder.md) · [Agent API](API.md)
+
+The version above identifies this source tree. Open `/guide.html` on your running server for order recovery, offline migration and browser export/import.
 
 ![Market terminal](public/showcase/chart.jpg)
 
@@ -39,7 +43,7 @@ Open the loopback URL printed by the server. Keep the service on localhost. The 
 ## Configuration
 
 - In Settings, select your model endpoint and model ID and supply your own API key. Prompts and selected evidence go to that provider. Provider charges apply. Prefix caching depends on the provider.
-- Copy `.env.example` to `.env` to set optional integrations. For data key storage, set `COINK_DATA_ENCRYPTION_KEY` to a stable, private random value of at least 48 bytes. Keep it separately backed up. Enter licensed provider keys in Data market. Sign each paid request in your wallet.
+- For new key storage stop the service, run `node scripts/configure-storage.mjs`, back up `.env` separately and restart. Restore the original `.env` for existing encrypted data. Enter licensed provider keys in Data market. Sign each paid request in your wallet.
 - Local state defaults to `data/`. Protect the data directory and `.env`, and stop the server before taking backups. Never include them in reports or commits.
 
 ## Developer guide

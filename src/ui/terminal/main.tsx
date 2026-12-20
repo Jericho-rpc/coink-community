@@ -17,7 +17,7 @@ const publicNews = query.get('view') === 'news' && (query.has('event') || query.
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AppErrorBoundary>
-      <EditionBoundary><App/></EditionBoundary>
+      <EditionBoundary>{publicNews ? <PublicNews/> : <App/>}</EditionBoundary>
     </AppErrorBoundary>
   </React.StrictMode>,
 );

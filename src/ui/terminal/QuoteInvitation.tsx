@@ -41,6 +41,7 @@ export function QuoteInvitation({ offer, id }: { offer: Offer; id: string }) {
     return () => clearTimeout(timer);
   }, [hidden, offer.expires]);
   if (hidden || !offer.path.startsWith('v17-')) return null;
+  const item=catalog.find(r=>r.id===offer.path), plan=item?.method==='api';
   function decline() {
     hide(true);
     try {
@@ -54,24 +55,25 @@ export function QuoteInvitation({ offer, id }: { offer: Offer; id: string }) {
   }
   return (
     <section className="quote-invitation">
-      <strong>{t('付费数据申请 · 未付款', 'Data request · unpaid')}</strong>
+      <strong>{plan?t('套餐数据申请 · 尚未查询','API plan · not queried'):t('付费数据申请 · 未付款', 'Data request · unpaid')}</strong>
       <p>{offer.purpose}</p>
       <small>
-        {catalog.find(r=>r.id===offer.path)?.source??t('历史数据源','Archived source')} · Base USDC
+        {item?.source} · {item?.title} · {plan?'API Key':'Base USDC'}
       </small>
+      <small>{Object.entries(offer.params).map(([k,v])=>k+'='+v).join(' · ')}</small>
       <QuerySpan params={offer.params} />
       <small>
         {t('申请有效至', 'Expires')} · {new Date(offer.expires).toLocaleString()}
       </small>
       <small>
-        {t(
+        {plan?t('确认参数后手动查询，会使用一次套餐。只在许可范围内交给 AI。','Review before using your plan. Share only licensed data.'):t(
           '可在报价页调整参数。钱包签名前不会扣款。',
           'Review parameters before signing. No charge to view a quote.',
         )}
       </small>
       <div>
         <button type="button" onClick={decline}>
-          {t('本次不购买', 'Decline')}
+          {plan?t('拒绝','Decline'):t('本次不购买', 'Decline')}
         </button>
         <button
           type="button"
@@ -81,7 +83,7 @@ export function QuoteInvitation({ offer, id }: { offer: Offer; id: string }) {
             else hide(true);
           }}
         >
-          {t('查看报价并授权', 'Review quote & authorize')}
+          {plan?t('核对参数与授权','Review access'):t('查看报价并授权', 'Review quote & authorize')}
         </button>
       </div>
     </section>

@@ -1,0 +1,8 @@
+# Wallet dependency maintenance
+
+The current lockfile includes `@metamask/sdk` 0.33.1 (discontinued) and older WalletConnect 2.21.x clients via wagmi connectors. Do not force transitive replacements or change payment payloads in an order recovery release.
+
+1. Run `npm ls @metamask/sdk @walletconnect/sign-client @walletconnect/universal-provider wagmi viem @rainbow-me/rainbowkit` from a clean lockfile install. Record the connector paths and loaded chunks. Use a separate `chore/wallet-connectors` PR.
+2. Select compatible maintained RainbowKit, wagmi and viem peers. Prefer EIP-6963 injected discovery for desktop wallets. Evaluate MetaMask Connect for app links and current WalletConnect clients for QR sessions. Check React 19 peer ranges, duplicate providers, bundle size and license notices before replacing the lockfile.
+3. Test Chrome extension and mobile QR independently: account/network switch, cancel (4001), already pending (-32002), disconnect, reload, timeout and explicit reconnect. Use an isolated local wallet simulator for Base address/amount/deadline mismatch, rejected signature, lost response, pending order after restart, retrieval without signing and idempotent result lookup. Never transmit a real proof in CI.
+4. Require `npm ci`, `npm run build`, `node --import tsx scripts/verify.mjs`, `node --import tsx scripts/readiness.mjs` and browser checks. Compare network requests before opening the wallet, require no automatic signature and no duplicate payments. A maintainer checks a real connection and cancellation without buying before enabling a replacement. Roll back the connector PR and lock together, retaining the current order database.

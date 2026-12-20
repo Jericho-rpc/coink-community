@@ -29,7 +29,10 @@ export function supportsStudyEffort({model,baseUrl}:{model:string;baseUrl:string
   return /^https:\/\/api\.deepseek\.com(?:\/v1)?(?:\/(?:chat\/completions|responses))?\/?$/i.test(baseUrl)&&
     /^(?:deepseek-flash|deepseek-v4-(?:flash|pro))$/.test(model);
 }
-export function studyModels(){const ctx=currentRouting();if(ctx)return ctx.choices().map(r=>({id:r.id,model:r.model,origin:new URL(r.baseUrl).origin,available:true,effort:supportsStudyEffort(r)}));return registry().map(({id,model,baseUrl,keyEnv})=>({id,model,origin:new URL(baseUrl).origin,available:!!process.env[keyEnv]?.trim(),effort:supportsStudyEffort({model,baseUrl})}));}
+type LocalModel={id:string;model:string;baseUrl:string;apiKey:string};
+let localModels:()=>LocalModel[]=()=>[];
+export function bindLocalModels(read:()=>LocalModel[]){localModels=read}
+export function studyModels(){const ctx=currentRouting();if(ctx)return ctx.choices().map(r=>({id:r.id,model:r.model,origin:new URL(r.baseUrl).origin,available:true,effort:supportsStudyEffort(r)}));return localModels().map(({id,model,baseUrl,apiKey})=>({id,model,origin:new URL(baseUrl).origin,available:!!apiKey,effort:supportsStudyEffort({model,baseUrl})})).concat(registry().map(({id,model,baseUrl,keyEnv})=>({id,model,origin:new URL(baseUrl).origin,available:!!process.env[keyEnv]?.trim(),effort:supportsStudyEffort({model,baseUrl})})));}
 export type StudyOutput={effort?:StudyEffort;emit?:(delta:StudyDelta)=>void;reserveFallback?:boolean};
 const context=new AsyncLocalStorage<{role:AnalystRole;id?:string;model:string}&StudyOutput>();
 export const activeStudyRole=()=>context.getStore();
@@ -49,6 +52,8 @@ export function studyOverride(){
   const id=activeStudyRole()?.id;if(!id)return;
   const route=chosenRoute(id);
   if(route){if(route.model!==activeStudyRole()?.model)throw new RuntimeError(409,'study_model_unavailable','模型已变更，请重新选择。');return {model:route.model,baseUrl:route.baseUrl,provider:'openai-compatible' as const,apiKey:route.key()};}
+  const local=localModels().find(m=>m.id===id);
+  if(local&&local.apiKey&&local.model===activeStudyRole()?.model)return {provider:'openai-compatible' as const,model:local.model,apiKey:local.apiKey,baseUrl:local.baseUrl};
   const found=registry().find(e=>e.id===id),apiKey=found&&process.env[found.keyEnv]?.trim();
   if(!found||!apiKey||found.model!==activeStudyRole()?.model)throw new RuntimeError(503,'study_model_unavailable','所选角色模型不可用 / Selected model unavailable');
   return {model:found.model,baseUrl:found.baseUrl.replace(/\/+$/,''),provider:'openai-compatible' as const,apiKey};

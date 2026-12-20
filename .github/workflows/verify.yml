@@ -32,3 +32,15 @@ jobs:
           test -s dist/community/liquidity/index.html
           git archive --format=zip --prefix=coink-community/ -o "$RUNNER_TEMP/community.zip" HEAD
           unzip -tq "$RUNNER_TEMP/community.zip"
+      - name: Verify version, migration, unpaid recovery and Agent contracts
+        run: |
+          node scripts/version.mjs
+          node --import tsx scripts/readiness.mjs
+          node --import tsx scripts/agent-check.mjs
+          node scripts/history-recorder.mjs --prepare
+      - name: Start production build and exercise local workflows
+        run: |
+          export COINK_BROWSER_DEPS="$RUNNER_TEMP/browser"
+          npm install --prefix "$COINK_BROWSER_DEPS" --no-audit --no-fund playwright@1.66.1
+          "$COINK_BROWSER_DEPS/node_modules/.bin/playwright" install --with-deps chromium
+          node scripts/browser-check.mjs

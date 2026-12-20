@@ -1,3 +1,4 @@
+import {localOwner,prepareRecovery,reserveOrder,blocked,reconcile,resultLocation,usable,type Context} from './recovery.ts';
 import type { Application, Request } from 'express';
 import { randomUUID, createHash, randomBytes } from 'node:crypto';
 import { join, dirname } from 'node:path';
@@ -7,7 +8,7 @@ import {
   decodePaymentResponseHeader,
   encodePaymentSignatureHeader,
 } from '@x402/core/http';
-import { openDatabase, mkdirSync, type SyncDatabase } from '../../server/platform-storage.ts';
+import { databaseTransaction, openDatabase, mkdirSync, type SyncDatabase } from '../../server/platform-storage.ts';
 import { assertRequestAccess } from '../../server/request-access.ts';
 import {
   chain,
@@ -223,23 +224,31 @@ export function dataMarket(
     const d = openDatabase(dbPath);
     try {
       d.exec(`CREATE TABLE IF NOT EXISTS coink_source_daily(provider TEXT,day INTEGER,total INTEGER,PRIMARY KEY(provider,day));
+    CREATE TABLE IF NOT EXISTS coink_query_params(owner TEXT,route TEXT,at INTEGER,params TEXT,PRIMARY KEY(owner,route,at));
     CREATE TABLE IF NOT EXISTS coink_query_log(owner TEXT,route TEXT,at INTEGER,status TEXT,ms INTEGER);
     CREATE INDEX IF NOT EXISTS query_by_owner ON coink_query_log(owner,at);
     CREATE TABLE IF NOT EXISTS coink_source_consent(owner TEXT,provider TEXT,PRIMARY KEY(owner,provider));
     CREATE TABLE IF NOT EXISTS coink_feedback(id TEXT PRIMARY KEY,owner TEXT,proof TEXT,body TEXT,reply TEXT,created INTEGER);
     CREATE TABLE IF NOT EXISTS coink_orders(id TEXT PRIMARY KEY, owner TEXT, fingerprint TEXT, state TEXT, amount TEXT, created INTEGER, tx TEXT, nonce TEXT UNIQUE);`);
+      prepareRecovery(d);
       return fn(d);
     } finally {
       d.close();
     }
   };
+  const community = buyer === admin && !allowed && !configure;
+  let identity: string | undefined;
+  function ownerId(scope:string) {
+    if (!community) return hash(scope);
+    return identity ??= db(d=>localOwner(d,hash(scope)));
+  }
   const capability = (req: Request, id: string, who: string) => {
     const a = finance.find((r) => r.id === id);
     if (!a) throw Error();
     return offer(
       a,
       db((d) => config(d, who)),
-      !allowed || allowed(req, 'market', a.id),
+      !allowed || allowed(req, 'market', a.id), community,
     );
   };
   const permitted = (req: Request, id: string) =>
@@ -250,7 +259,7 @@ export function dataMarket(
   const settings = (req: Request, who: string) => {
     const info = db((d) => config(d, who)),
       check = marketFilter?.(req, 'market');
-    return finance.filter(a=>!(process.env.COINK_PRIVATE_SOURCES??'').split(',').includes(a.source)||!check||check(a.id)).map((a)=>offer(a,info,!check||check(a.id)));
+    return finance.filter(a=>!(process.env.COINK_PRIVATE_SOURCES??'').split(',').includes(a.source)||!check||check(a.id)).map((a)=>offer(a,info,!check||check(a.id),community));
   };
   const stats = () =>
     db((d) => {
@@ -287,24 +296,24 @@ export function dataMarket(
   const mountExtension = configure?.({ app, admin, db, hash, stats });
   const running = new Set<string>();
   const readings = new Map<string, { owner: string; path: string; expires: number; data: string }>();
-  const quotes = new Map<string, { q: Quote402; owner: string; key: string; route: string }>();
+  const quotes = new Map<string, { q: Quote402; owner: string; key: string; route: string; params:string }>();
   const cache = new Map<
     string,
     { until: number; result: { id: string; at: number; json: unknown; readable: boolean } }
   >();
   const localOK = (req: Request) => !!allowed || admin(req);
-  const directory = (req: Request, scope: string) =>
-    !localOK(req)
-      ? []
-      : settings(req, hash(scope))
-          .filter((a) => a.status === 'ready' && a.ai && hasConsent(hash(scope), a.source))
-          .map(({ source, id, title, fields, required }) => ({
-            source,
-            id,
-            title,
-            fields,
-            required,
-          }));
+  const directory = (req: Request, scope: string) => {
+    if(!localOK(req))return [];
+    const who=ownerId(scope);
+    const grants=new Set(db(d=>d.prepare('SELECT provider FROM coink_source_consent WHERE owner=?').all(who).map(r=>r.provider)));
+    // Discovery may propose a manual review of visible metadata. It never grants result access.
+    const propose=filterFor(req,'proposal');
+    const reviewable=community?new Set<string>():new Set(db(d=>config(d,who).filter(row=>row.enabled&&row.allowAI).map(row=>row.source)));
+    return settings(req,who).filter(a=>a.method==='api' && (a.status==='ready'||a.status==='key') &&
+      (a.ai || (reviewable.has(a.source)&&propose(a.id))))
+      .map(({source,id,title,fields,required,status,ai})=>({source,id,title,fields,required,
+        access:status==='key'?'configure':ai&&grants.has(source)?'authorized':'ask'}));
+  };
   function hasConsent(who: string, source: string) {
     return db(
       (d) => !!d.prepare('SELECT 1 FROM coink_source_consent WHERE owner=? AND provider=?').get(who, source),
@@ -353,7 +362,7 @@ export function dataMarket(
           .run(a.source, Math.floor(now / 86400000), c.daily);
         if (!used.changes) {
           status = 'quota';
-          throw Error('平台每日额度已耗尽 / Daily limit reached');
+          throw Error('今日数据源额度已耗尽 / Daily limit reached');
         }
       });
       const r = await fetch(target.url, {
@@ -398,9 +407,10 @@ export function dataMarket(
       return out;
     } finally {
       running.delete(key);
-      db((d) =>
-        d.prepare('INSERT INTO coink_query_log VALUES(?,?,?,?,?)').run(who, id, now, status, Date.now() - now),
-      );
+      db(d=>databaseTransaction(d,()=>{
+        d.prepare('INSERT INTO coink_query_log VALUES(?,?,?,?,?)').run(who,id,now,status,Date.now()-now);
+        d.prepare('INSERT OR REPLACE INTO coink_query_params VALUES(?,?,?,?)').run(who,id,now,JSON.stringify(params));
+      }));
     }
   }
   async function research(
@@ -410,7 +420,7 @@ export function dataMarket(
     params: Record<string, string>,
     signal: AbortSignal,
   ) {
-    const who = hash(scope),
+    const who = ownerId(scope),
       a = capability(req, id, who),
       result = await readApi(req, who, id, params, signal),
       entry = readings.get(result.id);
@@ -428,7 +438,7 @@ export function dataMarket(
       let issue = 'route';
       try {
         if (!permitted(req, path)) throw Error();
-        const row = capability(req, path, hash(scope)),
+        const row = capability(req, path, ownerId(scope)),
           { url, payee } = quoteTarget(path, params);
         const body = undefined;
         const { h, required } = await query(
@@ -481,9 +491,21 @@ export function dataMarket(
           save: row.save,
           expires: Date.now() + Math.min(600, requirements.maxTimeoutSeconds) * 1000,
         };
-        if (q.enabled) quotes.set(q.id, { q, owner: hash(scope), route: path, key: hash(url) });
+        if (q.enabled) quotes.set(q.id, { q, owner: ownerId(scope), route: path, key: hash(url), params:JSON.stringify(params) });
         return q;
       }catch{throw Error('No verified quote: '+issue)}
+  }
+  const recent = new Map<string,{until:number; json:unknown}>();
+  function finish(who:string,id:string,json:unknown,save:boolean) {
+    const serialized=save?JSON.stringify(json):'';
+    // Leave headroom for the rest of the order on stores with a 2 MiB row limit.
+    if(!community && Buffer.byteLength(serialized)>1500000)save=false;
+    db(d=>databaseTransaction(d,()=>{
+      if(!d.prepare("UPDATE coink_orders SET state='confirmed' WHERE id=? AND owner=? AND state='paid_no_data'").run(id,who).changes)throw Error('Order changed');
+      if(save)d.prepare('UPDATE coink_order_context SET result=? WHERE id=?').run(serialized,id);
+    }));
+    for (const [key,item] of recent) if(item.until<=Date.now())recent.delete(key);
+    if(!save&&recent.size<10)recent.set(id,{until:Date.now()+600000,json});
   }
   function mount(owner: () => string) {
     mountExtension?.(owner);
@@ -504,20 +526,25 @@ export function dataMarket(
               ? 'INSERT OR IGNORE INTO coink_source_consent VALUES(?,?)'
               : 'DELETE FROM coink_source_consent WHERE owner=? AND provider=?',
           )
-          .run(hash(owner()), source),
+          .run(ownerId(owner()), source),
       );
       res.json({ ok: true });
     });
     app.get('/api/data-market/providers', (req, res) =>
       res.json({
-        providers: [...new Set(settings(req,hash(owner())).map(a=>a.source))],
-        credentials: db((d) => config(d, hash(owner())))
+        providers: [...new Set(settings(req,ownerId(owner())).map(a=>a.source))],
+        credentials: db((d) => config(d, ownerId(owner())))
           .filter((c) => ['CoinAnk','CryptoQuant','SiftingIO'].includes(c.source)&&(!(process.env.COINK_PRIVATE_SOURCES??'').split(',').includes(c.source)||finance.some(r=>r.source===c.source&&(!allowed||allowed(req,'market',r.id)))))
-          .map((c) => ({ ...c, consent: hasConsent(hash(owner()), c.source) })),
+          .map((c) => {
+            const offers=settings(req,ownerId(owner())).filter(r=>r.source===c.source&&r.method==='api');
+            const routes=new Set(offers.map(r=>r.id));
+            const last=db(d=>d.prepare('SELECT route,status,MAX(at) AS stamp FROM coink_query_log WHERE owner=? GROUP BY route ORDER BY stamp DESC').all(ownerId(owner())).find(r=>routes.has(String(r.route))));
+            return {...c,consent:hasConsent(ownerId(owner()),c.source),aiCount:offers.filter(r=>r.ai&&r.status==='ready').length,last:last?.status};
+          }),
       }),
     );
     app.post('/api/data-market/verify',async(req,res)=>{
-      const source=z.enum(['CoinAnk','CryptoQuant','SiftingIO']).parse(req.body.source),who=hash(owner());
+      const source=z.enum(['CoinAnk','CryptoQuant','SiftingIO']).parse(req.body.source),who=ownerId(owner());
       if(!db(d=>config(d,who).find(x=>x.source===source)?.personal))return void res.sendStatus(400);
       const r=finance.find(x=>x.source===source&&x.method==='api'&&(source==='CoinAnk'?x.id==='v17-144':source==='CryptoQuant'?x.path==='/btc/exchange-flows/reserve':x.id==='v17-601'));
       if(!r)return void res.sendStatus(404);
@@ -543,7 +570,7 @@ export function dataMarket(
       if (!body.success) return void res.status(400).json({ error: 'Invalid configuration' });
       const source=body.data.source;
       if(body.data.value&&allowed&&!finance.some(r=>r.source===source&&allowed(req,'market',r.id)))return void res.sendStatus(403);
-      const who = hash(owner());
+      const who = ownerId(owner());
       try {
         db((d) => {
           keys(d, who, body.data.source, body.data.value);
@@ -555,12 +582,12 @@ export function dataMarket(
       }
     });
     app.get(['/api/data-market/catalog', '/api/data-market/offers'], (req, res) => {
-      const routes = settings(req, hash(owner()));
+      const routes = settings(req, ownerId(owner()));
       res.setHeader('Cache-Control', 'private, no-store');
       res.json({ version:'1.9.0', routes });
     });
     app.post('/api/data-market/query', async (req, res) => {
-      const who = hash(owner()),
+      const who = ownerId(owner()),
         parsed = input.safeParse(req.body);
       if (!parsed.success) return void res.sendStatus(400);
       const { path: id, params } = parsed.data;
@@ -580,29 +607,76 @@ export function dataMarket(
         admin: admin(req),
         queries: db((d) =>
           d
-            .prepare('SELECT route,at,status FROM coink_query_log WHERE owner=? ORDER BY at DESC LIMIT 100')
-            .all(hash(owner())),
+            .prepare('SELECT route,at,status,params FROM coink_query_log LEFT JOIN coink_query_params USING(owner,route,at) WHERE owner=? ORDER BY at DESC LIMIT 100')
+            .all(ownerId(owner())),
         ),
         orders: db((d) =>
           d
             .prepare(
-              'SELECT id,state,amount,created,tx FROM coink_orders WHERE owner=? ORDER BY created DESC LIMIT 100',
+              `SELECT o.id,state,amount,created,tx,c.route,c.params,c.resultUrl IS NOT NULL AS recoverable,c.result IS NOT NULL AS saved
+               FROM coink_orders o LEFT JOIN coink_order_context c ON c.id=o.id WHERE owner=?
+               ORDER BY state IN ('pending','paid_no_data') DESC,created DESC LIMIT 100`,
             )
-            .all(hash(owner())),
+            .all(ownerId(owner())),
         ),
       });
+    });
+    app.post('/api/data-market/recover',async(req,res)=>{
+      const {id,tx}=z.object({id:z.string().uuid(),tx:z.string().regex(/^0x[0-9a-f]{64}$/i).optional()}).strict().parse(req.body);
+      const who=ownerId(owner());
+      const row=db(d=>d.prepare(`SELECT o.*,c.route,c.params,c.payer,c.authorization,c.expires,c.resultUrl,c.result
+        FROM coink_orders o LEFT JOIN coink_order_context c ON c.id=o.id WHERE o.id=? AND owner=?`).get(id,who)) as Context|undefined;
+      if(!row)return void res.sendStatus(404);
+      if(!buyer(req)||row.route&&!permitted(req,row.route))return void res.sendStatus(403);
+      if(running.has(id))return void res.status(409).json({error:'正在核对 / Checking'});
+      running.add(id);
+      try {
+        if(row.state==='pending'){
+          const next=await reconcile(row,tx as `0x${string}`|undefined);
+          assertRequestAccess();
+          if(next)db(d=>d.prepare("UPDATE coink_orders SET state=?,tx=? WHERE id=? AND owner=? AND state='pending'").run(next,tx??null,id,who));
+          return void res.json({state:next??'pending'});
+        }
+        const cached=recent.get(id);
+        const canSave=row.route && capability(req,row.route,who).save;
+        if(row.state==='confirmed'&&row.result&&canSave)return void res.json({state:row.state,json:JSON.parse(row.result)});
+        if(row.state==='confirmed'&&cached&&cached.until>Date.now())return void res.json({state:row.state,json:cached.json});
+        const url=row.resultUrl&&resultLocation(row.route,row.params,row.resultUrl);
+        if(!url || !['paid_no_data','confirmed'].includes(row.state))return void res.json({state:row.state,manual:true});
+        const json=await query(url,async r=>{
+          if(r.status!==200)throw Error();
+          const data=await readJson(r,8000000);
+          if(!usable(data))throw Error();
+          return data;
+        });
+        assertRequestAccess();
+        if(!permitted(req,row.route))return void res.sendStatus(403);
+        if(row.state==='paid_no_data'){
+          finish(who,id,json,!!canSave&&capability(req,row.route,who).save);
+          // Re-check downstream permissions separately; denial cannot invalidate delivery to the buyer.
+          try { app.locals.afterMarketRecovery?.(req,id,projectMarketData(json)); } catch { /* No external delivery. */ }
+        }
+        res.json({state:'confirmed',json});
+      }catch{res.status(503).json({error:'核对或补取暂未成功。原订单已保留，未发起付款。 / No new payment. Try checking later.'})}
+      finally{running.delete(id)}
     });
     app.post('/api/data-market/quote',async(req,res)=>{
       if(!buyer(req))return void res.sendStatus(403);
       const {path,params}=input.parse(req.body);
       if(allowed&&!allowed(req,'payment',path))return void res.sendStatus(403);
+      if (permitted(req,path)) {
+        let fingerprint:string;
+        try { fingerprint=hash(quoteTarget(path,params).url) } catch {return void res.status(400).json({error:'请核对查询参数 / Check parameters'})}
+        const existing=db(d=>blocked(d,ownerId(owner()),fingerprint,Date.now()));
+        if(existing)return void res.status(409).json({code:'existing_order',orderId:existing.id,error:'已有订单，请先在我的查询中核对 / Check existing order in History'});
+      }
       try{res.json(await verifiedQuote(req,owner(),path,params))}catch{res.status(503).json({error:'未取得可核验的 Base USDC 报价，未付款 / No verified quote. No payment.'})}
     });
     app.post('/api/data-market/pay', async (req, res) => {
       if (!buyer(req)) return void res.sendStatus(403);
       const id = z.string().uuid().parse(req.body?.id),
         order = quotes.get(id),
-        who = hash(owner()),
+        who = ownerId(owner()),
         now = Date.now();
       if (
         !order ||
@@ -623,14 +697,11 @@ export function dataMarket(
       app.locals.beforeExternalPayment?.(req,id);
       quotes.delete(id);
       assertRequestAccess();
-      const accepted = db((d) =>
-        d
-          .prepare(
-            `INSERT OR IGNORE INTO coink_orders SELECT ?,?,?, 'pending',?,?,NULL,? WHERE NOT EXISTS (SELECT 1 FROM coink_orders WHERE owner=? AND fingerprint=? AND (state='pending' OR created>?))`,
-          )
-          .run(id, who, key, r.scheme === 'exact' ? r.amount : '', now, hash(a.nonce), who, key, now - 600000),
-      );
-      if (!Number(accepted.changes))
+      const expires=Number(a.payload.authorization?.validBefore);
+      if(!expires)return void res.sendStatus(400);
+      const accepted = db(d=>reserveOrder(d,who,key,now,{id,route:order.route,params:order.params,
+        payer:a.from,authorization:a.nonce,expires,amount:r.amount,nonce:hash(a.nonce)}));
+      if (!accepted)
         return void res.status(409).json({ error: '请核对已有付款 / Check previous purchase' });
       let tx = '',
         amount = r.scheme === 'exact' ? r.amount : '';
@@ -663,24 +734,19 @@ export function dataMarket(
               amount = receipt.amount;
             }
             tx = receipt.transaction;
-            if (!response.ok) throw Error();
+            const location=resultLocation(order.route,order.params,response.headers.get('Location'));
+            db(d=>databaseTransaction(d,()=>{
+              d.prepare("UPDATE coink_orders SET state='paid_no_data',tx=?,amount=? WHERE id=? AND owner=? AND state='pending'").run(tx,amount,id,who);
+              if(location)d.prepare('UPDATE coink_order_context SET resultUrl=? WHERE id=?').run(location,id);
+            }));
+            if (!response.ok || response.status===202) throw Error();
             return readJson(response, body ? 16000000 : 8000000);
           },
           proof,
           body,
         );
-        if (
-          !json ||
-          typeof json !== 'object' ||
-          json.success === false ||
-          json.error ||
-          !Object.keys(json).length ||
-          json.data === null
-        )
-          throw Error();
-        db((d) =>
-          d.prepare('UPDATE coink_orders SET state=?,tx=?,amount=? WHERE id=?').run('confirmed', tx, amount, id),
-        );
+        if (!usable(json)) throw Error();
+        finish(who,id,json,q.save && capability(req,order.route,who).save);
         assertRequestAccess();
         if (q.ai) {
           for (const [k, v] of readings) if (v.expires <= Date.now()) readings.delete(k);
@@ -694,13 +760,13 @@ export function dataMarket(
         if (tx)
           db((d) =>
             d
-              .prepare('UPDATE coink_orders SET state=?,tx=?,amount=? WHERE id=?')
+              .prepare("UPDATE coink_orders SET state=?,tx=?,amount=? WHERE id=? AND state='pending'")
               .run('paid_no_data', tx, amount, id),
           );
         res
           .status(502)
           .json({
-            error: tx
+            code: tx?'paid_no_data':'payment_unknown', orderId:id, error: tx
               ? '已付但无可用数据 / Paid without usable data'
               : '付款待核对，请勿重试 / Payment pending, do not retry',
           });
@@ -709,8 +775,8 @@ export function dataMarket(
   }
   return {
     mount,
-    externalCatalog:(req:Request,scope:string)=>settings(req,hash(scope)).filter(r=>r.status!=='paused'&&displayEnabled(r.id)&&(!allowed||allowed(req,'agent',r.id))),
-    externalQuery:async(req:Request,scope:string,id:string,params:Record<string,string>)=>projectMarketData((await readApi(req,hash(scope),id,params)).json),
+    externalCatalog:(req:Request,scope:string)=>settings(req,ownerId(scope)).filter(r=>r.status!=='paused'&&displayEnabled(r.id)&&(!allowed||allowed(req,'agent',r.id))),
+    externalQuery:async(req:Request,scope:string,id:string,params:Record<string,string>)=>projectMarketData((await readApi(req,ownerId(scope),id,params)).json),
     externalQuote:verifiedQuote,
     activeQuote:(id:string)=>quotes.get(id)?.q,
     directory,
@@ -737,7 +803,7 @@ export function dataMarket(
     },
     receipt: (id: string, scope: string, req: Request) => {
       const r = readings.get(id);
-      if (r?.owner !== hash(scope) || r.expires <= Date.now() || !localOK(req)) return;
+      if (r?.owner !== ownerId(scope) || r.expires <= Date.now() || !localOK(req)) return;
       const row = capability(req, r.path, r.owner);
       if (!row.ai || !['ready', 'quote'].includes(row.status)) return;
       return { path: r.path, source: row.source, metric: row.title, data: r.data };

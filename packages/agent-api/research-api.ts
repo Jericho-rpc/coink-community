@@ -18,6 +18,7 @@ import { requestedChartTarget } from '../../shared/chart-request.ts';
 import type { OrderFlowProvider } from '../../server/order-flow.ts';
 import { resolveAnalysisRequest } from '../../shared/analysis-request.ts';
 import { DEVELOPER_REQUEST_POLICY } from '../../shared/developer-request.ts';
+import { publicDerivatives, publicSpot } from '../market-data/public-market.ts';
 
 export const API_SCOPES = ['market:read', 'evidence:read', 'analysis:run'] as const;
 export type ApiScope = typeof API_SCOPES[number];
@@ -53,22 +54,30 @@ export function researchInput(kind: ResearchKind, input: unknown) {
 export function publicModelSettings(): Settings {
   return { provider: 'openai-compatible', baseUrl: coinkEnv(process.env, 'COINK_MODEL_BASE_URL') ?? '', model: coinkEnv(process.env, 'COINK_MODEL_ID') ?? '', apiKey: coinkEnv(process.env, 'COINK_MODEL_API_KEY') ?? '', accountBalance: 1, riskPercent: 1, theme: 'light' };
 }
-export function researchCatalog(edition: 'community' | 'commercial', payment: unknown = null, analysisConfigured = false) {
+export function researchCatalog(edition: 'community' | 'commercial', payment: unknown = null, analysisConfigured = false, marketEnabled = edition === 'community') {
   return { schemaVersion: '1.0', product: 'Coink', edition, symbols: SYMBOLS, intervals: INTERVALS, methods: METHODS,
     endpoints: RESEARCH_ROUTES, scopes: API_SCOPES, mcp: { path: '/api/v1/mcp', transport: 'streamable-http', tools: ['coink_market', 'coink_derivatives', 'coink_evidence', 'coink_analysis'], auth: edition === 'commercial' ? 'bearer' : 'loopback' },
-    marketCatalog: null, marketAvailability: { status: 'unavailable', code: 'server_market_disabled', browserChart: true },
+    marketCatalog: null, marketAvailability: marketEnabled
+      ? { status: 'enabled', sources: { spot: ['binance'], derivatives: ['binance', 'okx'] }, browserChart: true }
+      : { status: 'unavailable', code: 'server_market_disabled', browserChart: true },
     personalData: { mode: 'public-only', savedMemory: false, chatHistory: false, accountBudget: false, privatePositions: false, notice: 'API 与 MCP 只研究公共市场；密钥归属用于鉴权计量，不授权读取个人记忆。个人资料范围参数不受支持并会在执行前拒绝。' },
     units: { candleTime: 'unix-seconds', drawingTime: 'unix-seconds-fractional', generatedAt: 'ISO-8601 UTC', prices: 'market.quote (see response market identity)', fundingRate: 'decimal-per-funding-period' },
     payment, analysisConfigured,
     analysisRequests: edition==='commercial'?{...DEVELOPER_REQUEST_POLICY,requiredInput:'requestId (UUID)',statusPath:'/api/v1/analysis-requests/{requestId}',conflictStatus:409,removedStatus:410,afterReceiptExpiry:'same ID may execute again; always generate a new UUID for a new task',quotaMeaning:'one admission, including failed/uncertain execution; replay and rejected admission do not add usage'}:null,
     limits: { maxCandles: 500, requestPerMinute: edition === 'commercial' ? 60 : null, aiPerKeyPerDay: edition === 'commercial' ? 20 : null },
-    unavailable: ['新的服务端行情及研究请求', '跨交易所清算热力图', '交易所私人账户数据', '下单与资金操作'],
+    unavailable: [...(!marketEnabled ? ['新的服务端行情及研究请求'] : []), '跨交易所清算热力图', '交易所私人账户数据', '下单与资金操作'],
   };
 }
 export type ResearchService = ReturnType<typeof createResearchService>;
-export function createResearchService(marketProvider = getMarket, modelSettings = publicModelSettings, orderFlowProvider?: OrderFlowProvider) {
+export function createCommunityResearchService(marketProvider = getMarket, modelSettings = publicModelSettings, orderFlowProvider?: OrderFlowProvider) {
+  return createResearchService(marketProvider === getMarket ? publicSpot : marketProvider, modelSettings, orderFlowProvider, publicDerivatives);
+}
+type SpotProvider = (symbol: string, interval: MarketData['interval'], limit?: number,
+  options?: NonNullable<Parameters<typeof getMarket>[3]> & { signal?: AbortSignal }) => Promise<MarketData>;
+export function createResearchService(marketProvider: SpotProvider = getMarket, modelSettings = publicModelSettings,
+  orderFlowProvider?: OrderFlowProvider, derivatives?: typeof publicDerivatives) {
   function assertAvailable(kind: ResearchKind) {
-    if (marketProvider === getMarket || kind === 'derivatives') throw serverMarketDisabled();
+    if (kind === 'derivatives' ? !derivatives : marketProvider === getMarket) throw serverMarketDisabled();
   }
   return {
     assertAvailable,
@@ -77,6 +86,10 @@ export function createResearchService(marketProvider = getMarket, modelSettings 
       const requestId = kind === 'analysis' ? analysisBody.parse(raw).requestId ?? randomUUID() : randomUUID();
       signal?.throwIfAborted();
       assertAvailable(kind);
+      if (kind === 'derivatives' && derivatives) {
+        const data = await derivatives(derivativeQuery.parse(raw).symbol, signal);
+        return validateResearchResponse(kind, { schemaVersion: '1.0', requestId, generatedAt: new Date().toISOString(), data, warnings: data.warnings });
+      }
       const input = analysisBody.parse(researchInput(kind, raw));
       const resolved = requestedAnalysisMethod(input.message, input.method);
       if (resolved.issue) throw new RuntimeError(400, 'invalid_analysis_method', resolved.issue);
@@ -84,7 +97,7 @@ export function createResearchService(marketProvider = getMarket, modelSettings 
       const settings = kind === 'analysis' ? modelSettings() : { provider: 'local' as const, baseUrl: '', model: '', apiKey: '', accountBalance: 1, riskPercent: 1, theme: 'light' as const };
       if (kind === 'analysis' && (settings.provider === 'local' || !modelApiKey(settings) || !settings.baseUrl || !settings.model))
         throw new RuntimeError(503, 'model_not_configured', 'AI 分析服务尚未配置。');
-      const market = structuredClone(await marketProvider(input.symbol, input.interval, input.limit));
+      const market = structuredClone(await marketProvider(input.symbol, input.interval, input.limit, { signal }));
       signal?.throwIfAborted();
       assertLiveMarket(market);
       if (!marketRequestMatches(market, input.symbol) || market.interval !== input.interval)
@@ -97,7 +110,7 @@ export function createResearchService(marketProvider = getMarket, modelSettings 
         if (normalizeMethod(method) === 'SMT背离') {
           const symbol = market.symbol === 'BTCUSDT' ? 'ETHUSDT' : 'BTCUSDT';
           try {
-            const reference = structuredClone(await marketProvider(symbol, input.interval, input.limit));
+            const reference = structuredClone(await marketProvider(symbol, input.interval, input.limit, { signal }));
             signal?.throwIfAborted();
             assertLiveMarket(reference);
             if (reference.symbol !== symbol || reference.source !== market.source || reference.interval !== market.interval

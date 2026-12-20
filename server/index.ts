@@ -1,3 +1,4 @@
+import {mountLocalModels} from './local-models.ts';
 import { coinkEnv } from '../shared/legacy-coink.ts';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
@@ -34,7 +35,7 @@ async function startServer(releaseInstance: () => void) {
     const buildDir = resolve('dist', edition ? 'commercial' : 'community');
     if (production && !existsSync(resolve(buildDir, 'index.html'))) throw new Error(`缺少${edition ? '网站版' : '开源版'}前端构建，请先运行对应 build 命令`);
     const store = new Store();
-    const app = createApp(store, {}, undefined, edition), server = createServer(app); httpServer = server;
+    const app = createApp(store, {}, undefined, edition,process.env,undefined,undefined,edition?undefined:app=>mountLocalModels(app,store)), server = createServer(app); httpServer = server;
     if (production) {
       attachProductionFrontend(app, buildDir);
     } else {

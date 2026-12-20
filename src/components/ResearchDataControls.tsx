@@ -70,7 +70,7 @@ export default function ResearchDataControls() { const tr=useText();
       {item.kind === 'workspace' ? tr('工作区研究资料',"Research") : tr('个人记忆',"Memory")}：{size(item.usedBytes)} / {size(item.limitBytes)}
       {item.enforcement === 'hard-limit' ? tr('（保存上限）'," (limit)") : tr('（容量警戒线）'," (warning threshold)")}{item.overLimit ? tr(' · 已超出'," · Over limit") : ''}。
       {tr('超限后仍可读取和导出已有资料。请先备份，再清理。','Additional data is rejected above the limit. Export a backup before removing records.')}
-    </p>)}<p>{tr("这里只统计当前工作区研究资料与个人记忆；其他云端数据、订单流和浏览器资料另计。","Only saved research and memory are counted here. Other cloud, order flow and browser data are separate.")}</p></div>}
+    </p>)}<p>{tr("这里只统计当前工作区研究资料与个人记忆；订单流和浏览器资料另计。","Only saved research and memory are counted here. Order flow and browser data are separate.")}</p></div>}
     <button type="button" className="button" disabled={busy} onClick={() => void exportData()}><Download size={14}/>{busy ? tr('正在校验导出…',"Verifying export…") : tr('导出服务端已保存研究资料',"Export server research")}</button>
     <button type="button" className="button" disabled={busy} onClick={() => void exportBrowser()}><Download size={14}/>{tr("导出此浏览器的收藏与手绘资料","Export browser favorites and drawings")}</button>
     {error && <p className="form-error" role="alert">{error}</p>}

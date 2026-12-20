@@ -56,7 +56,9 @@ import { PriceWatch } from '../../src/components/PriceWatch';
 import { terminalThemes, useTerminalTheme } from '../../src/terminal-theme';
 import { DeskLink, Surface, useDesk, routes } from '../../src/ui/terminal/Desk17';
 import '../../src/desk17.css';
-import { ResearchDesk, LiveResearch, ResearchStart } from '../../src/ui/terminal/ResearchDesk';
+const ResearchDesk=loadFeature(async()=>({default:(await import('../../src/ui/terminal/ResearchDesk')).ResearchDesk}),'AI 研究');
+const LiveResearch=loadFeature(async()=>({default:(await import('../../src/ui/terminal/ResearchDesk')).LiveResearch}),'AI 研究');
+const ResearchStart=loadFeature(async()=>({default:(await import('../../src/ui/terminal/ResearchDesk')).ResearchStart}),'AI 研究');
 import '../../src/ui/terminal/research.css';
 import '../../src/ui/terminal/v18.css';
 const Feeds17 = loadFeature(() => import('../../src/ui/terminal/Feeds17'), '新闻资讯');
@@ -888,7 +890,7 @@ export default function App() {
       const current = readPublicSettings(await api('/settings'));
       bootstrapPoll.invalidate();
       setData((value) => ({ ...value, settings: current }));
-      setModal({ kind: 'settings', item: target === 'account' ? { ...current, startAccount: true } : current });
+      setModal({ kind: 'settings', item: target === 'account' ? { ...current, startAccount: true } : target === 'model' ? {...current,startModel:true} : current });
     } catch (error) {
       toast((error as Error).message);
     } finally {
@@ -1398,9 +1400,9 @@ export default function App() {
                 />
               </Surface>
             )}
-            {!guest && (
+            {!guest && desk.seen.includes('ai') && (
               <Surface id="ai" label={titles.ai} desk={desk}>
-                <ResearchDesk sessions={data.sessions} current={session} onSelect={loadSession} onNew={newTask} onSettings={dataReady && !settingsBusy ? () => void openSettings() : undefined}
+                <ResearchDesk sessions={data.sessions} current={session} onSelect={loadSession} onNew={newTask} onSettings={dataReady && !settingsBusy ? () => void openSettings('model') : undefined}
                   onAll={() => go('history')} host={setAIHost} />
               </Surface>
             )}

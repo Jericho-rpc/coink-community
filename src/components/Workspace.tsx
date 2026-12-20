@@ -1,5 +1,5 @@
 import {outputIssue} from '../../shared/research-output';
-import {AgentAnswer} from './AgentAnswer';
+const AgentAnswer=loadFeature(async()=>({default:(await import('./AgentAnswer')).AgentAnswer}),'研究结果');
 import {AssistantMessage} from './AssistantMessage';
 import { getLanguage, useText } from '../language';
 import {DeskPanel,DeskTabs} from './DeskPanel';
@@ -241,7 +241,7 @@ export default function Workspace(p:Props & {researchStart?:React.ComponentType<
    const info=!queuedMethod&&!runAttachment&&!queuedRequestText&&!instructions.requestText&&assistantInfoIntent(content);
    if(info){
      const missing=preferences.modelId&&!school&&!deskOpen&&canStream&&v2?!selectedModel?.available:mainUnavailable;
-     const answer=info==='identity'?(missing?text('当前没有可用的模型。请在「偏好与模型 → AI 模型」中选择。','No available model. Choose one in Settings → AI models.'):!personalName&&(!modelName||modelName==='CoinK AI')?text('我是 CoinK 市场研究助手。当前使用平台默认配置，暂时无法确认具体型号。','I’m CoinK’s research assistant. The platform model name is unavailable.'):text(`我是 CoinK 市场研究助手。当前${school?'画图':'研究'}选择的模型是 ${modelName}。`,`I’m CoinK’s research assistant. Selected ${school?'drawing':'research'} model: ${modelName}.`)):
+     const answer=info==='identity'?(missing?text('当前没有可用的模型。请在「偏好与模型 → AI 模型」中选择。','No available model. Choose one in Settings → AI models.'):!personalName&&(!modelName||modelName==='CoinK AI')?text('我是 CoinK 市场研究助手。当前无法确认具体型号，请核对模型设置。','I’m CoinK’s research assistant. Check model settings for the selected model.'):text(`我是 CoinK 市场研究助手。当前${school?'画图':'研究'}选择的模型是 ${modelName}。`,`I’m CoinK’s research assistant. Selected ${school?'drawing':'research'} model: ${modelName}.`)):
        info==='thanks'?text('不客气。','You’re welcome.'):text((info==='hello'?'你好！':'')+'我可以核对行情、比较成交和盘口、分析异动，也可以在主图上画线。你可以直接提问，或点击「选 K 线」指定时间。','I can check market data, compare trades and depth, investigate moves, or draw on your chart. Ask a question or select a candle.');
      setInfoReply({question:content,answer,key:contextKey});setInput('');setLastError('');setClarify(undefined);chatScroll.scrollToLatest();return;
    }

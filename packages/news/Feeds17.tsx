@@ -3,23 +3,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, Copy, Crosshair, Pause, Play, Sparkles } from 'lucide-react';
 import { EventView, useWire, storyText } from '../../src/ui/terminal/MarketNews';
 import type { Story, WireFeed } from '../../shared/wire';
-import { storyPath, compareStories, type WireSort } from '../../shared/wire';
+import { storyPath, compareStories, wireKey, type WireSort } from '../../shared/wire';
 import { useText, useLanguage } from '../../src/language';
-import { getScopedItem, setScopedItem } from '../../src/storage';
+import { getScopedItem, setScopedItem, scopedStorageKey } from '../../src/storage';
+import { loadLibrary, matches, persistMarks, savedKey, savedStories, type Saved } from './library';
 const feeds: WireFeed[] = ['latest', 'important', 'equation'];
-function restore() {
-  try {
-    return JSON.parse(getScopedItem('news17') || '{}') as Record<string, number>;
-  } catch {
-    return {};
-  }
-}
 type Controls = { active: boolean; analyze: (s: string) => void; locate: (t: number) => void };
 export default function Feeds17(props: Controls) {
   const t = useText(),
     [query, search] = useState(''),
     [only, filter] = useState(false),
-    [marks, set] = useState(restore),
+    [{marks,saved}, set] = useState(loadLibrary),
+    [storageError, warn] = useState(false),
     [story, openStory] = useState(''),
     [version, retry] = useState(0),
     [tab, choose] = useState(0),
@@ -52,21 +47,37 @@ export default function Feeds17(props: Controls) {
     document.addEventListener('keydown', dismiss);
     return () => document.removeEventListener('keydown', dismiss);
   }, [story, props.active, back]);
-  const mark = useCallback((k: string, n: number) => {
-    set((old) =>
-      n === 2 && old[k] & 2 ? old : { ...old, [k]: n === 2 ? (old[k] || 0) | 2 : (old[k] || 0) ^ 1 },
-    );
+  const mark = useCallback((k: string) => {
+    set(old => old.marks[k] & 2 ? old : {...old, marks:{...old.marks,[k]:(old.marks[k] || 0) | 2}});
   }, []);
-  useEffect(() => {
+  function bookmark(key:string, item?:Saved[string]) {
+    const next = {...saved};
+    const flags = {...marks};
+    if (flags[key] & 1) { delete next[key]; flags[key] &= 2; }
+    else if (item) { next[key] = item; flags[key] = (flags[key] || 0) | 1; }
     try {
-      setScopedItem('news17', JSON.stringify(marks));
-    } catch {}
+      setScopedItem(savedKey, JSON.stringify(next));
+      set({saved:next,marks:flags});
+      warn(false);
+    } catch { warn(true); }
+  }
+  useEffect(() => {
+    try { persistMarks(marks); } catch { warn(true); }
   }, [marks]);
+  useEffect(()=>{
+    function sync(e:StorageEvent) {
+      if (e.key===null || e.key===scopedStorageKey(savedKey)) set(loadLibrary());
+    }
+    window.addEventListener('storage',sync);
+    return ()=>window.removeEventListener('storage',sync);
+  },[]);
   return (
     <div className={'n17' + (single ? ' single' : '')} data-reading={!!story}>
       <div className="line17">
         <input
           type="search"
+          maxLength={80}
+          title={only?t('搜索已收藏的报道','Search saved stories'):t('历史搜索：1ms 近 14 天、重要快讯 24 小时、方程式近 30 天','Search: 1ms 14 days, important 24 hours, Equation 30 days')}
           aria-label={t('搜索币种、关键词', 'Symbol or keyword')}
           placeholder={t('搜索币种、关键词', 'Symbol or keyword')}
           value={query}
@@ -79,6 +90,7 @@ export default function Feeds17(props: Controls) {
         <button className="d17-wide" onClick={() => one(!single)}>
           {single ? t('三列', 'Three columns') : t('单列', 'Single column')}
         </button>
+        {storageError && <small role="alert">{t('无法保存，请检查浏览器存储空间','Could not save. Check browser storage.')}</small>}
       </div>
       <div className="line17 n17tabs">
         {names.map((n, i) => (
@@ -96,9 +108,9 @@ export default function Feeds17(props: Controls) {
             readStory={(key, button) => {
               trigger.current = button;
               openStory(key);
-              mark(key, 2);
+              mark(key);
             }}
-            {...{ query, marks, only, mark, id }}
+            {...{ query, marks, saved, only, mark, bookmark, id }}
             visible={tab === i}
             label={names[i]}
           />
@@ -109,6 +121,7 @@ export default function Feeds17(props: Controls) {
           <EventView
             key={story}
             id={story}
+            saved={saved[story]?.story}
             admin={false}
             version={version}
             retry={() => retry((v) => v + 1)}
@@ -124,6 +137,8 @@ function Column({
   active,
   query,
   marks,
+  saved,
+  bookmark,
   only,
   mark,
   id,
@@ -137,7 +152,9 @@ function Column({
   query: string;
   marks: Record<string, number>;
   only: boolean;
-  mark: (k: string, v: number) => void;
+  mark: (k: string) => void;
+  saved: Saved;
+  bookmark: (key:string, item?:Saved[string])=>void;
   id: WireFeed;
   label: string;
   visible: boolean;
@@ -162,8 +179,18 @@ function Column({
     const timer = setInterval(() => tick(Date.now()), 15000);
     return () => clearInterval(timer);
   }, [active, paused]);
-  const { value:rest, error, busy } = useWire<Story[]>(active && !paused ? '/news?feed=' + id + (id === 'important' ? '&sort='+sort : '') : '', version);
-  const {value,state}=useNewsUpdates(id,active&&!paused,rest,sort,retry);
+  const term = only ? '' : query.trim();
+  const [search,setSearch] = useState('');
+  useEffect(()=>{
+    if (!term) { setSearch(''); return; }
+    const timer = setTimeout(()=>setSearch(term),400);
+    return ()=>clearTimeout(timer);
+  },[term]);
+  const url = '/news?feed=' + id + (id === 'important' ? '&sort='+sort : '');
+  const live = active && !paused && !term && !only;
+  const { value:rest, error, busy } = useWire<Story[]>(live ? url : '', version);
+  const {value,state}=useNewsUpdates(id,live,rest,sort,retry);
+  const history = useWire<Story[]>(active && term && search===term ? url + '&q='+encodeURIComponent(term) : '', version, 0);
   const checked = paused ? last : value?.checked || last;
   const delayed = !!checked && (now - checked > 90000 || !!value?.stale);
   const status = paused ? t('已暂停','Paused') : state==='offline' ? t('离线','Offline') : delayed ? t('数据延迟','Delayed') : state==='recovering' ? t('重新连接','Reconnecting') : '';
@@ -204,7 +231,7 @@ function Column({
             timers.set(
               el,
               window.setTimeout(() => {
-                if (!document.hidden && el.getClientRects().length) mark(el.dataset.story!, 2);
+                if (!document.hidden && el.getClientRects().length) mark(el.dataset.story!);
                 observer.unobserve(el);
                 stop(el);
               }, 1500),
@@ -226,22 +253,22 @@ function Column({
       observer.disconnect();
       timers.forEach(clearTimeout);
     };
-  }, [active, current, query, only, visible, mark]);
-  const rows = current.filter(s => id!=='important' || (s.time >= now - 86400000 && (s.importance??0)>=2)).sort(compareStories(sort)).filter(
-    (s) =>
-      (!only || marks[s.key] & 1) &&
-      [s.title, s.summary, s.original, s.originalEn, s.summaryEn, s.en, s.symbols.join(' '), s.source]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-  );
+  }, [active, current, query, only, visible, mark, saved, history.value]);
+  const candidates = only ? savedStories(id,saved,marks,current) : current;
+  const local = candidates.filter(s=>matches(s,query));
+  const combined = new Map(local.map(s=>[s.key,s]));
+  if (term) for (const s of history.value?.data || []) combined.set(s.key,s);
+  const rows = [...combined.values()].filter(s => only || id!=='important' || (s.time >= now - 86400000 && (s.importance??0)>=2)).sort(compareStories(sort));
+  // Older versions kept only IDs. Keep those links accessible after they leave the live feed.
+  const legacy = only && !query.trim() ? Object.keys(marks).filter(key=>marks[key]&1 && !saved[key] && !combined.has(key) &&
+    (key.startsWith('eq-') ? id==='equation' : id==='latest')) : [];
   return (
     <section className={visible ? 'chosen' : ''}>
       <header>
         <div>
           <strong>{label}</strong>
           <small title={channel + ' · ' + (state==='live'?t('实时推送','Live stream'):t('定时更新','Periodic refresh'))}>
-            {id==='important' && '24h · '}{status || (state==='live' && <i className="wire-live"/>)} {checked ? new Date(checked).toLocaleTimeString([], {hour12:false}) : '—'}
+            {only ? t('已收藏','Saved') : term ? (id==='important' ? '24h' : id==='equation' ? '30d' : '14d') : <>{id==='important' && '24h · '}{status || (state==='live' && <i className="wire-live"/>)} {checked ? new Date(checked).toLocaleTimeString([], {hour12:false}) : '—'}</>}
           </small>
         </div>
         {id==='important' && <select className="wire-sort" aria-label={t('重要快讯排序','Order important news')} value={sort} onChange={e=>{
@@ -249,11 +276,11 @@ function Column({
           setSort(next); ref.current?.scrollTo(0,0);
           try { setScopedItem('news.sort',next); } catch { /* storage restricted */ }
         }}><option value="importance">{t('重要度排序','Importance')}</option><option value="time">{t('时间排序','Newest')}</option></select>}
-        <button title={paused ? t('继续', 'Resume') : t('暂停', 'Pause')} onClick={() => pause(!paused)}>
+        {!term && !only && <button title={paused ? t('继续', 'Resume') : t('暂停', 'Pause')} onClick={() => pause(!paused)}>
           {paused ? <Play size={15} /> : <Pause size={15} />}
-        </button>
+        </button>}
       </header>
-      {!paused && state!=='offline' && (delayed || (error && !checked)) ? (
+      {only ? null : term ? (history.error || history.value?.stale) && <button onClick={()=>retry(v=>v+1)}>{t('历史搜索暂不可用 · 重试','History unavailable · Retry')}</button> : !paused && state!=='offline' && (delayed || (error && !checked)) ? (
         <button onClick={() => retry((v) => v + 1)}>{t('更新失败，保留旧内容 · 重试', 'Stale · Retry')}</button>
       ) : pending > 0 ? (
         <button
@@ -266,8 +293,15 @@ function Column({
         </button>
       ) : null}
       <div ref={ref} onScroll={e=>{if(!paused && e.currentTarget.scrollTop<=1 && value && current!==value.data)merge()}}>
-        {!rows.length && (
-          busy && !paused ? <div className="wire-loading" role="status" aria-label={t('正在读取','Loading')}/> : <p>{error?t('暂时无法读取快讯','Feed unavailable'):only?t('暂无匹配的收藏','No saved stories'):t('暂无匹配快讯', 'No stories')}</p>
+        {legacy.map(key=><article key={key}>
+          <small>{t('旧版收藏','Legacy bookmark')} · {key}</small>
+          <div className="line17">
+            {wireKey.test(key) && <button onClick={e=>readStory(key,e.currentTarget)}>{t('查看报道','Read report')}</button>}
+            <button onClick={()=>bookmark(key)}>{t('取消收藏','Remove bookmark')}</button>
+          </div>
+        </article>)}
+        {!rows.length && !legacy.length && (
+          !only && (term ? history.busy : busy && !paused) ? <div className="wire-loading" role="status" aria-label={t('正在读取','Loading')}/> : <p>{error?t('暂时无法读取快讯','Feed unavailable'):only?t('暂无匹配的收藏','No saved stories'):t('暂无匹配快讯', 'No stories')}</p>
         )}
         {rows.map((s) => {
           const { title, body, alternate } = storyText(s, en),
@@ -316,7 +350,7 @@ function Column({
                 <button
                   title={t('收藏', 'Save')}
                   aria-pressed={!!(marks[s.key] & 1)}
-                  onClick={() => mark(s.key, 1)}
+                  onClick={() => bookmark(s.key,{feed:id, story:s})}
                 >
                   <Bookmark size={14} />
                 </button>

@@ -1,0 +1,2 @@
+.local-welcome{position:fixed;z-index:80;right:16px;bottom:20px;max-width:min(370px,calc(100vw - 32px));padding:16px;line-height:1.6;font-size:14px;border:1px solid var(--line,#717888);background:var(--panel,#14171c);color:var(--text,#eef2f5);border-radius:8px;box-shadow:0 12px 40px #0003}
+.local-welcome p{margin:6px 0 12px}.local-welcome a{color:inherit;margin-right:20px}.local-welcome button{float:right}

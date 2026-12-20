@@ -1,3 +1,4 @@
+import {ModelCatalogue,Migration} from './LocalTools';
 import {SettingsCenter,type Category} from '../../src/components/SettingsCenter';
 import { useText } from '../../src/language';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
@@ -37,7 +38,7 @@ export default function SettingsForm({settings,theme,onSave,toast,onBusy}:{setti
  };
  const submit=(event:FormEvent)=>{event.preventDefault();if(page!=='data')void perform(false)};
  const exportDraft=()=>{const {apiKey:_key,hasApiKey:_has,revision:_revision,...fields}=payload();download('Coink-settings-draft.json',JSON.stringify({product:'Coink',kind:'settings',payload:fields,apiKeyOmitted:Boolean(v.apiKey)},null,2),'application/json')};
- const [page,selectPage]=useState<Category>('display');
+ const [page,selectPage]=useState<Category>(settings.startModel?'model':'display');
  const select=(next:Category)=>{if(!conflict&&!uncertain)setError('');selectPage(next)};
  const unsaved=Boolean(v.apiKey||v.clearApiKey||['baseUrl','model','provider','effort','theme','displayLocale','timeZone','accountBalance','riskPercent','budgetConfirmed'].some(k=>v[k]!==initial[k]));
  return <SettingsCenter page={page} select={select} locked={busy||testing} available={['display','model','risk','data']}><form data-unsaved={unsaved} className="settings-form" onSubmit={submit}>
@@ -46,6 +47,7 @@ export default function SettingsForm({settings,theme,onSave,toast,onBusy}:{setti
    <fieldset disabled={page!=='display'} hidden={page!=='display'}><TimeDisplayFields value={v} onChange={set} theme={chosenTheme??theme} onTheme={chooseTheme}/></fieldset>
    <fieldset disabled={page!=='model'} hidden={page!=='model'} className="preference-section">
    <h3><Cpu size={15}/>{tr('AI 模型','AI model')}<small>{!ready?tr('未连接','Not connected'):modelEdited?tr('待保存','Unsaved'):capability?.status==='available'?tr('工具已验证','Tools verified'):tr('待验证','Unverified')}</small></h3>
+   {page==='model'&&<ModelCatalogue locked={busy||testing||unsaved}/>}
    <div className="form-grid model-fields">
     <Field label={tr('API 基础地址','API base URL')}><input type="url" required={page==='model'&&configuring} value={v.baseUrl} maxLength={2048} onChange={e=>set('baseUrl',e.target.value)} placeholder="https://api.deepseek.com/v1"/></Field>
     <Field label={tr('模型名称','Model')}><input required={page==='model'&&configuring} maxLength={200} value={v.model} onChange={e=>set('model',e.target.value)} placeholder="deepseek-v4-flash"/></Field>
@@ -59,7 +61,7 @@ export default function SettingsForm({settings,theme,onSave,toast,onBusy}:{setti
    </fieldset>
    <fieldset disabled={page!=='risk'} hidden={page!=='risk'}><RiskFields value={v} change={set} confirm={flag=>set('budgetConfirmed',flag)}/></fieldset>
   </fieldset>
-  <div hidden={page!=='data'}><ResearchDataControls/></div>
+  <div hidden={page!=='data'}><Migration/><ResearchDataControls/></div>
   </div>
   {error&&<p className="form-error" role="alert">{error}</p>}
   {conflict&&<p className="note">{tr("当前草稿已保留。请导出后关闭窗口，重新打开并核对最新设置；密钥不包含在草稿中。","Draft kept. Export it, close the window and reopen settings to check the latest values. Keys are excluded.")}</p>}

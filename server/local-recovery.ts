@@ -21,7 +21,7 @@ const MAX_FILES = 4096, MAX_FILE_BYTES = 8 * 1024 ** 3, MAX_TOTAL_BYTES = 64 * 1
 const JSON_CHECK_BYTES = 24 * 1024 * 1024;
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const dataPathPattern = new RegExp(`^(workspace\\.json|memory\\.json|background-cursors\\.json|model-usage\\.json|model-capabilities\\.json|order-flow\\.sqlite|commercial/accounts\\.sqlite|tenants/${uuid}/(workspace|memory|background-cursors)\\.json)$`);
+const dataPathPattern = new RegExp(`^(news\\.sqlite|local-models\\.json|btc-history/((history|long-short|depth-v2)\\.sqlite|provider-quota\\.json)|workspace\\.json|memory\\.json|background-cursors\\.json|model-usage\\.json|model-capabilities\\.json|order-flow\\.sqlite|commercial/accounts\\.sqlite|tenants/${uuid}/(workspace|memory|background-cursors)\\.json)$`);
 const fail = (message: string): never => { throw new Error(message); };
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const aad = (id: string, index: number, path: string) => Buffer.from(`${FORMAT}|${id}|${index}|${path}`);
@@ -34,7 +34,7 @@ const fileSchema = z.object({ path: z.string().regex(dataPathPattern), blob: z.s
 const manifestSchema = z.object({ format: z.literal(FORMAT), schema: z.literal(1), id: z.string().uuid(),
   createdAt: z.string().datetime(), apiContract: z.literal(API_CONTRACT_VERSION), sourceFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
   files: z.array(fileSchema).min(1).max(MAX_FILES), tenants: z.array(z.string().regex(new RegExp(`^${uuid}$`))).max(MAX_FILES),
-  activation: z.literal('forbidden-isolated-copy'), includesSecrets: z.literal(true) }).strict();
+  activation: z.enum(['forbidden-isolated-copy','local-community']), includesSecrets: z.literal(true) }).strict();
 type Manifest = z.infer<typeof manifestSchema>;
 type ManifestFile = Manifest['files'][number];
 
@@ -75,16 +75,17 @@ async function fingerprint() {
   const paths: string[] = [];
   const walk = async (directory: string) => {
     for (const entry of await readdir(join(sourceRoot, directory), { withFileTypes: true })) {
+      if (entry.name === 'node_modules') continue;
       const path = `${directory}/${entry.name}`;
       if (entry.isSymbolicLink()) fail('源码兼容性校验拒绝链接');
       if (entry.isDirectory()) await walk(path);
       else if (entry.isFile() && path.endsWith('.ts')) paths.push(path);
     }
   };
-  await walk('server'); await walk('shared');
+  await walk('server'); await walk('shared'); await walk('packages');
   if (await exists(join(sourceRoot, 'commercial/server'))) await walk('commercial/server');
   const digest = createHash('sha256');
-  for (const path of paths.sort()) digest.update(path + '\0' + hash(await readFile(join(sourceRoot, path))) + '\n');
+  for (const path of paths.sort()) digest.update(path + '\0' + hash((await readFile(join(sourceRoot, path),'utf8')).replace(/\r\n/g,'\n')) + '\n');
   return digest.digest('hex');
 }
 
@@ -96,12 +97,12 @@ async function listData(root: string) {
       const info = await lstat(join(root, path));
       if (info.isSymbolicLink() || !info.isDirectory() && !info.isFile()) fail('数据目录包含链接或非普通文件');
       if (info.isDirectory()) {
-        if (!['commercial', 'tenants'].includes(path) && !new RegExp(`^tenants/${uuid}$`).test(path)) fail('数据目录包含不支持的目录，未静默省略');
+        if (!['commercial', 'tenants','btc-history'].includes(path) && !new RegExp(`^tenants/${uuid}$`).test(path)) fail('数据目录包含不支持的目录，未静默省略');
         if (path.startsWith('tenants/')) tenants.push(entry.name);
         await walk(path); continue;
       }
       if (['.instance-lock.sqlite', '.instance-lock.sqlite-journal'].includes(path)) continue;
-      if (/^(order-flow\.sqlite|commercial\/accounts\.sqlite)-(wal|shm|journal)$/.test(path)) {
+      if (/^(news\.sqlite|btc-history\/(history|long-short|depth-v2)\.sqlite|order-flow\.sqlite|commercial\/accounts\.sqlite)-(wal|shm|journal)$/.test(path)) {
         if (!(await exists(join(root, path.replace(/-(wal|shm|journal)$/, ''))))) fail('SQLite附属文件缺少主库');
         continue; // SQLite backup API incorporates the committed WAL, never raw-copy sidecars.
       }
@@ -133,6 +134,7 @@ async function validateFile(path: string, relativePath: string): Promise<Manifes
   const value: unknown = JSON.parse(await readFile(path, 'utf8'), (_key, data: unknown) => {
     if (typeof data === 'number' && !Number.isFinite(data)) fail('JSON包含非有限数值'); return data;
   });
+  if(relativePath==='local-models.json' && Array.isArray(value))return 'json-object-and-identities';
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('JSON资料必须为对象');
   const object = value as Record<string, unknown>;
   if (relativePath.endsWith('background-cursors.json')) { parseBackgroundCursors(object); return 'background-cursors-schema'; }
@@ -200,11 +202,11 @@ function summary(manifest: Manifest) {
   return { format: FORMAT, backupId: manifest.id, files: manifest.files.length, tenants: manifest.tenants.length,
     bytes: manifest.files.reduce((sum, file) => sum + file.size, 0),
     rawOnlyFiles: manifest.files.filter(file => file.validation === 'raw-json-over-read-limit').length,
-    sourceCompatibility: 'exact-source-fingerprint', isolated: true, productionApproved: false,
+    sourceCompatibility: 'exact-source-fingerprint', migrationAvailable: manifest.activation==='local-community', isolated: true, productionApproved: false,
     scope: 'Local Node data only; no Cloudflare SQL/KV/alarm, browser data, environment or independent retention automation.' };
 }
 
-export async function createLocalBackup(options: { dataDir: string; outputDir: string; keyFile: string }) {
+export async function createLocalBackup(options: { dataDir: string; outputDir: string; keyFile: string; communityMigration?:boolean }) {
   const root = await safePath(options.dataDir, 'directory'), output = await safePath(options.outputDir, 'new');
   const { key, keyPath } = await loadKey(options.keyFile);
   if (within(root, output) || within(output, root) || within(root, keyPath) || within(output, keyPath)) { key.fill(0); fail('备份和密钥必须与资料目录分开，不能互相嵌套'); }
@@ -215,8 +217,9 @@ export async function createLocalBackup(options: { dataDir: string; outputDir: s
     const scratch = join(staging, '.plaintext'); await mkdir(scratch, { mode: 0o700 });
     const { paths, tenants } = await listData(root);
     await validateTenants(root, tenants);
+    if(options.communityMigration && (tenants.length || paths.some(path=>/^(commercial|tenants)\//.test(path)) || !paths.includes('workspace.json')))fail('请选择独立社区工作区');
     const manifest: Manifest = { format: FORMAT, schema: 1, id: randomUUID(), createdAt: new Date().toISOString(),
-      apiContract: API_CONTRACT_VERSION, sourceFingerprint: await fingerprint(), files: [], tenants, activation: 'forbidden-isolated-copy', includesSecrets: true };
+      apiContract: API_CONTRACT_VERSION, sourceFingerprint: await fingerprint(), files: [], tenants, activation: options.communityMigration?'local-community':'forbidden-isolated-copy', includesSecrets: true };
     for (const [index, path] of paths.entries()) {
       let source = join(root, path);
       if (path.endsWith('.sqlite')) {
@@ -238,8 +241,8 @@ export async function createLocalBackup(options: { dataDir: string; outputDir: s
   } finally { key.fill(0); release(); await rm(staging, { recursive: true, force: true }); }
 }
 
-async function unpack(root: string, target: string, key: Buffer, manifest: Manifest) {
-  await writeFile(join(target, RECOVERY_ISOLATION_MARKER), JSON.stringify({ format: FORMAT, backupId: manifest.id, restoredAt: new Date().toISOString(),
+async function unpack(root: string, target: string, key: Buffer, manifest: Manifest, communityMigration=false) {
+  if(!communityMigration)await writeFile(join(target, RECOVERY_ISOLATION_MARKER), JSON.stringify({ format: FORMAT, backupId: manifest.id, restoredAt: new Date().toISOString(),
     activation: 'forbidden', reason: 'Old sessions, keys, invites and deleted data may exist. No authoritative deletion/revocation reconciliation or activation tool is provided.' }), { flag: 'wx', mode: 0o600, flush: true });
   for (const id of manifest.tenants) await mkdir(join(target, 'tenants', id), { recursive: true, mode: 0o700 });
   for (const [index, file] of manifest.files.entries()) {
@@ -267,7 +270,7 @@ export async function verifyLocalBackup(options: { backupDir: string; keyFile: s
   } finally { key.fill(0); if (temp) await rm(temp, { recursive: true, force: true }); }
 }
 
-export async function restoreLocalBackup(options: { backupDir: string; targetDir: string; keyFile: string }) {
+export async function restoreLocalBackup(options: { backupDir: string; targetDir: string; keyFile: string; communityMigration?:boolean }) {
   const root = await safePath(options.backupDir, 'directory'), target = await safePath(options.targetDir, 'new');
   const { key, keyPath } = await loadKey(options.keyFile);
   if (within(root, target) || within(target, root) || within(target, keyPath) || within(root, keyPath)) { key.fill(0); fail('恢复目标、备份与密钥不能互相嵌套'); }
@@ -276,30 +279,35 @@ export async function restoreLocalBackup(options: { backupDir: string; targetDir
   try {
     const manifest = await readManifest(root, key);
     await mkdir(staging, { mode: 0o700 });
-    await unpack(root, staging, key, manifest);
+    if(options.communityMigration){
+      // Explicit local-only import. Never activate the general quarantine restore or a tenant backup.
+      if(manifest.activation!=='local-community'||manifest.tenants.length || !manifest.files.some(f=>f.path==='workspace.json') ||
+        manifest.files.some(f=>/^(commercial|tenants)\//.test(f.path)||f.validation==='raw-json-over-read-limit'))fail('仅支持已验证的独立社区工作区');
+    }
+    await unpack(root,staging,key,manifest,options.communityMigration);
     if (await exists(target)) fail('恢复目标已存在，未覆盖');
     await rename(staging, target);
-    return { ...summary(manifest), restored: true, activationAvailable: false };
+    return { ...summary(manifest), restored: true, isolated:!options.communityMigration, activationAvailable: !!options.communityMigration };
   } finally { key.fill(0); await rm(staging, { recursive: true, force: true }); }
 }
 
 async function cli() {
   const [command, ...args] = process.argv.slice(2);
   if (command === '--help' && !args.length) {
-    process.stdout.write('Local offline Node recovery; never changes Cloudflare. Stop the instance first.\nkeygen --key-file PATH\nbackup --data-dir PATH --output-dir NEW_PATH --key-file PATH\nverify --backup-dir PATH --key-file PATH\nrestore --backup-dir PATH --target-dir NEW_PATH --key-file PATH\nRestore always remains quarantined; no activation command.\n'); return;
+    process.stdout.write('Local offline Node recovery; never changes Cloudflare. Stop the instance first.\nkeygen --key-file PATH\nbackup-community --data-dir PATH --output-dir NEW_PATH --key-file PATH\nbackup --data-dir PATH --output-dir NEW_PATH --key-file PATH\nverify --backup-dir PATH --key-file PATH\nrestore --backup-dir PATH --target-dir NEW_PATH --key-file PATH\nrestore: inspection only. migrate-community: import a verified community workspace into a new directory (same arguments as restore).\n'); return;
   }
   const fields: Record<string, string> = {};
   for (let index = 0; index < args.length; index += 2) {
     if (!args[index]?.startsWith('--') || !args[index + 1] || args[index + 1].startsWith('--') || fields[args[index]]) fail('命令参数无效');
     fields[args[index]] = args[index + 1];
   }
-  const expected: Record<string, string[]> = { keygen: ['--key-file'], backup: ['--data-dir', '--output-dir', '--key-file'], verify: ['--backup-dir', '--key-file'], restore: ['--backup-dir', '--target-dir', '--key-file'] };
+  const expected: Record<string, string[]> = { keygen: ['--key-file'], 'backup-community':['--data-dir','--output-dir','--key-file'], backup: ['--data-dir', '--output-dir', '--key-file'], verify: ['--backup-dir', '--key-file'], 'migrate-community':['--backup-dir','--target-dir','--key-file'], restore: ['--backup-dir', '--target-dir', '--key-file'] };
   if (!expected[command] || Object.keys(fields).length !== expected[command].length || expected[command].some(name => !fields[name])) fail('使用 --help 查看严格参数；不读取.env或默认生产目录');
   let result: unknown;
   if (command === 'keygen') result = await generateRecoveryKey(fields['--key-file']);
-  if (command === 'backup') result = await createLocalBackup({ dataDir: fields['--data-dir'], outputDir: fields['--output-dir'], keyFile: fields['--key-file'] });
+  if (command === 'backup'||command==='backup-community') result = await createLocalBackup({ communityMigration:command==='backup-community', dataDir: fields['--data-dir'], outputDir: fields['--output-dir'], keyFile: fields['--key-file'] });
   if (command === 'verify') result = await verifyLocalBackup({ backupDir: fields['--backup-dir'], keyFile: fields['--key-file'] });
-  if (command === 'restore') result = await restoreLocalBackup({ backupDir: fields['--backup-dir'], targetDir: fields['--target-dir'], keyFile: fields['--key-file'] });
+  if (command === 'restore'||command==='migrate-community') result = await restoreLocalBackup({ communityMigration:command==='migrate-community', backupDir: fields['--backup-dir'], targetDir: fields['--target-dir'], keyFile: fields['--key-file'] });
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) cli().catch(() => {

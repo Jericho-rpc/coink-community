@@ -3,10 +3,12 @@ import pairs from '../../shared/peers172.json';
 import { Placeholder } from '../../src/ui/Loading';
 import { direct, providers, quoteTarget, type DataOffer, type DataResult } from '../../shared/providers17';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../../src/api';
+import { OrderDetails,type Order } from './OrderDetails';
+import { api,ApiError } from '../../src/api';
 import { useLanguage, useText } from '../../src/language';
 import { getScopedItem, setScopedItem, isGuestWorkspace } from '../../src/storage';
 import { check402, price402, type Quote402 } from '../../shared/data-market';
+import {walletIssue} from '../wallet/browserWallet';
 import { sign, type WalletSession } from '../../src/feeds/wallet';
 import {
   X,
@@ -197,12 +199,12 @@ const keySites: Record<string, string> = {
   SiftingIO: 'https://sifting.io',
 };
 const sortOrder = { ready: 0, quote: 1, key: 2, paused: 3, pending: 4 };
-type Config = { consent: boolean; source: string; personal: boolean; platform: boolean; writable: boolean };
+type Config = { storageError?:boolean; last?:string; aiCount:number; consent: boolean; source: string; personal: boolean; platform: boolean; writable: boolean };
 type Account = {
   admin: boolean;
   allowed: boolean;
-  orders: { created: number; id: string; amount: string; state: string; tx: string }[];
-  queries?: { route: string; at: number; status: string }[];
+  orders: Order[];
+  queries?: { route: string; at: number; status: string; params?:string }[];
 };
 type Saved = Record<string, Params>;
 const post = (path: string, body: unknown) => api(path, { method: 'POST', body: JSON.stringify(body) });
@@ -550,10 +552,10 @@ export default function DataMarket({
         patch(id, { result: await post('/data-market/query', payload), submitted: params, previous: false });
     } catch (e) {
       patch(id, {
-        unknown: submitted,
-        message: submitted
-          ? t('WALLET_PENDING · 付款待核对，请先查看我的查询', 'Check payment history before retrying')
-          : (e as {code?:number})?.code===4001 ? t('WALLET_REJECT · 已取消签名，未付款','WALLET_REJECT · Signature cancelled. No payment.') : String((e as Error).message),
+        unknown: submitted && !(e instanceof ApiError && [400,403,409].includes(e.status)) || e instanceof ApiError && e.data?.code==='existing_order',
+        message: e instanceof ApiError && (e.status<500||e.data?.code==='paid_no_data') ? e.message : submitted
+          ? t('付款待核对，请先查看我的查询', 'Check payment history before retrying')
+          : walletIssue(e)==='WALLET_REJECT' ? t('已取消签名，未付款','Signature cancelled. No payment.') : String((e as Error).message),
       });
     } finally {
       locks.current.delete(id);
@@ -619,6 +621,7 @@ export default function DataMarket({
       find(selected.id);
       showRow(selected.id);
       patch(selected.id, {
+        message:selected.method==='api'?t('AI 申请：核对参数后再查询，结果需手动交给 AI。','Review parameters. Send the result to AI manually.'):undefined,
         params: Object.fromEntries(
           fields(selected)
             .filter((k) => Object.hasOwn(activeOffer.params, k))
@@ -862,6 +865,7 @@ export default function DataMarket({
               page(id);
               note('');
               if (id === 'orders') void run(async () => access(await api('/data-market/history')));
+              if (id === 'keys') void run(async () => configure((await api('/data-market/providers')).credentials));
             }}
           >
             {
@@ -922,18 +926,19 @@ export default function DataMarket({
         <article className="desk-keys">
           <h2>{t('数据源密钥', 'My assets · Data keys')}</h2>
           <p>
-            {t(
+            {__COINK_BUILD_EDITION__==='community'?t('密钥在本机加密保存。打开 AI 使用前，请确认套餐允许模型处理；关闭后仍可逐次确认查询。','Keys are stored locally. Enable automatic queries only if your plan permits AI processing. Otherwise review each request.'):t(
               '优先使用你的个人套餐。密钥保存后不可查看，移除后恢复使用已授权的平台套餐。',
               'Personal plan first. Remove your key to return to eligible platform access.',
             )}
           </p>
+          {__COINK_BUILD_EDITION__==='community' && cfg.some(c=>!c.writable) && <p role="status">{cfg.some(c=>c.storageError)?t('无法读取旧密钥。请恢复原加密密钥，不要重新生成。','Restore your previous encryption key.'):t('首次配置：在安装目录执行以下命令，然后重启。','Run in the installation folder, then restart.')} {!cfg.some(c=>c.storageError)&&<code>node scripts/configure-storage.mjs</code>} <a href="/guide.html#keys" target="_blank" rel="noreferrer">{t('配置步骤','Setup')}</a></p>}
           <div className="source-line legend"><span>{t('数据源','Source')}</span><span>{t('当前套餐','Plan')}</span><span>{t('AI 使用','AI access')}</span><span>{t('操作','Action')}</span></div>
           {cfg.map((c) => (
             <section key={c.source}>
               <div className="source-line">
                 <strong><SourceIcon source={c.source} size={19}/>{c.source}</strong>
-                <span>{c.personal?t('个人套餐','Personal'):c.platform?t('平台套餐','Platform'):t('未配置','Not configured')}</span>
-                <button className="desk-toggle" role="switch" aria-checked={c.consent} aria-label={c.source+t(' 允许 AI 查询',' AI access')} disabled={busy}
+                <span>{c.storageError?t('存储不可用','Storage unavailable'):c.personal||c.platform?c.last&&c.last!=='ok'?t('最近查询失败','Last query failed'):!c.aiCount?t('AI 许可受限','AI restricted'):t('已配置','Configured'):t('未配置','Not configured')}{!!c.aiCount&&<small> · AI {c.consent?c.aiCount:t('逐次确认','Ask')}</small>}</span>
+                <button className="desk-toggle" role="switch" aria-checked={c.consent} aria-label={c.source+t(' 允许 AI 查询',' AI access')} disabled={busy||(!c.consent&&!c.aiCount)}
                   onClick={()=>void run(async()=>{
                     await post('/data-market/consent',{source:c.source,enabled:!c.consent});
                     configure(old=>old.map(row=>row.source===c.source?{...row,consent:!c.consent}:row));
@@ -1016,20 +1021,21 @@ export default function DataMarket({
                   reset();
                   find(o.route);
                   showRow(o.route);
+                  if(o.params)patch(o.route,{params:JSON.parse(o.params),previous:true,quote:undefined});
                 }}
               >
                 {catalog.find((a) => a.id === o.route)?.title || o.route}
               </button>{' '}
               <small>{catalog.find(a=>a.id===o.route)?.source}</small><span>{stateName(o.status)}</span>
+              {o.params&&<small style={{overflowWrap:"anywhere"}}>{o.params}</small>}
             </p>
           ))}
-          {account?.orders.map((o) => (
-            <details key={o.id}>
-              <summary><time>{new Date(o.created).toLocaleString()}</time><span>{stateName(o.state)}</span><strong>{o.amount?price402(o.amount)+' USDC':t('结算待核对','Settlement unknown')}</strong></summary>
-              <p>{t('订单编号','Order')} · {o.id}</p>{o.tx&&<p>{t('交易记录','Transaction')} · {o.tx}</p>}
-              {['pending','paid_no_data'].includes(o.state)&&<p>{t('请先核对订单，请勿重复签名。','Check this order before signing again.')}</p>}
-            </details>
-          ))}
+          {account?.orders.map(o=><OrderDetails key={o.id} order={o} route={catalog.find(a=>a.id===o.route)} label={stateName(o.state)}
+            render={value=><Result value={value} save={false}/>}
+            refresh={async state=>{
+              if(o.route&&['confirmed','expired'].includes(state))patch(o.route,{unknown:false,message:''});
+              access(await api('/data-market/history'));
+            }}/>)}
           {!account?.orders.length && !account?.queries?.length && <div className="desk-empty"><History size={24}/>{t('还没有查询记录','No queries yet')}<button onClick={open}>{t('浏览目录','Browse catalog')}</button></div>}
           {past && past.expires > Date.now() && <Result value={past.value} save={false} />}
         </article>
@@ -1397,7 +1403,7 @@ export default function DataMarket({
                     : row.reason === 'license'
                       ? t('尚未取得该端点的数据展示许可', 'Display permission pending')
                       : row.reason === 'configuration'
-                        ? t('请联系站长配置数据源或加密存储', 'Contact admin for configuration')
+                        ? __COINK_BUILD_EDITION__==='community'?t('请在数据源设置中启用本机加密存储','Enable local storage in Data sources'):t('请联系站长配置数据源或加密存储', 'Contact admin for configuration')
                         : t('请核对数据市场权限', 'Check market access');
               const interactive = status === 'ready' || status === 'quote';
 
@@ -1682,7 +1688,7 @@ export default function DataMarket({
                           : 'button'
                       }
                       onClick={() => {
-                        if (unknown) page('orders');
+                        if (unknown) {page('orders');patch(id,{unknown:false});void run(refresh);}
                         else if (status === 'quote' && !connected) showWallet();
                         else if (status === 'key') page('keys');
                       }}

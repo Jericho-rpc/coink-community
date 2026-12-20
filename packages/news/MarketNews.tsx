@@ -1,3 +1,4 @@
+import {loadLibrary} from './library';
 import {Brand} from '../../src/ui/Brand';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Check, Link2, MessageSquareText, RefreshCw, Trash2 } from 'lucide-react';
@@ -267,7 +268,7 @@ export function EventView({
   const panel = useRef<HTMLElement>(null);
   const data = value?.data,
     link = new URL(storyPath(id), location.origin).href;
-  const snapshot = admin && saved && error && !data ? saved : undefined;
+  const snapshot = saved && error && !data ? saved : undefined;
   const item = data?.reports.find((i) => i.id === selected) ?? data?.reports[0] ?? snapshot;
   const content = item && storyText(item, en);
   return (
@@ -299,7 +300,7 @@ export function EventView({
         <>
           {snapshot && (
             <div className="wire-stale">
-              {t('详情未更新 · 批注存档', 'Details unavailable · Saved note summary')}
+              {admin?t('详情未更新 · 批注存档', 'Details unavailable · Saved note summary'):t('原报道暂不可用 · 正在阅读本地收藏','Original unavailable · Saved copy') }
             </div>
           )}
           {value?.stale && (
@@ -331,7 +332,7 @@ export function EventView({
               ))}
             </details>
           )}
-          {item.url && (
+          {item.url && /^https?:\/\//i.test(item.url) && (
             <a href={item.url} rel="noopener noreferrer" target="_blank">
               {t('阅读原文', 'Read original')}
               <ArrowUpRight size={14} />
@@ -603,6 +604,7 @@ export function MarketNews({
 
 export default function PublicNews() {
   const id = current().get('event') || '';
+  const [bookmarks]=useState(loadLibrary);
   const [version, retry] = useState(0);
   const t = useText(),
     lang = useLanguage(),
@@ -626,6 +628,7 @@ export default function PublicNews() {
         <div className="wire reader3">
           <EventView
             id={id}
+            saved={bookmarks.saved[id]?.story}
             admin={false}
             version={version}
             retry={() => retry((v) => v + 1)}

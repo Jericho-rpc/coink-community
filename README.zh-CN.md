@@ -1,8 +1,12 @@
 <p align="center"><img src="docs/banner.svg" width="920" alt="CoinK"></p>
 <h1 align="center">CoinK 社区版</h1>
 <p align="center">在本机运行的毫秒级市场终端与 AI 研究工作区。</p>
-<p align="center"><a href="https://coink.si">官网</a> · <a href="https://coink.si/guide">使用指南</a> · <a href="#安装">快速开始</a> · <a href="../../issues">问题反馈</a> · <a href="CONTRIBUTING.md#modules">模块与分支</a> · <a href="CONTRIBUTING.md">贡献</a> · <a href="README.md">English</a></p>
-<p align="center">v1.8.3 · Apache-2.0 · Node.js 24.14+</p>
+<p align="center"><a href="https://coink.si">官网</a> · <a href="http://127.0.0.1:5173/guide.html">使用指南</a> · <a href="#安装">快速开始</a> · <a href="../../issues">问题反馈</a> · <a href="CONTRIBUTING.md#modules">模块与分支</a> · <a href="CONTRIBUTING.md">贡献</a> · <a href="README.md">English</a></p>
+<p align="center">v1.9.0 · Apache-2.0 · Node.js 24.14+</p>
+
+[最新正式版](https://github.com/coinksi/coink-community/releases/latest) · [历史录制](docs/history-recorder.md) · [外部 Agent](API.md)
+
+上方为当前源码版本。启动后在本机地址打开 `/guide.html`，按说明处理异常订单、迁移研究与订单、导出和恢复浏览器画线与收藏。
 
 ![专业看盘](public/showcase/chart.jpg)
 
@@ -29,7 +33,7 @@ npm start
 ## 配置与存储
 
 - 在设置中填写模型接口地址、模型 ID 和自己的 API Key。问题及所选资料将发往模型提供方；费用与前缀缓存由供应商决定。
-- 将 `.env.example` 复制为 `.env`。使用数据密钥存储前，给 `COINK_DATA_ENCRYPTION_KEY` 配置至少 48 字节的私密随机值，单独备份。在数据市场配置供应商密钥，钱包付费需要逐笔签名。
+- 首次启用密钥存储：停机执行 `node scripts/configure-storage.mjs`，单独备份 `.env` 并重启。已有加密数据时请恢复原 `.env`。在数据市场配置供应商密钥，钱包付费需要逐笔签名。
 - 本地数据默认位于 `data/`，停服后备份。不要将该目录和 `.env` 加入提交或反馈材料。
 
 ## 开发导航

@@ -11,7 +11,7 @@ const tools = [
   { name: 'coink_market', kind: 'market' as const, scope: 'market:read' as const, schema: researchQuery, description: '获取真实现货 OHLCV、订单簿和指标快照，含数据来源及时间。' },
   { name: 'coink_derivatives', kind: 'derivatives' as const, scope: 'market:read' as const, schema: derivativeQuery, description: '获取 Binance/OKX USDT 永续资金费率、结算间隔及依据、USDT标记价和逐来源持仓量。OKX oiCcy为币，Binance openInterest保留原生数量（币/张未核实）；不跨口径合计，缺失为null。' },
   { name: 'coink_evidence', kind: 'evidence' as const, scope: 'evidence:read' as const, schema: evidenceQuery, description: '计算市场结构、关键位、失效条件与经校验的绘图指令；规则计算，不调用 AI。' },
-  { name: 'coink_analysis', kind: 'analysis' as const, scope: 'analysis:run' as const, schema: analysisBody, description: '调用真实 AI 基于公共冻结快照给出分析，并返回已校验的绘图指令。不读取个人记忆、聊天、账户预算或私有持仓；不支持个人资料参数。消耗站点模型额度，每个密钥每日有调用上限。网站版必须预先生成UUID放入requestId；同编号同正文跨REST/MCP取回原结果，不重复执行或计量。' },
+  { name: 'coink_analysis', kind: 'analysis' as const, scope: 'analysis:run' as const, schema: analysisBody, description: '基于公共行情快照调用 AI 并返回绘图指令。不读取个人记忆、聊天、账户预算或私有持仓。社区版使用本机配置的模型，可能产生费用，超时不要自动重试。网站版使用站点额度，必须预先生成 UUID 放入 requestId；同编号同正文跨 REST/MCP 取回原结果。' },
 ];
 const definitions: Tool[] = tools.map(tool => ({
   name: tool.name, description: tool.description,

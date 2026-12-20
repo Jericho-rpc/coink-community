@@ -33,9 +33,11 @@ function HistorySwitch({remote, choose}:{remote:boolean;choose:(v:boolean)=>void
     <button className="switch-language" aria-label={historyLabel} title={historyLabel} onClick={()=>dialog.current?.showModal()}><History size={15}/><span>{historyLabel}</span></button>
     <dialog className="map-source-dialog" ref={dialog} onClose={()=>{pending.current?.abort();setStatus('idle')}}>
       <header><strong>{t('历史记录','History')} · BTC</strong><button aria-label={t('关闭','Close')} onClick={()=>dialog.current?.close()}>×</button></header>
-      <p>{t('自有服务器 · 7 天滚动录制','Private server · 7-day rolling history')}</p>
-      <p>{t('双击 Coink-History.cmd，连接后保持窗口打开。','Open Coink-History.cmd and leave it running while connected.')}</p>
-      {status==='offline'&&<p role="alert">{t('未连上录制器，请检查 SSH 隧道。','Recorder unavailable. Check your SSH tunnel.')}</p>}
+      <p>{t('本机或自有服务器 · 从启动时开始录制，滚动保留 7 天。','Local or private server · Records from startup, retaining 7 days.')}</p>
+      <p>{t('Windows 双击 Coink-History.cmd，或在项目目录运行：','On Windows open Coink-History.cmd, or run from the project folder:')}</p>
+      <code>node scripts/history-recorder.mjs</code>
+      <p>{t('保持录制器运行。远程录制与备份见 docs/history-recorder.md。','Keep the recorder running. For remote setup and backups see docs/history-recorder.md.')}</p>
+      {status==='offline'&&<p role="alert">{t('未连上录制器，请确认本机 18762 端口已启动或 SSH 隧道已连接。','Check the local recorder or SSH tunnel on port 18762.')}</p>}
       <footer><button onClick={()=>{choose(false);dialog.current?.close()}}>{t('浏览器直连','Browser')}</button>
         <button disabled={status==='busy'} onClick={()=>void connect()}>{status==='busy'?'…':t('打开服务器记录','Server history')}</button></footer>
     </dialog>
