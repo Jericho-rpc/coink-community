@@ -122,9 +122,11 @@ export function useWire<T>(url: string, version = 0, interval = 30000) {
     };
     void refresh();
     document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online',refresh);
     return () => {
       cancel();
       document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online',refresh);
     };
   }, [url, version, interval]);
   useEffect(() => {

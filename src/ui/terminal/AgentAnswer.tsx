@@ -95,7 +95,7 @@ export function AgentAnswer({
       row.scrollIntoView({ block: 'nearest' });
     }
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.repeat && !e.isComposing && !document.querySelector('dialog:modal,[aria-modal=true]')) {
         e.stopImmediatePropagation();
         close();
       }

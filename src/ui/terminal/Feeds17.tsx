@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, Copy, Crosshair, Pause, Play, Sparkles } from 'lucide-react';
 import { EventView, useWire, storyText } from './MarketNews';
 import type { Story, WireFeed } from '../../../shared/wire';
-import { storyPath } from '../../../shared/wire';
+import { storyPath, compareStories, type WireSort } from '../../../shared/wire';
 import { useText, useLanguage } from '../../../src/language';
 import { getScopedItem, setScopedItem } from '../../../src/storage';
 const feeds: WireFeed[] = ['latest', 'important', 'equation'];
@@ -150,7 +150,35 @@ function Column({
     [last, stamp] = useState(0),
     [version, retry] = useState(0),
     ref = useRef<HTMLDivElement>(null);
-  const { value, error, busy } = useWire<Story[]>(active && !paused ? '/news?feed=' + id : '', version);
+  const [sort, setSort] = useState<WireSort>(() => {
+    try { return id === 'important' && getScopedItem('news.sort') !== 'time' ? 'importance' : 'time'; }
+    catch { return id === 'important' ? 'importance' : 'time'; }
+  });
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    if (!active || paused) return;
+    tick(Date.now());
+    const timer = setInterval(() => tick(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [active, paused]);
+  const { value, error, busy } = useWire<Story[]>(active && !paused ? '/news?feed=' + id + (id === 'important' ? '&sort='+sort : '') : '', version);
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => {
+      setOnline(navigator.onLine);
+      if (navigator.onLine && active && !paused) retry(n => n + 1);
+    };
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, [active, paused]);
+  const checked = paused ? last : value?.checked || last;
+  const delayed = !!checked && (now - checked > 90000 || !!value?.stale);
+  const status = paused ? t('已暂停','Paused') : !online ? t('离线','Offline') : delayed ? t('数据延迟','Delayed') : '';
+  const channel = id==='equation' ? 'Equation News' : '1ms';
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => confirmCopy(''), 1600);
@@ -164,6 +192,7 @@ function Column({
   };
   useEffect(() => {
     if (!value || paused) return;
+    stamp(value.checked);
     if (current.length && (ref.current?.scrollTop ?? 0) > 12) {
       const old = new Set(current.map((s) => s.key));
       count(value.data.filter((s) => !old.has(s.key)).length);
@@ -209,7 +238,7 @@ function Column({
       timers.forEach(clearTimeout);
     };
   }, [active, current, query, only, visible, mark]);
-  const rows = current.filter(
+  const rows = current.filter(s => id!=='important' || (s.time >= now - 86400000 && (s.importance??0)>=2)).sort(compareStories(sort)).filter(
     (s) =>
       (!only || marks[s.key] & 1) &&
       [s.title, s.summary, s.original, s.originalEn, s.summaryEn, s.en, s.symbols.join(' '), s.source]
@@ -222,16 +251,20 @@ function Column({
       <header>
         <div>
           <strong>{label}</strong>
-          <small>
-            {id === 'equation' ? 'Equation News' : id === 'important' ? '1ms · 24h' : '1ms'} ·{' '}
-            {last ? new Date(last).toLocaleTimeString() : '—'}
+          <small title={channel + ' · ' + (t('定时更新','Periodic refresh'))}>
+            {id==='important' && '24h · '}{status} {checked ? new Date(checked).toLocaleTimeString([], {hour12:false}) : '—'}
           </small>
         </div>
+        {id==='important' && <select className="wire-sort" aria-label={t('重要快讯排序','Order important news')} value={sort} onChange={e=>{
+          const next=e.target.value as WireSort;
+          setSort(next); ref.current?.scrollTo(0,0);
+          try { setScopedItem('news.sort',next); } catch { /* storage restricted */ }
+        }}><option value="importance">{t('重要度排序','Importance')}</option><option value="time">{t('时间排序','Newest')}</option></select>}
         <button title={paused ? t('继续', 'Resume') : t('暂停', 'Pause')} onClick={() => pause(!paused)}>
           {paused ? <Play size={15} /> : <Pause size={15} />}
         </button>
       </header>
-      {error || value?.stale ? (
+      {!paused && online && (delayed || (error && !checked)) ? (
         <button onClick={() => retry((v) => v + 1)}>{t('更新失败，保留旧内容 · 重试', 'Stale · Retry')}</button>
       ) : pending > 0 ? (
         <button
@@ -243,17 +276,17 @@ function Column({
           {pending} {t('条新快讯', 'new stories')}
         </button>
       ) : null}
-      <div ref={ref}>
+      <div ref={ref} onScroll={e=>{if(!paused && e.currentTarget.scrollTop<=1 && value && current!==value.data)merge()}}>
         {!rows.length && (
-          <p>{busy && !paused ? t('正在读取…', 'Loading…') : t('暂无匹配快讯', 'No stories')}</p>
+          busy && !paused ? <div className="wire-loading" role="status" aria-label={t('正在读取','Loading')}/> : <p>{error?t('暂时无法读取快讯','Feed unavailable'):only?t('暂无匹配的收藏','No saved stories'):t('暂无匹配快讯', 'No stories')}</p>
         )}
         {rows.map((s) => {
           const { title, body, alternate } = storyText(s, en),
-            link = new URL(storyPath(s.key), location.origin).href;
+            link = s.key.startsWith("push-") ? s.url||s.title : new URL(storyPath(s.key), location.origin).href;
           return (
             <article key={s.key} data-story={s.key} data-read={!!(marks[s.key] & 2)}>
               <small>
-                <time title={new Date(s.time).toLocaleString()}>
+                <time title={[s.time,(s as any).received,(s as any).displayed].filter(Boolean).map(n=>new Date(n).toISOString()).join(" → ")}>
                   {new Date(s.time).toLocaleString(en ? 'en-GB' : 'zh-CN', {
                     month: '2-digit',
                     day: '2-digit',
@@ -282,7 +315,7 @@ function Column({
                 </details>
               )}
               <div className="line17">
-                <button className="reports3" onClick={(e) => readStory(s.key, e.currentTarget)}>
+                <button className="reports3" disabled={s.key.startsWith("push-")} onClick={(e) => readStory(s.key, e.currentTarget)}>
                   {t('详情', 'Details')}
                 </button>
                 {s.url && /^https?:\/\//i.test(s.url) && (

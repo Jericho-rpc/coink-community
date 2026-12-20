@@ -23,3 +23,8 @@ export function referenceKey(input: string, origin: string) {
 }
 export const citation = /\[\[(event|report|eq)-([1-9]\d{0,15})\]\]/g;
 export const citedKeys = (text: string) => [...new Set(Array.from(text.matchAll(citation), m => `${m[1]}-${m[2]}`))];
+
+export type WireSort = 'importance' | 'time';
+export const compareStories = (sort: WireSort) => (a: Story, b: Story) =>
+  (sort === 'importance' ? (b.importance ?? 0) - (a.importance ?? 0) || b.sources - a.sources : 0)
+  || b.time - a.time || a.key.localeCompare(b.key);

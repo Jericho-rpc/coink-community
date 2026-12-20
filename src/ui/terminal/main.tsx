@@ -9,6 +9,7 @@ import '../../../src/theme.css';
 import '../../../src/readability.css';
 import './surface.css';
 import './terminal.css';
+import './desk.css';
 const App = loadFeature(() => import('./App'), '研究空间', { recoverRootAssets:true, fallback:<Boot/> });
 const PublicNews = loadFeature(() => import('./MarketNews'), '市场资讯',{fallback:<Placeholder/>});
 const query = new URLSearchParams(location.search);

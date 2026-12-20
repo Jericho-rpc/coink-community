@@ -1,0 +1,162 @@
+/* CoinK workspace. Keep the visitor site, chart renderer and wallet dialog independent. */
+#root .app.app17 {
+  --desk-line:color-mix(in srgb,var(--outline) 67%,var(--paper));
+  --desk-hover:color-mix(in srgb,var(--ink) 5%,var(--paper));
+  --desk-muted:color-mix(in srgb,var(--dim) 85%,var(--ink));
+  --desk-accent:color-mix(in srgb,var(--green) 81%,var(--ink));
+  --desk-text:color-mix(in srgb,var(--ink) 84%,var(--dim));
+  --desk-gap:clamp(16px,2vw,32px);
+}
+#root .app.app17 :is(.modal,.d17-pop,.n17,.m17,.management-page,.d17-chat,.secondary-main) {
+  font-family:Geist,'Microsoft YaHei UI','Microsoft YaHei',sans-serif;
+  font-variant-numeric:tabular-nums; scrollbar-color:var(--outline) transparent;
+  scrollbar-width:thin; line-height:1.55;
+}
+#root .app.app17 :is(.modal,.d17-pop,.n17,.m17,.management-page,.d17-chat,.d17-top,.secondary-main) :is(button,summary,input,textarea,select,a) {
+  transition:background-color .14s,color .14s,border-color .14s,box-shadow .14s;
+  outline-offset:2px;
+}
+#root .app.app17 :is(.modal,.n17,.m17,.management-page,.secondary-main) :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  background:var(--tile);color:var(--ink);border:1px solid var(--desk-line);border-radius:6px;min-width:0;max-width:100%;font-size:14px;
+}
+#root .app.app17 :is(.modal,.n17,.m17,.management-page,.secondary-main) :is(input,select,textarea):focus {border-color:var(--desk-accent);box-shadow:0 0 0 2px var(--ui-select)}
+#root .app.app17 :is(.modal,.n17,.m17,.management-page,.d17-chat,.d17-top,.secondary-main) :is(button,summary,a):focus-visible {outline:2px solid var(--desk-accent);outline-offset:-2px}
+#root .app.app17 :is(.modal,.n17,.m17,.management-page,.d17-pop,.secondary-main) button:enabled:active{background-color:var(--ui-select);color:var(--desk-accent)}
+#root .app.app17 :is(.management-page,.settings-hub,.m17>article) :is(.button,button) {font-size:13px;min-height:32px;border-radius:6px;font-weight:500}
+#root .app.app17 :is(.management-page,.settings-page,.secondary-main,.modal) :is(.card,.dev-section,.stat-card,.research-data-controls,.panel) {background:transparent;border:0;border-top:1px solid var(--desk-line);border-radius:0;box-shadow:none;padding:16px 0;margin:0}
+#root .app.app17 :is(.management-page,.settings-page,.secondary-main,.m17>article) :is(p,small){color:var(--desk-muted);line-height:1.65;overflow-wrap:anywhere}
+#root .app.app17 :is(.management-page,.settings-page,.secondary-main,.m17>article) :is([role=alert],.form-error){color:var(--text-danger)}
+#root .app.app17 :is(.management-page,.settings-page,.secondary-main,.m17>article) summary {font-size:14px;font-weight:500;cursor:pointer;padding:6px 0;color:var(--ink)}
+#root .app.app17 :is(.management-page,.settings-page,.secondary-main,.m17>article) summary:hover {color:var(--desk-accent)}
+#root .app.app17 .m17>article:is(.desk-keys){width:min(100%,980px);box-sizing:border-box;padding:var(--desk-gap);margin:0 auto;font-size:14px;overflow:auto;min-height:0;align-self:stretch}
+#root .app.app17 .m17>article:is(.desk-keys) h2 {font-size:20px;line-height:1.4;font-weight:600;margin:0 auto 0 0}
+#root .app.app17 .m17>article.desk-keys>p {font-size:13px;border:none;margin:6px 0 22px;padding:0}
+#root .app.app17 .desk-keys .source-line {display:grid;grid-template-columns:minmax(145px,2fr) minmax(110px,1.5fr) minmax(80px,1fr) 84px;gap:12px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--desk-line);font-size:14px}
+#root .app.app17 .desk-keys .source-line.legend {font-size:12px;color:var(--desk-muted);padding-block:9px}
+#root .app.app17 .desk-keys .source-line strong {display:flex;align-items:center;gap:10px;font-weight:550}
+#root .app.app17 .desk-keys .source-line>:last-child {justify-self:end}
+#root .app.app17 .desk-keys .source-line button {background:none;border:none;padding:4px;color:var(--desk-accent)}
+#root .app.app17 .desk-keys .source-line .desk-toggle {width:44px;height:36px;position:relative;display:grid;place-items:center;padding:0}
+#root .app.app17 .desk-toggle:before {content:'';width:34px;height:20px;background:color-mix(in srgb,var(--dim) 40%,var(--paper));border-radius:20px}
+#root .app.app17 .desk-toggle:after {content:'';position:absolute;left:8px;width:14px;height:14px;border-radius:50%;background:white;transition:transform .16s}
+#root .app.app17 .desk-toggle[aria-checked=true]:before{background:var(--green)}
+#root .app.app17 .desk-toggle[aria-checked=true]:after{transform:translateX(14px)}
+#root .app.app17 .desk-keys section form{padding:16px 4px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:13px;border-bottom:1px solid var(--desk-line)}
+#root .app.app17 .desk-keys .desk-hint {margin-right:auto;color:var(--desk-muted)}
+#root .app.app17 .desk-keys .line17 {width:100%;flex-wrap:wrap;gap:8px;padding:0;overflow:visible}
+#root .app.app17 .desk-keys .line17 input{flex:1 1 240px;height:36px}
+#root .app.app17 .m17>article :is(.desk-primary,button[type=submit]),#root .app.app17 .desk-keys .line17 button:first-of-type {background:var(--ink);color:var(--paper);padding:6px 14px;border:0}
+#root .app.app17 .desk-keys .line17 button:nth-of-type(3){color:var(--text-danger)}
+
+/* Settings are a navigation rail and a reading surface, with only one scrolling body. */
+#root .app.app17 .modal:has(.settings-hub){border:1px solid var(--desk-line);border-radius:12px;box-shadow:0 24px 86px #0004;background:var(--paper)}
+#root .app.app17 .settings-hub>nav {background:var(--ui-top);padding:16px 12px}
+#root .app.app17 .settings-hub>nav button {display:flex;gap:10px;align-items:center;width:100%;height:40px;text-align:left;border:none;border-radius:6px;margin-bottom:3px;color:var(--desk-text);font-size:14px}
+#root .app.app17 .settings-hub>nav button[aria-current=page]{background:var(--ui-select);color:var(--desk-accent)}
+#root .app.app17 .settings-page>header {padding:20px 24px 6px}
+#root .app.app17 .settings-page>header h3 {font-size:19px;font-weight:600;outline:none}
+#root .app.app17 .settings-page .settings-body {padding:12px 24px 22px;scrollbar-gutter:stable;overflow-x:hidden;overflow-wrap:anywhere}
+#root .app.app17 .settings-page :is(.preference-section){padding:0;border:0;background:none;box-shadow:none;gap:12px}
+#root .app.app17 .settings-page .form-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin-block:12px}
+#root .app.app17 .settings-page .form-grid>.field{display:grid;grid-template-columns:1fr minmax(145px,45%);align-items:center;gap:12px;padding-block:12px;border-top:1px solid var(--desk-line);font-weight:450}
+#root .app.app17 .settings-page .form-grid>.field :is(input,select){width:100%;font-variant-numeric:tabular-nums}
+#root .app.app17 .settings-body .desk-themes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 20px}
+#root .app.app17 .settings-body .desk-themes button {display:grid;height:auto;justify-items:start;width:100%;padding:6px 6px 8px;text-align:left;gap:5px;border:1px solid var(--desk-line);color:var(--desk-text);background:var(--paper);font-size:13px}
+#root .app.app17 .settings-body .desk-themes button[aria-pressed=true]{border-color:var(--desk-accent);background:var(--ui-select);color:var(--desk-accent)}
+#root .app.app17 .settings-body .desk-themes svg{display:block;min-width:0;width:100%;height:auto;border-radius:3px}
+#root .app.app17 .clock-example {display:block;font-size:15px;color:var(--ink);margin-bottom:5px}
+#root .app.app17 .settings-page .form-footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--paper);border-top:1px solid var(--desk-line);padding:12px 20px}
+#root .app.app17 .settings-page .form-footer button:first-child{margin-right:auto;background:none;border:none;color:var(--desk-muted)}
+#root .app.app17 .n17 .n17grid header {gap:6px;padding:10px 12px;background:var(--paper);flex-wrap:wrap;align-items:center}
+#root .app.app17 .n17grid header>div{margin-right:auto;gap:3px 10px;flex:1;min-width:90px}
+#root .app.app17 .n17grid header small {white-space:nowrap;color:var(--desk-muted);font-size:12px}
+#root .app.app17 .n17grid header .wire-sort {font:inherit;font-size:13px;min-height:28px;width:auto;max-width:126px;padding:2px 4px;background:transparent;color:var(--desk-text);border:0;cursor:pointer}
+#root .app.app17 .n17grid header .wire-sort option{background:var(--paper)}
+#root .app.app17 .wire-live {display:inline-block;vertical-align:2px;width:6px;height:6px;border-radius:50%;background:var(--green)}
+#root .app.app17 .n17 .n17grid article {background:transparent;border:0;border-bottom:1px solid var(--desk-line);border-radius:0;margin:0;padding:16px 14px 12px;overflow-wrap:anywhere}
+#root .app.app17 .n17 .n17grid article:hover {background:var(--desk-hover)}
+#root .app.app17 .n17 .n17grid article>small {font-size:12px;color:var(--desk-muted);line-height:1.6}
+#root .app.app17 .n17 .n17grid article h3{font-size:15.5px;line-height:1.55;font-weight:600;margin:5px 0 8px}
+#root .app.app17 .n17 .n17grid article p{font-size:14px;line-height:1.8;font-weight:400;color:var(--desk-text);white-space:pre-wrap;overflow-wrap:anywhere;max-height:none}
+#root .app.app17 .n17 .n17grid article .line17 {color:var(--desk-muted);display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px}
+#root .app.app17 .n17 .n17grid article .line17 :is(button,a){border:0;background:none;padding:4px 6px;font-size:13px}
+#root .app.app17 .n17 .n17grid article .line17 :is(button,a):hover{color:var(--desk-accent);background:var(--ui-select)}
+#root .app.app17 .wire-loading {margin:18px;width:84%;height:90px;opacity:.65;background:linear-gradient(var(--desk-line) 0 0) 0 0/40% 10px,linear-gradient(var(--desk-line) 0 0) 0 30px/90% 16px,linear-gradient(var(--desk-line) 0 0) 0 60px/100% 12px;background-repeat:no-repeat;animation:desk-load 1s alternate infinite}
+@keyframes desk-load{to{opacity:.25}}
+@keyframes desk-spin{to{transform:rotate(360deg)}}
+.desk-spin{animation:desk-spin 1s linear infinite}
+#root .app.app17 :is(.rd-preview,.agent-result,.rd-stream,.study-answer,.markdown){min-width:0;max-width:100%;overflow-wrap:anywhere}
+#root .app.app17 :is(.agent-result,.rd-preview,.rd-stream) .sd-prose {font-size:clamp(15px,1vw,17px);line-height:1.83;font-weight:400;letter-spacing:0}
+#root .app.app17 .sd-prose :is(h2,h3,h4){font-size:1.12em;line-height:1.5;font-weight:600;margin:1.25em 0 .45em}
+#root .app.app17 .sd-prose :is(table,pre){display:block;max-width:100%;overflow:auto;overscroll-behavior-inline:contain;font-variant-numeric:tabular-nums}
+#root .app.app17 .sd-prose :is(td,th){padding:8px 12px;border:0;border-bottom:1px solid var(--desk-line);white-space:nowrap;text-align:right}
+#root .app.app17 .sd-prose :is(td,th):first-child{text-align:left}
+#root .app.app17 .research-tail {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:4px 0;color:var(--desk-muted);font-size:13px}
+#root .app.app17 .research-tail button {background:none;border:0;display:flex;align-items:center;gap:6px;color:var(--desk-accent)}
+#root .app.app17 .research-tail details[open]{flex-basis:100%}
+#root .app.app17 .research-tail p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:30dvh;overflow:auto}
+#root .app.app17 .rd-steps :is(time,small){color:var(--desk-muted);font-size:12px;font-variant-numeric:tabular-nums}
+#root .app.app17 .rd-steps pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#root .app.app17 :is(.rd-list,.ck-rail,.d17-pop) button {transition:background-color .14s,color .14s}
+#root .app.app17 .rd-list button:focus-visible {outline:1px solid var(--desk-accent)}
+#root .app.app17 .d17-chat .composer:focus-within {border-color:var(--desk-accent)}
+#root .app.app17 :is(.m17,.modal,.rd-list,.ck-rail,.n17grid) *{scrollbar-width:thin;scrollbar-color:var(--outline) transparent}
+#root .app.app17 :is(.m17,.modal) details[open]>summary {color:var(--desk-accent)}
+#root .app.app17 .market2 .listing2 :is(.heading2,.row2){font-variant-numeric:tabular-nums}
+#root .app.app17 .market2 .row2 .open2 {border-radius:5px;box-shadow:none}
+#root .app.app17 .inside2 :is(.profile3,.inputs3,.info3) {padding-block:14px;border-bottom:1px solid var(--desk-line)}
+#root .app.app17 .m17>article:not(.desk-keys)>p{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid var(--desk-line);padding:12px 0}
+#root .app.app17 .m17>article time{font-size:12px;color:var(--desk-muted)}
+#root .app.app17 .m17 dialog::backdrop {background:#0006}
+@media(max-width:700px){
+  #root .app.app17 .modal:has(.settings-hub){border-radius:0;border:none}
+  #root .app.app17 .settings-page>header{padding:8px 12px}
+  #root .app.app17 .settings-page>header h3 {font-size:17px}
+  #root .app.app17 .settings-page .settings-body {padding:10px 14px 24px;scrollbar-gutter:auto}
+  #root .app.app17 .settings-page .form-grid>.field{grid-template-columns:minmax(0,1fr);gap:6px}
+  #root .app.app17 .settings-body .desk-themes {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #root .app.app17 .settings-page .form-footer{padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+  #root .app.app17 .settings-page .form-footer button:first-child{flex:1 1 100%}
+  #root .app.app17 .m17>article:is(.desk-keys){padding:14px}
+  #root .app.app17 .desk-keys .source-line{grid-template-columns:minmax(0,1fr) 54px 64px;gap:3px 8px;padding:12px 0}
+  #root .app.app17 .desk-keys .source-line>:nth-child(2){grid-row:2;grid-column:1;color:var(--desk-muted);font-size:12px}
+  #root .app.app17 .desk-keys .legend>:nth-child(2){display:none}
+  #root .app.app17 .desk-keys .source-line>button{grid-row:1/3}
+  #root .app.app17 .desk-keys .source-line>button:nth-child(3){grid-column:2}
+  #root .app.app17 .desk-keys .source-line>button:last-child{grid-column:3}
+  #root .app.app17 .n17 .n17grid header{padding:6px 10px}
+  #root .app.app17 .n17 .n17grid article{padding:12px}
+  #root .app.app17 .n17 .n17grid article .line17{gap:0}
+}
+@media(max-width:700px),(pointer:coarse){
+  #root .app.app17 :is(.settings-hub,.n17grid,.m17>article,.management-page,.d17-pop) :is(button,select,summary,input:not([type=checkbox],[type=radio])) {min-height:44px}
+  #root .app.app17 .n17 .n17grid article .line17 :is(button,a){min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){#root .app.app17 :is(.modal,.m17,.n17,.d17-chat,.management-page) *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+#root .app.app17 .n17 { container-type:inline-size }
+@media(max-width:930px){
+ #root .app.app17 .n17:not([data-reading=true])>.n17tabs {display:flex;gap:0;justify-content:space-around}
+ #root .app.app17 .n17 .n17grid {grid-template-columns:minmax(0,1fr)}
+ #root .app.app17 .n17 .n17grid>section:not(.chosen) {display:none}
+ #root .app.app17 .n17 .n17grid header strong {display:none}
+ #root .app.app17 .n17 .n17grid header>div{min-width:0}
+ #root .app.app17 .n17 .n17grid header small{white-space:normal}
+ #root .app.app17 .n17 .n17grid header select.wire-sort{min-height:44px;max-width:45%;flex-shrink:0}
+ #root .app.app17 .n17 .n17grid header button {flex:none}
+}
+#root .app.app17 .m17 .desk-history>details>summary,#root .app.app17 .m17 .desk-history>p {display:grid;grid-template-columns:minmax(130px,1fr) minmax(110px,2fr) 1fr auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--desk-line);margin:0}
+#root .app.app17 .desk-history .desk-empty {display:grid;justify-items:center;gap:12px;margin-block:12vh}
+#root .app.app17 :is(.dev-section,.deep-flow,.settings-hub) :is(pre,code){overflow-wrap:anywhere;max-width:100%;font:13px/1.7 'Geist Mono',monospace}
+#root .app.app17 :is(.dev-section,.deep-flow) :is(.dev-note,.deep-job-meta,.muted){color:var(--desk-muted);font-size:12px}
+#root .app.app17 .dev-section .data-table :is(td,th){padding:10px 12px;border-bottom:1px solid var(--desk-line);font-variant-numeric:tabular-nums}
+#root .app.app17 .d17-top .d17-pop :is(button,a):hover {background:var(--desk-hover)}
+#root .app.app17 .d17-pop,#root .app.app17 .terminal-options {max-height:calc(100dvh - 76px);overscroll-behavior:contain}
+#root .app.app17 .d17-pane>header :is(button,summary){border-radius:5px;font-size:13px;transition:background-color .14s,color .14s}
+#root .app.app17 .d17-pane>header :is(button,summary):hover{background:var(--desk-hover)}
+@media(max-width:700px){
+ #root .app.app17 .modal-backdrop:has(.settings-hub){padding:0;overflow:hidden}
+ #root .app.app17 .modal:has(.settings-hub){margin:0;max-width:100%;box-sizing:border-box}
+ #root .app.app17 .m17 .desk-history>details>summary,#root .app.app17 .m17 .desk-history>p {grid-template-columns:minmax(0,1fr) auto}
+ #root .app.app17 .m17 .desk-history>details>summary time{grid-column:1/-1}
+ #root .app.app17 .m17 .marketNav171{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:none}
+}

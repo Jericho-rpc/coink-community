@@ -1629,7 +1629,7 @@ export default function App() {
           <Modal
             title={t('设置', 'Settings')}
             onClose={() => {
-              if (!settingsBusy) setModal(null);
+              if (!settingsBusy && (!document.querySelector('.settings-hub [data-unsaved="true"]')||window.confirm(t('放弃未保存的设置？','Discard unsaved settings?')))) setModal(null);
             }}
             wide
           >
@@ -1691,7 +1691,7 @@ export default function App() {
         {modal?.kind === 'help' && (
           <Modal title={t('关于 CoinK', 'About CoinK')} onClose={() => setModal(null)}>
             <div className="help-content">
-              <h3>CoinK 1.8.0</h3>
+              <h3>CoinK 1.8.3</h3>
               <a href={t('/policies.html', '/policies.html#en')} target="_blank" rel="noreferrer">
                 {t('隐私政策与声明', 'Privacy & terms')}
               </a>

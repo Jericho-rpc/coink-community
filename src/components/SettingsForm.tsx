@@ -39,7 +39,8 @@ export default function SettingsForm({settings,theme,onSave,toast,onBusy}:{setti
  const exportDraft=()=>{const {apiKey:_key,hasApiKey:_has,revision:_revision,...fields}=payload();download('Coink-settings-draft.json',JSON.stringify({product:'Coink',kind:'settings',payload:fields,apiKeyOmitted:Boolean(v.apiKey)},null,2),'application/json')};
  const [page,selectPage]=useState<Category>('display');
  const select=(next:Category)=>{if(!conflict&&!uncertain)setError('');selectPage(next)};
- return <SettingsCenter page={page} select={select} locked={busy||testing} available={['display','model','risk','data']}><form className="settings-form" onSubmit={submit}>
+ const unsaved=Boolean(v.apiKey||v.clearApiKey||['baseUrl','model','provider','effort','theme','displayLocale','timeZone','accountBalance','riskPercent','budgetConfirmed'].some(k=>v[k]!==initial[k]));
+ return <SettingsCenter page={page} select={select} locked={busy||testing} available={['display','model','risk','data']}><form data-unsaved={unsaved} className="settings-form" onSubmit={submit}>
   <div className="settings-body">
   <fieldset className="record-form-fields" disabled={locked}>
    <fieldset disabled={page!=='display'} hidden={page!=='display'}><TimeDisplayFields value={v} onChange={set} theme={chosenTheme??theme} onTheme={chooseTheme}/></fieldset>

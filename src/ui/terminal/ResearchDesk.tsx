@@ -1,3 +1,4 @@
+import { MoreHorizontal } from 'lucide-react';
 import {api,send} from '../../../src/api';
 import { motion, useReducedMotion } from 'motion/react';
 import { lazy, Suspense } from 'react';
@@ -126,6 +127,14 @@ export function ResearchDesk({
    else{const value=action==='title'?prompt(t('研究主题','Title'),s.title)?.trim():action==='pinned'?!s.pinnedAt:action==='favorite'?!favorite(s):!s.archived;if(value==null||value==='')return;await send(path,{expectedRevision,[action]:value},'PATCH')}
    reload(n=>n+1)
   }catch(e){fail(String(e))}}
+  useEffect(()=>{
+    if(!menu) return;
+    const trigger=side.current?.querySelector<HTMLButtonElement>('.rd-row button[aria-expanded=true]');
+    const outside=(e:PointerEvent)=>{if(e.target instanceof Element&&!e.target.closest('.rd-actions,.rd-row button[aria-expanded]'))toggleMenu('')};
+    const close=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.repeat&&!document.querySelector('[aria-modal=true],dialog:modal')){e.stopImmediatePropagation();toggleMenu('');trigger?.focus({preventScroll:true})}};
+    document.addEventListener('pointerdown',outside);window.addEventListener('keydown',close,true);
+    return ()=>{document.removeEventListener('pointerdown',outside);window.removeEventListener('keydown',close,true)};
+  },[menu]);
   function dismiss() {
     show(false);
     toggle.current?.focus({ preventScroll: true });
@@ -136,7 +145,7 @@ export function ResearchDesk({
   useEffect(() => {
     if (!drawer) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) {
+      if (e.key === 'Escape' && !e.repeat && !side.current?.querySelector('.rd-actions') && !document.querySelector('[aria-modal=true],dialog:modal') && !(e.target instanceof HTMLInputElement)) {
         e.stopPropagation();
         dismiss();
       }
@@ -226,16 +235,16 @@ export function ResearchDesk({
           {error&&<small role="alert">{error}</small>}
           {visible.map((s,i)=>{const title=s.title?.replace(/^[^·]+ · [^·]+ · (?:CoinK AI|市场研究) · /i,'')||s.symbol;return <div key={s.id} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))toggleMenu('')}}>
             {(!i||group(s)!==group(visible[i-1]))&&<small className="rd-day">{group(s)}</small>}
-            <div className="rd-row" data-current={current?.id===s.id}><button title={title} onClick={()=>{show(false);onSelect(s)}}><span>{title}<em>{s.preview?.replace(/[#*]/g,'')||s.symbol}</em></span></button><button aria-expanded={menu===s.id} aria-label={t('管理对话','Manage chat')} onClick={()=>toggleMenu(menu===s.id?'':s.id)}>···</button></div>
+            <div className="rd-row" data-current={current?.id===s.id}><button title={title} onClick={()=>{show(false);onSelect(s)}}><span>{title}<em>{s.preview?.replace(/[#*]/g,'')||s.symbol}</em></span></button><button aria-expanded={menu===s.id} aria-label={t('管理对话','Manage chat')} onClick={()=>toggleMenu(menu===s.id?'':s.id)}><MoreHorizontal size={16}/></button></div>
             {menu===s.id&&<div className="rd-actions">{Object.entries({title:t('重命名','Rename'),pinned:s.pinnedAt?t('取消置顶','Unpin'):t('置顶','Pin'),favorite:favorite(s)?t('取消收藏','Unsave'):t('收藏','Save'),archived:s.archived?t('恢复','Restore'):t('归档','Archive'),export:t('导出','Export'),delete:t('删除','Delete')}).map(([action,label])=><button key={action} onClick={()=>void manage(s,action)}>{label}</button>)}</div>}
           </div>})}
-          {!visible.length && (
+          {!records && !sessions.length && !error ? <div className="wire-loading" role="status" aria-label={t('正在读取研究记录','Loading history')}/> : !visible.length && (
             <small>
               {query
                 ? t('未找到相关会话', 'No matching chats')
                 : only
                   ? t('暂无收藏', 'No saved chats')
-                  : t('暂无研究记录', 'No research yet')}
+                  : archive?t('暂无归档','No archived chats'):t('暂无研究记录', 'No research yet')}
             </small>
           )}
         </div>
@@ -278,7 +287,7 @@ export function LiveResearch({ stage, trace, model }: { stage: string; trace?: S
     reduced = useReducedMotion(),
     [expanded, setExpanded] = useState(true);
   const answer = raw && !outputIssue(raw) ? raw.replace(/\[e\d+\]/gi, '').replace(/\[e\d*$/i, '') : '';
-  useEffect(() => setExpanded(!answer), [!!answer]);
+  useEffect(() => { if(!answer) setExpanded(true); else if (!window.getSelection()?.toString() && !document.activeElement?.closest('.rd-steps')) setExpanded(false); }, [!!answer]);
   const label = answer ? t('正在撰写回答', 'Writing answer') : stage || t('正在准备研究', 'Preparing research');
   return (
     <article className="chat-message assistant rd-stream">

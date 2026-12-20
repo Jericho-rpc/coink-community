@@ -1,5 +1,12 @@
 # CoinK Community
 
+## 1.8.3
+
+- Sort important news by importance or publication time and remember the selection locally. Show offline, paused and stale feeds separately.
+- Resume historical conversations without blocking new questions on finished requests. Preserve the reading position during streaming.
+- Retry wallet connections after cancellation. Inspect orders and manage individual data sources in the redesigned workspace.
+- Keep local model configuration and storage independent of hosted accounts.
+
 ## 1.8.0
 
 - Shared terminal, data market, news and research workspace.

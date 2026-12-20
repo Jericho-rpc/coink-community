@@ -2,7 +2,7 @@
 <h1 align="center">CoinK Community</h1>
 <p align="center">Millisecond market intelligence and AI research on your own machine.</p>
 <p align="center"><a href="https://coink.si">Website</a> · <a href="https://coink.si/guide?lang=en">Documentation</a> · <a href="#installation">Quick start</a> · <a href="../../issues">Issues</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="README.zh-CN.md">简体中文</a></p>
-<p align="center"><img alt="v1.8.0" src="https://img.shields.io/badge/version-1.8.0-2aa67c?style=flat-square"> <img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"> <img alt="Node 24.14+" src="https://img.shields.io/badge/node-24.14%2B-485060?style=flat-square"></p>
+<p align="center"><img alt="v1.8.3" src="https://img.shields.io/badge/version-1.8.3-2aa67c?style=flat-square"> <img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"> <img alt="Node 24.14+" src="https://img.shields.io/badge/node-24.14%2B-485060?style=flat-square"></p>
 
 ![Market terminal](public/showcase/chart.jpg)
 
@@ -48,4 +48,4 @@ Run `npm run dev` for local development and `npm run build` for a production bui
 
 ## License
 
-CoinK Community v1.8.0 is licensed under [Apache-2.0](LICENSE). Earlier releases retain their [MIT terms](LICENSE-MIT). See [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md) for independent components and data rights.
+Since v1.8.0, CoinK Community is licensed under [Apache-2.0](LICENSE). Earlier releases retain their [MIT terms](LICENSE-MIT). See [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md) for independent components and data rights.

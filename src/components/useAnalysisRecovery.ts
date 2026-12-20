@@ -48,15 +48,19 @@ export function useAnalysisRecovery(busy: boolean, owner?: string, sessionId?: s
   }, [signature, busy, poll, prefix]);
   // A validated saved result is a link to history, not an in-flight request.
   // Use one decision for rendering and the final storage check immediately before dispatch.
+  const relevant = (request: AnalysisRecoveryRequest) =>
+    'metadataMissing' in request || request.sessionId === sessionId;
   const blocks = (request: AnalysisRecoveryRequest) => {
     const state = states[request.requestId];
+    if (!relevant(request)) return false;
+    if (state && ['failed','interrupted','deleted','not_found'].includes(state.status)) return false;
     if (state?.status === 'saved' && state.result) return false;
     return pendingAnalysisBlocks(request, prefix, owner, sessionId);
   };
   const begin = (request: PendingAnalysis, replacing?:string) => {
     let existing: AnalysisRecoveryRequest[];
     try { existing = readPendingAnalyses(prefix); } catch { setStorageError(storageMessage); throw new Error(storageMessage); }
-    if ((replacing && !existing.some(row=>row.requestId===replacing)) || existing.some(request => request.requestId!==replacing && blocks(request))) { setRequests(existing); setStorageError(''); throw new Error('有一条分析结果待核对，请先处理恢复提示后再发送。'); }
+    if ((replacing && !existing.some(row=>row.requestId===replacing)) || existing.some(request => request.requestId!==replacing && blocks(request))) { setRequests(existing); setStorageError(''); throw new Error('正在同步上一条研究结果，请稍后发送。'); }
     try { savePendingAnalysis(prefix, request); } catch { setStorageError('本机无法保存分析恢复信息，本次尚未发送。请检查浏览器存储后重新读取。'); throw new Error('本机无法保存分析恢复信息，本次尚未发送。请检查浏览器存储后重新读取。'); }
     setRequests([...existing,request]); setStorageError(''); setNotice('');
   };
@@ -64,5 +68,5 @@ export function useAnalysisRecovery(busy: boolean, owner?: string, sessionId?: s
     try { clearPendingAnalysis(prefix, id); const restored = refresh(); setNotice(''); return restored; }
     catch { setNotice('本机恢复记录暂时无法清除，请重新核对结果。'); return false; }
   };
-  return { requests, states, checking, notice, storageError, locked: requests.some(request => blocks(request)) || Boolean(storageError), begin, complete, verify: () => { refresh(); setPoll(value => value + 1); } };
+  return { requests: requests.filter(relevant), states, checking, notice, storageError, locked: requests.some(request => blocks(request)) || Boolean(storageError), begin, complete, verify: () => { refresh(); setPoll(value => value + 1); } };
 }

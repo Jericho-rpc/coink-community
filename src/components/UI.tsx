@@ -9,8 +9,8 @@ export function Modal({title,children,onClose,wide=false}:{title:string;children
     const element=dialog.current!,previous=restoreFocus.current,overflow=document.body.style.overflow;
     const website=typeof __COINK_BUILD_EDITION__!=='undefined' && __COINK_BUILD_EDITION__==='commercial' && !!element.closest('.app17');
     document.body.style.overflow='hidden';
-    const topmost=()=>Array.from(document.querySelectorAll('[aria-modal="true"]')).at(-1)===element;
-    const controls=()=>Array.from(element.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])')).filter(item=>item.tabIndex>=0&&item.getClientRects().length>0);
+    const topmost=()=>!document.querySelector('dialog:modal') && Array.from(document.querySelectorAll('[aria-modal="true"]')).at(-1)===element;
+    const controls=()=>Array.from(element.querySelectorAll<HTMLElement>('summary,button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])')).filter(item=>item.tabIndex>=0&&item.getClientRects().length>0);
     const focus=()=>{
       const items=controls();
       const firstField=items.find(item=>item.matches('[autofocus],select,input,textarea')&&item.getBoundingClientRect().bottom<=element.getBoundingClientRect().bottom);

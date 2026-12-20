@@ -1,3 +1,4 @@
+import {outputIssue} from '../../shared/research-output';
 import {AgentAnswer} from './AgentAnswer';
 import {AssistantMessage} from './AssistantMessage';
 import { getLanguage, useText } from '../language';
@@ -120,6 +121,7 @@ export default function Workspace(p:Props & {researchStart?:React.ComponentType<
  const [agentV4,setAgentV4]=useState(false);
  const [canStream,setCanStream]=useState(false);
  const traces=useRef(new Map<string,StudyTrace>());
+ const [partial,keepPartial]=useState<{key:string;id:string;text:string}>();
  useEffect(()=>{
    for(const [id,trace] of traces.current)if(trace.session!==p.session?.id)traces.current.delete(id);
  },[p.session?.id]);
@@ -188,7 +190,7 @@ export default function Workspace(p:Props & {researchStart?:React.ComponentType<
  const queued=useRef<{message:string;symbol:string;interval:string;source?:string;sessionId:string|null;method:string;attachment:ComposerAttachment|null;requestText:string;memoryOptions:MemoryOptions}|null>(null);
  const pendingUser=useRef<string|null>(null);const activeRequest=useRef<string|null>(null);const visibleRange=useRef<{from:number;to:number}|undefined>(undefined);const mounted=useRef(true);
  const pendingDraft=useRef<{context:string;content:string}|null>(null);
- const contextFor=(symbol:string,interval:string,id?:string)=>ResearchProgress&&id?'research:'+id:[symbol,interval,p.analysisSource,id||'draft:'+draftId].join(':');
+ const contextFor=(symbol:string,interval:string,id?:string)=>p.researchProgress&&id?'research:'+id:[symbol,interval,p.analysisSource,id||'draft:'+draftId].join(':');
  const contextKey=contextFor(p.symbol,p.interval,p.session?.id);const currentContext=useRef(contextKey);currentContext.current=contextKey;
  useEffect(()=>setMemoryReview(false),[contextKey,p.active]);
  const recovery=useAnalysisRecovery(busy,contextKey,p.session?.id);const reconnectId=useRef<string|undefined>(undefined);
@@ -221,7 +223,10 @@ export default function Workspace(p:Props & {researchStart?:React.ComponentType<
    if(value.attachmentOmitted)p.toast('文字草稿已恢复，原附件需要重新选择。');
   }catch(cause){if(mounted.current)setDraftRecovery(current=>({...current,error:(cause as Error).message}))}finally{if(mounted.current)setRestoringDraft(false)}
  };
- const stop=()=>{if(activeRequest.current&&agentV4)void api(`/analysis-requests/${activeRequest.current}/stop`,{method:'POST',body:'{}'}).catch(()=>recovery.verify());const submitted=Boolean(activeRequest.current);queued.current=null;if(pendingDraft.current?.context===contextKey){const saved=pendingDraft.current.content;setInput(value=>value||saved)}pendingDraft.current=null;if(pendingUser.current){const id=pendingUser.current;setMessages(m=>m.filter(x=>x.id!==id));pendingUser.current=null;}activeRequest.current=null;abort.current?.abort();abort.current=null;setBusy(false);setPreview(null);setStage(submitted?['已停止等待，预览已撤回；保存状态待核对，请查看原结果。', 'Stopped waiting and removed the preview. Check the original result to see whether it was saved.']:['待发送请求已取消。', 'Pending request cancelled.']);};
+ const stop=()=>{if(activeRequest.current&&agentV4){
+   const answer=traces.current.get(activeRequest.current)?.read().lead?.answer;
+   if(answer&&!outputIssue(answer))keepPartial({key:contextKey,id:activeRequest.current,text:answer.replace(/\[e\d+\]/gi,'')});
+ }if(activeRequest.current&&agentV4)void api(`/analysis-requests/${activeRequest.current}/stop`,{method:'POST',body:'{}'}).catch(()=>recovery.verify());const submitted=Boolean(activeRequest.current);queued.current=null;if(pendingDraft.current?.context===contextKey){const saved=pendingDraft.current.content;setInput(value=>value||saved)}pendingDraft.current=null;if(pendingUser.current){const id=pendingUser.current;setMessages(m=>m.filter(x=>x.id!==id));pendingUser.current=null;}activeRequest.current=null;abort.current?.abort();abort.current=null;setBusy(false);setPreview(null);setStage(submitted?['已停止', 'Stopped']:['待发送请求已取消。', 'Pending request cancelled.']);};
  useEffect(()=>{setLastError('');activeRequest.current=null;pendingDraft.current=null;pendingUser.current=null;abort.current=null;const pending=queued.current,transferring=pending?.symbol===p.symbol&&pending.source===p.analysisSource&&pending.interval===p.interval&&pending.sessionId===(p.session?.id??null);if(pending&&!transferring)queued.current=null;setBusy(Boolean(transferring));setPreview(null);setChartView(transferring?'live':'analysis');setReceipt(current=>{const saved=[...p.session?.messages||[]].reverse().find((m:Message)=>m.analysis?.chart)?.analysis?.chart;return current&&saved?.runId===current.runId&&saved.revision===current.revision?current:null});setStage(transferring?[`正在加载 ${p.symbol} · ${p.interval} 行情…`, `Loading ${p.symbol} · ${p.interval} market data…`]:pending?['已切换会话或图表，待发送的分析已取消', 'Pending analysis cancelled because the session or chart changed.']:'');if(transferring&&pending)adoptAttachment(pending.attachment);setMessages(p.session?.messages||[]);const restored=recoveredSelection.current;recoveredSelection.current=null;const selected=restored||[...p.session?.messages||[]].reverse().find((x:Message)=>x.analysis)?.analysis||null;setAnalysis(selected);if(transferring&&pending)restoreMemoryOptions(queuedMemoryChoice(pending.memoryOptions));else if(selected)restoreMemoryOptions(analysisMemoryOptions(selected));else restoreMemoryOptions(memoryRequestOptions());if(restored)setMethod(restored.method);else if(p.session?.method)setMethod(p.session.method);},[contextKey]);
 
  // Navigation detaches the view; the registered transport still saves its own
@@ -266,7 +271,7 @@ export default function Workspace(p:Props & {researchStart?:React.ComponentType<
    if(!instructions.ready){p.toast(instructions.error||'请先核对会话说明，保存或放弃会话草稿后再分析。');return;}
    const runRequestText=queuedRequestText??instructions.requestText;
    if(runRequestText.length>2000||runRequestText&&!runRequestText.trim()){p.toast('本次说明须为1–2000个字符，不能只有空白。');return;}
-   if(recovery.locked){p.toast(recovery.storageError||'有一条分析结果待核对，请先处理恢复提示后再发送。');return;}
+   if(recovery.locked){p.toast(recovery.storageError||text('正在同步上一条研究…','Syncing previous research…'));return;}
    if(pendingAttachment&&queuedAttachment===undefined){p.toast('请等待附件读取完成，或先取消附件');return;}
    cancelCapture();
    const correcting=!teaching&&isChartCorrectionRequest(executionContent);
@@ -508,11 +513,14 @@ export default function Workspace(p:Props & {researchStart?:React.ComponentType<
    setMessages(v=>[...v,user]);setInput('');pendingUser.current=user.id;pendingDraft.current={context:key,content};chatScroll.scrollToLatest();
    try{
      recovery.begin({requestId,symbol:p.symbol,interval:p.interval,method,message:content,sessionId:p.session?.id,createdAt:Math.floor(Date.now()/1000),memoryOptions},resume);
-     reconnectId.current=requestId;
+     for(const old of recovery.requests){
+       if(old.requestId!==resume && ['failed','interrupted','deleted','not_found'].includes(recovery.states[old.requestId]?.status)) recovery.complete(old.requestId);
+     }
+     keepPartial(undefined);reconnectId.current=requestId;
      const result=await analyzeEvents({requestId,sessionId:p.session?.id,method,symbol:p.symbol,interval:p.interval,delivery:'agent-v4',message:content,agent,memoryOptions},signal,e=>{
        if(!valid())return;
        if(e.type!=='status'||!e.text?.includes('AI_LOST'))accepted();
-       if(e.type==='status'&&e.text)setStage(e.text);if(e.tools)trace.updateTools(e.tools);
+       if(e.type==='status'&&e.text)setStage(e.text.replace(/ · AI_LOST$/, ''));if(e.tools)trace.updateTools(e.tools);
        if(e.type==='study-delta'&&e.delta)trace.append(e.delta);
        if(e.type==='agent-read'&&e.agentRead){
          const job=e.agentRead,market=source?readTerminalMarket(source,sent):marketAtSend;
@@ -543,7 +551,7 @@ export default function Workspace(p:Props & {researchStart?:React.ComponentType<
  };
  const ask=async(content:string,requested:StudyMode,compare?:MarketStudy,intent:'study'|'mixed'|'linked'='study',receipt?:string,verify?:StudyRequest['verify'])=>{
    if(agentV4&&requested==='agent'){await askAgent(content,compare,receipt);return;}
-   if(recovery.locked){p.toast(recovery.storageError||text('原分析尚待确认，请在输入框上方核对原结果。','Check the pending analysis above the message box.'));return;}
+   if(recovery.locked){p.toast(recovery.storageError||text('正在同步上一条研究…','Syncing previous research…'));return;}
    if(!v2||busy||activeRequest.current||pendingAttachment||!instructions.ready)return;
    if(attachment||instructions.requestText){p.toast(text('请先处理附件和本次说明','Finish your attachment and notes first'));return;}
    setInfoReply(undefined);
@@ -772,10 +780,12 @@ export default function Workspace(p:Props & {researchStart?:React.ComponentType<
      <button type="button" onClick={()=>{setClarify(undefined);document.querySelector<HTMLTextAreaElement>('.assistant-panel .composer textarea')?.focus();}}>{text('补充问题','Edit question')}</button>
    </div>}
 {!busy&&ResearchProgress&&messages.at(-1)?.agent&&messages.at(-2)?.role==='user'&&!messages.at(-1)?.agent?.external&&<button className="ck-sources" disabled={recovery.locked||!!input.trim()} onClick={()=>{if(window.confirm(text('重新生成将调用模型，可能产生费用。继续吗？','Regenerate with a new model call? Charges may apply.')))void askAgent(messages.at(-2)!.content)}}>{text('重新生成','Regenerate')}</button>}
+   {!busy && partial?.key===contextKey && !['saved','deleted'].includes(recovery.states[partial.id]?.status) && <div className="research-tail"><details open><summary>{text('已停止 · 未完成草稿','Stopped · Partial draft')}</summary><p>{partial.text}</p></details></div>}
    {!busy&&recovery.requests.map(request=>{
      const state=recovery.states[request.requestId];
+     if(state && ['failed','interrupted'].includes(state.status) && (input.trim() || ('message' in request && recovery.requests.some(other=>'message' in other && other.createdAt>request.createdAt)))) return null;
      if(ResearchProgress&&state?.status==='saved'&&('metadataMissing'in request||request.createdAt<Date.now()/1000-600||request.sessionId!==p.session?.id||request.symbol!==p.symbol||request.interval!==p.interval))return null;
-     const recoveryCard=(<AnalysisRecovery auto={'message' in request&&(!!request.sessionId||reconnectId.current===request.requestId)&&request.sessionId===p.session?.id&&request.symbol===p.symbol&&request.interval===p.interval&&request.createdAt>Date.now()/1000-600} resume={'message' in request&&state?.canResume&&agentV4&&request.sessionId===p.session?.id&&request.symbol===p.symbol&&request.interval===p.interval?()=>void askAgent(request.message,undefined,undefined,request.requestId):undefined} key={request.requestId} request={request} state={recovery.states[request.requestId]} checking={recovery.checking} verify={recovery.verify} finish={()=>recovery.complete(request.requestId)} open={async result=>{const context=currentContext.current;const session=readAnalysisRecord(await api('/sessions/'+encodeURIComponent(result.sessionId!)),result.sessionId!);if(!mounted.current||currentContext.current!==context)throw new Error('页面已切换，请重新打开恢复结果。');if(!analysisRecordHasMessage(session,result.message! as import('../../shared/types').ChatMessage))throw new Error('保存的分析已变化或删除，请重新核对。');setLastError('');if((result.message?.study||result.message?.agent)&&!result.analysis){p.setSession(session);setMessages(session.messages);setStage('');chatScroll.scrollToLatest();recovery.complete(request.requestId);p.refreshData();return;}if(result.teaching){p.setChartTarget(result.teaching.scope.symbol,result.teaching.scope.interval);p.setSession(session);setMessages(session.messages);setPreview(null);setStage(['已恢复保存的概念回复；没有新增图形', 'Saved concept explanation recovered. No drawings were added.']);chatScroll.scrollToLatest();recovery.complete(request.requestId);p.refreshData();return;}const restored=result.analysis!;recoveredSelection.current=context===contextFor(restored.symbol,restored.interval,session.id)?null:restored;p.setChartTarget(restored.symbol,restored.interval);p.setSession({...session,interval:restored.interval,method:restored.method});setMessages(session.messages);setAnalysis(restored);restoreMemoryOptions(analysisMemoryOptions(restored));setMethod(restored.method);setChartView('analysis');setPreview(null);setReceipt(current=>current&&current.runId===restored.chart?.runId&&current.revision===restored.chart?.revision?current:null);setStage(['已恢复保存的分析与原始图形', 'Saved analysis and original drawings recovered.']);chatScroll.scrollToLatest();recovery.complete(request.requestId);p.refreshData();}}/>);
+     const recoveryCard=(<AnalysisRecovery auto={'message' in request&&(!!request.sessionId||reconnectId.current===request.requestId)&&request.sessionId===p.session?.id&&request.symbol===p.symbol&&request.interval===p.interval&&request.createdAt>Date.now()/1000-600} resume={'message' in request&&state?.canResume&&agentV4&&request.sessionId===p.session?.id&&request.symbol===p.symbol&&request.interval===p.interval?()=>void askAgent(request.message,undefined,undefined,request.requestId):undefined} key={request.requestId} request={request} state={partial?.id===request.requestId&&state?{...state,draft:undefined}:state} checking={recovery.checking} verify={recovery.verify} finish={()=>recovery.complete(request.requestId)} open={async result=>{const context=currentContext.current;const session=readAnalysisRecord(await api('/sessions/'+encodeURIComponent(result.sessionId!)),result.sessionId!);if(!mounted.current||currentContext.current!==context)throw new Error('页面已切换，请重新打开恢复结果。');if(!analysisRecordHasMessage(session,result.message! as import('../../shared/types').ChatMessage))throw new Error('保存的分析已变化或删除，请重新核对。');setLastError('');if((result.message?.study||result.message?.agent)&&!result.analysis){p.setSession(session);setMessages(session.messages);setStage('');chatScroll.scrollToLatest();recovery.complete(request.requestId);p.refreshData();return;}if(result.teaching){p.setChartTarget(result.teaching.scope.symbol,result.teaching.scope.interval);p.setSession(session);setMessages(session.messages);setPreview(null);setStage(['已恢复保存的概念回复；没有新增图形', 'Saved concept explanation recovered. No drawings were added.']);chatScroll.scrollToLatest();recovery.complete(request.requestId);p.refreshData();return;}const restored=result.analysis!;recoveredSelection.current=context===contextFor(restored.symbol,restored.interval,session.id)?null:restored;p.setChartTarget(restored.symbol,restored.interval);p.setSession({...session,interval:restored.interval,method:restored.method});setMessages(session.messages);setAnalysis(restored);restoreMemoryOptions(analysisMemoryOptions(restored));setMethod(restored.method);setChartView('analysis');setPreview(null);setReceipt(current=>current&&current.runId===restored.chart?.runId&&current.revision===restored.chart?.revision?current:null);setStage(['已恢复保存的分析与原始图形', 'Saved analysis and original drawings recovered.']);chatScroll.scrollToLatest();recovery.complete(request.requestId);p.refreshData();}}/>);
      return recoveryCard;
    })}
    {busy&&ResearchProgress?<ResearchProgress key={activeRequest.current??'pending'} stage={stage} model={modelName??''} trace={activeRequest.current?traces.current.get(activeRequest.current):undefined}/>:busy&&<AnalysisProgress stage={stage}/>}

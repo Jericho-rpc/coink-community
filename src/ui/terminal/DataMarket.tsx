@@ -464,6 +464,7 @@ export default function DataMarket({
     seedName(name);
     page('apply');
   }
+  const [expandedSource, expandSource] = useState('');
   const [view, page] = useState(''),
     [busy, wait] = useState(false),
     lock = useRef(false),
@@ -674,6 +675,12 @@ export default function DataMarket({
   const listPosition = useRef(0);
   const inspector = useRef<HTMLDivElement>(null);
   const quoteBox = useRef<HTMLDivElement>(null);
+  const marketNav=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const nav=marketNav.current, item=nav?.querySelector<HTMLElement>('button[aria-pressed=true]');
+    if(nav && item && nav.scrollWidth>nav.clientWidth) nav.scrollLeft=item.offsetLeft-(nav.clientWidth-item.offsetWidth)/2;
+  },[view,compare]);
+  const stateName=(v:string)=>({pending:t('等待确认','Pending'),confirmed:t('已确认','Confirmed'),paid_no_data:t('已支付，等待数据','Paid · awaiting data'),failed:t('失败','Failed'),ok:t('成功','Success'),success:t('成功','Success'),rejected:t('已拒绝','Rejected'),expired:t('已过期','Expired')} as Record<string,string>)[v]??v;
   const filterKey = JSON.stringify([q, provider, group, type, method, max, only, pageSize, order]);
   useEffect(() => {
     go(0);
@@ -837,7 +844,7 @@ export default function DataMarket({
   }
   return (
     <div className="m17" aria-busy={busy}>
-      <div className="line17 marketNav171">
+      <div ref={marketNav} className="line17 marketNav171">
         {[
           ['', t('目录', 'Catalog')],
           ['orders', t('我的查询', 'History')],
@@ -911,17 +918,30 @@ export default function DataMarket({
       ) : view === 'help' ? (
         <a href="https://github.com/coinksi/coink-community/issues">GitHub Issues</a>
       ) : view === 'keys' ? (
-        <article>
-          <h2>{t('我的资产 · 数据源密钥', 'My assets · Data keys')}</h2>
+        <article className="desk-keys">
+          <h2>{t('数据源密钥', 'My assets · Data keys')}</h2>
           <p>
             {t(
               '优先使用你的个人套餐。密钥保存后不可查看，移除后恢复使用已授权的平台套餐。',
               'Personal plan first. Remove your key to return to eligible platform access.',
             )}
           </p>
+          <div className="source-line legend"><span>{t('数据源','Source')}</span><span>{t('当前套餐','Plan')}</span><span>{t('AI 使用','AI access')}</span><span>{t('操作','Action')}</span></div>
           {cfg.map((c) => (
-            <form
-              key={c.source}
+            <section key={c.source}>
+              <div className="source-line">
+                <strong><SourceIcon source={c.source} size={19}/>{c.source}</strong>
+                <span>{c.personal?t('个人套餐','Personal'):c.platform?t('平台套餐','Platform'):t('未配置','Not configured')}</span>
+                <button className="desk-toggle" role="switch" aria-checked={c.consent} aria-label={c.source+t(' 允许 AI 查询',' AI access')} disabled={busy}
+                  onClick={()=>void run(async()=>{
+                    await post('/data-market/consent',{source:c.source,enabled:!c.consent});
+                    configure(old=>old.map(row=>row.source===c.source?{...row,consent:!c.consent}:row));
+                  })}/>
+                <button className="desk-link" aria-expanded={expandedSource===c.source} onClick={()=>expandSource(expandedSource===c.source?'':c.source)}>
+                  {expandedSource===c.source?t('收起','Close'):c.personal?t('管理','Manage'):t('配置','Set up')}
+                </button>
+              </div>
+              {expandedSource===c.source && <form
               onSubmit={(e) => {
                 e.preventDefault();
                 const form = e.currentTarget,
@@ -934,16 +954,7 @@ export default function DataMarket({
                   });
               }}
             >
-              <strong className="setting-source">
-                <SourceIcon source={c.source} size={18} />
-                {c.source}
-              </strong>{' '}
-              ·{' '}
-              {c.personal
-                ? t('已加密保存', 'Encrypted')
-                : c.platform
-                  ? t('平台已配置', 'Platform configured')
-                  : t('未配置', 'Not set')}
+              <div className="desk-hint">{c.personal ? t('已加密保存。新密钥将替换当前密钥。','Encrypted. A new key replaces this key.') : t('AI 仅可查询你已授权的端点。','AI can only query permitted endpoints.')}</div>
               <a target="_blank" rel="noreferrer" href={keySites[c.source]}>
                 {t('前往官网申请 / 查看套餐', 'Get key / Plans')} ↗
               </a>
@@ -952,7 +963,7 @@ export default function DataMarket({
                   required
                   disabled={!c.writable || busy}
                   type="password"
-                  name="key"
+                  aria-label={c.source+' API Key'} name="key"
                   placeholder={c.writable ? 'API Key' : t('未启用加密存储', 'Encrypted storage unavailable')}
                   autoComplete="new-password"
                 />
@@ -977,6 +988,7 @@ export default function DataMarket({
                     disabled={busy}
                     onClick={() =>
                       void run(async () => {
+                        if(!window.confirm(t('移除 '+c.source+' 的个人密钥？','Remove your '+c.source+' key?'))) return;
                         await post('/data-market/providers', { source: c.source, value: '' });
                         await refresh();
                       })
@@ -986,26 +998,13 @@ export default function DataMarket({
                   </button>
                 )}
               </div>
-              <button
-                type="button"
-                disabled={busy}
-                aria-pressed={c.consent}
-                onClick={() =>
-                  void run(async () => {
-                    await post('/data-market/consent', { source: c.source, enabled: !c.consent });
-                    await refresh();
-                  })
-                }
-              >
-                {c.consent
-                  ? t('已授权 AI · 仅限已获许可的端点，点击关闭', 'AI authorized · licensed endpoints only · disable')
-                  : t('允许 AI 使用该套餐 · 已关闭', 'Allow AI queries · off')}
-              </button>
-            </form>
+              {!c.writable && <small>{t('加密存储暂不可用','Encrypted storage unavailable')}</small>}
+            </form>}
+            </section>
           ))}
         </article>
       ) : view === 'orders' ? (
-        <article>
+        <article className="desk-history">
           <h2>{t('我的查询', 'My history')}</h2>
           {account?.queries?.map((o, i) => (
             <p key={i}>
@@ -1020,16 +1019,17 @@ export default function DataMarket({
               >
                 {catalog.find((a) => a.id === o.route)?.title || o.route}
               </button>{' '}
-              · {o.status}
+              <small>{catalog.find(a=>a.id===o.route)?.source}</small><span>{stateName(o.status)}</span>
             </p>
           ))}
           {account?.orders.map((o) => (
-            <p key={o.id}>
-              {new Date(o.created).toLocaleString()} · {o.state} ·{' '}
-              {o.amount ? price402(o.amount) + ' USDC' : t('结算待核对', 'Settlement unknown')} · {o.id} {o.tx}
-            </p>
+            <details key={o.id}>
+              <summary><time>{new Date(o.created).toLocaleString()}</time><span>{stateName(o.state)}</span><strong>{o.amount?price402(o.amount)+' USDC':t('结算待核对','Settlement unknown')}</strong></summary>
+              <p>{t('订单编号','Order')} · {o.id}</p>{o.tx&&<p>{t('交易记录','Transaction')} · {o.tx}</p>}
+              {['pending','paid_no_data'].includes(o.state)&&<p>{t('请先核对订单，请勿重复签名。','Check this order before signing again.')}</p>}
+            </details>
           ))}
-          {!account?.orders.length && !account?.queries?.length && <p>{t('暂无记录', 'No records')}</p>}
+          {!account?.orders.length && !account?.queries?.length && <div className="desk-empty"><History size={24}/>{t('还没有查询记录','No queries yet')}<button onClick={open}>{t('浏览目录','Browse catalog')}</button></div>}
           {past && past.expires > Date.now() && <Result value={past.value} save={false} />}
         </article>
       ) : compare && pair.length ? (

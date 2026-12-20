@@ -21,7 +21,7 @@ Automation calendars use cron-parser 5.10.3 (MIT, Copyright 2014–2023 Harri Si
 
 Thanks to [1ms.news](https://api.1ms.news/v1/docs) and [Equation News / 方程式新闻](https://eqn.news/api) for the REST news feeds. News items retain source attribution and link to the original publisher where provided. Coink does not grant rights to redistribute third-party news or market data. The default exchange-only chart does not request hosted history or levels; enabling these sources also enables their required visible data credit.
 
-CoinK Community v1.8.0 uses Apache-2.0. See LICENSE-MIT for earlier work. These own-code terms do not replace the chart library's Apache License 2.0 or other dependency licenses. The private website extension is excluded from the Community MIT grant and is not distributed in the Community source export.
+Since v1.8.0, CoinK Community uses Apache-2.0. See LICENSE-MIT for earlier work. These own-code terms do not replace the chart library's Apache License 2.0 or other dependency licenses. The private website extension is not distributed in the Community source export.
 
 The feature-sequence logic in server/chan-segments.ts is adapted from chan.py,
 https://github.com/Vespa314/chan.py, commit f8ca3b5e44d7166e2abd756a8e7fa816c79faebe.

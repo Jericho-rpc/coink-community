@@ -1,5 +1,5 @@
-import { binanceExtension, binanceRdns, type WalletIssue } from './browserWallet';
-import { useLayoutEffect, useSyncExternalStore, useRef, useEffect } from 'react';
+import { binanceExtension, binanceRdns, walletIssue, type WalletIssue } from './browserWallet';
+import { useLayoutEffect, useState, useSyncExternalStore, useRef, useEffect } from 'react';
 import {
   RainbowKitProvider,
   connectorsForWallets,
@@ -25,7 +25,6 @@ import {
   createConfig,
   custom,
   useAccount,
-  useConnect,
   useConfig,
   createConnector,
   injected,
@@ -35,7 +34,7 @@ import {
 import { getAccount } from 'wagmi/actions';
 import { base } from 'wagmi/chains';
 import { erc20Abi, formatUnits } from 'viem';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../../../src/language';
 import { createStore } from 'mipd';
 import { accountSessionVersion, onStorageScopeChange, storageScopeVersion } from '../../../src/storage';
@@ -155,7 +154,20 @@ function Connection({
 }: Props & Pick<ReturnType<typeof createWalletClients>, 'notice' | 'binance'>) {
   const config = useConfig();
   const { address, chainId, connector, isConnected, isConnecting, isReconnecting } = useAccount();
-  const { error } = useConnect();
+  // RainbowKit owns the connect mutation. A separate useConnect() cannot see its errors.
+  const cache = useQueryClient().getMutationCache();
+  const [feedback, show] = useState<WalletIssue>('');
+  const latest = useRef(0);
+  useEffect(() => cache.subscribe(event => {
+    if(event.type !== 'updated' || event.mutation.options.mutationKey?.[0] !== 'connect') return;
+    const {mutationId, state} = event.mutation;
+    if(state.status==='pending') { latest.current=mutationId; show(''); }
+    if(latest.current!==mutationId) return;
+    if(state.status==='error') {
+      const issue=notice.read();
+      show(issue && issue!=='WALLET_WAIT' ? issue : walletIssue(state.error));
+    } else if(state.status==='success') { show(''); }
+  }),[cache,notice]);
   const zh = useLanguage() === 'zh';
   const { openConnectModal, connectModalOpen } = useConnectModal();
   const issue = useSyncExternalStore(notice.subscribe, notice.read);
@@ -169,6 +181,7 @@ function Connection({
     if (!request || handled.current === request) return;
     const open = isConnected ? (chainId === base.id ? openAccountModal : openChainModal) : openConnectModal;
     if (!open) return;
+    show('');
     handled.current = request;
     window.dispatchEvent(new Event('eip6963:requestProvider'));
     open();
@@ -186,20 +199,10 @@ function Connection({
   useEffect(() => {
     if (isConnecting || isReconnecting) onStatus?.(zh ? '连接中…' : 'Connecting…');
     else if (isConnected && !ready)
-      onStatus?.(zh ? 'WALLET_CHAIN · 切换至 Base' : 'WALLET_CHAIN · Switch to Base');
+      onStatus?.(zh ? '切换至 Base' : 'Switch to Base');
     else if (ready && balance.isError) onStatus?.(zh ? '余额暂不可用' : 'Balance unavailable');
-    else if (!isConnected && error)
-      onStatus?.(
-        error.name === 'UserRejectedRequestError' || (error as { code?: number }).code === 4001
-          ? zh
-            ? 'WALLET_REJECT · 已取消连接，可重试'
-            : 'WALLET_REJECT · Connection cancelled. Retry'
-          : zh
-            ? '钱包连接未完成，请重试'
-            : 'Connection incomplete',
-      );
     else onStatus?.('');
-  }, [onStatus, isConnecting, isReconnecting, isConnected, ready, balance.isError, error, zh]);
+  }, [onStatus, isConnecting, isReconnecting, isConnected, ready, balance.isError, zh]);
   useLayoutEffect(() => {
     if (!ready || !connector || !address) {
       onChange(undefined);
@@ -229,7 +232,13 @@ function Connection({
     onBalance(ready && balance.data != null ? formatUnits(balance.data, 6) + ' USDC' : '');
     return () => onBalance('');
   }, [ready, balance.data, onBalance]);
-  if (!issue || !connectModalOpen || isConnected) return null;
+  const visibleIssue=issue || feedback;
+  useEffect(()=>{
+    if (!feedback || connectModalOpen) return;
+    const timer=setTimeout(()=>show(''),4500);
+    return ()=>clearTimeout(timer);
+  },[feedback,connectModalOpen]);
+  if (!visibleIssue || isConnected) return null;
   const hints = {
     WALLET_WAIT: [
       '请从 Chrome 扩展菜单打开 Binance Wallet，解锁后检查连接请求。',
@@ -239,7 +248,7 @@ function Connection({
       '钱包已有待处理请求，请先在扩展中确认或取消，再重试。',
       'Resolve the pending request in the extension before retrying.',
     ],
-    WALLET_REJECT: ['已取消连接，可重新尝试。', 'Connection cancelled. You can retry.'],
+    WALLET_REJECT: ['已取消钱包连接。', 'Connection cancelled. You can retry.'],
     WALLET_TIMEOUT: [
       '扩展未回应。请先检查扩展中的待处理请求，再重试。',
       'No reply. Check pending requests in the extension before retrying.',
@@ -274,7 +283,7 @@ function Connection({
         zIndex: 2147483647,
       }}
     >
-      {hints[issue][zh ? 0 : 1]} {issue !== 'WALLET_WAIT' && <small>{issue}</small>}
+      {hints[visibleIssue][zh ? 0 : 1]}
     </div>
   );
 }
@@ -286,6 +295,7 @@ export default function WalletConnection(props: Props) {
     <WagmiProvider key={scope} config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider
+          key={props.request}
           locale={language === 'zh' ? 'zh-CN' : 'en-US'}
           initialChain={base}
           modalSize="compact"

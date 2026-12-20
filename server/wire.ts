@@ -1,4 +1,4 @@
-import { wireKey, type EventDetail, type Story, type WireFeed, type WireResult } from '../shared/wire.ts';
+import { compareStories, type WireSort, wireKey, type EventDetail, type Story, type WireFeed, type WireResult } from '../shared/wire.ts';
 
 const news = 'https://api.1ms.news/v1/';
 const equation = 'https://api.eqn.news/public/v1/news';
@@ -56,17 +56,20 @@ function reports(rows: unknown, eq = false) {
   if (rows.length && !found.size) throw Error('Invalid reports');
   return [...found.values()].sort((a,b)=>b.time-a.time || Number(b.id)-Number(a.id));
 }
-export function newsList(json:unknown, feed:WireFeed, now:number) {
+export function newsList(json:unknown, feed:WireFeed, now:number, sort:WireSort='importance') {
   const eq = feed === 'equation', items = reports(row(json)[eq?'items':'data'],eq);
   const unique = new Map<string,Story>();
   for (const item of items) {
     if (feed === 'important' && ((item.importance ?? 0) < 2 || item.time < now-86400000 || item.time > now)) continue;
     const previous = unique.get(item.key);
     if (!previous) unique.set(item.key,item);
-    else previous.sources = Math.max(item.sources,previous.sources);
+    else {
+      const newest = item.time > previous.time ? item : previous;
+      unique.set(item.key,{...newest,sources:Math.max(item.sources,previous.sources),importance:Math.max(item.importance??0,previous.importance??0)});
+    }
   }
   const list = [...unique.values()];
-  if (feed === 'important') list.sort((a,b)=>b.sources-a.sources || b.time-a.time);
+  if (feed === 'important') list.sort(compareStories(sort));
   return list.slice(0,limit);
 }
 function newsDetail(json:unknown,key:string):EventDetail {
@@ -104,12 +107,12 @@ export class WireService {
   private retryAt = new Map<string,number>();
   // Workers' native fetch needs its global receiver, not the WireService instance.
   constructor(private token = '', private http:typeof fetch = (input,init)=>globalThis.fetch(input,init), private clock = Date.now) {}
-  async list(feed:WireFeed, query?:string) {
+  async list(feed:WireFeed, query?:string, sort:WireSort='importance') {
     const url = new URL(feed==='equation' ? equation : news + (query ? 'search' : 'news'));
-    url.searchParams.set('limit',String(limit));
+    url.searchParams.set('limit',String(feed==='important'&&sort==='importance'?100:limit));
     if (query) url.searchParams.set('q',query);
-    if (feed==='important') url.search += '&hours=24&importance=2&sort=sources';
-    const result=await this.request(url, feed!=='equation', json=>newsList(json,feed,this.clock()));
+    if (feed==='important') url.search += '&hours=24&importance=2'+(sort==='importance'?'&sort=sources':'');
+    const result=await this.request(url, feed!=='equation', json=>newsList(json,feed,this.clock(),sort));
     // The rolling window advances during cache hits, upstream 304s and outages.
     if(feed!=='important')return result;
     const cutoff=this.clock()-86_400_000;

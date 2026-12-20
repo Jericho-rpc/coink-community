@@ -488,7 +488,7 @@ export function dataMarket(
     app.get(['/api/data-market/catalog', '/api/data-market/offers'], (req, res) => {
       const routes = settings(req, hash(owner()));
       res.setHeader('Cache-Control', 'private, no-store');
-      res.json({ version:'1.8.0', routes });
+      res.json({ version:'1.8.3', routes });
     });
     app.post('/api/data-market/query', async (req, res) => {
       const who = hash(owner()),

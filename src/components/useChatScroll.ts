@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import { onStorageScopeChange } from '../storage';
+const positions = new Map<string,number>();
+onStorageScopeChange(()=>positions.clear());
 /** Follow new answers only while the reader stays near the end of this conversation. */
 export function useChatScroll(contextKey:string,messageCount:number,busy:boolean,active:boolean,progress='',research=false) {
   const container=useRef<HTMLDivElement>(null),content=useRef<HTMLDivElement>(null);
@@ -26,7 +29,15 @@ export function useChatScroll(contextKey:string,messageCount:number,busy:boolean
     if(follow.current)setUnread(false);
   };
   useLayoutEffect(()=>{
-    follow.current=true;initialized.current=false;readingTop.current=0;mountedBox.current=null;lastUpdate.current=null;setUnread(false);
+    const top = positions.get(contextKey);
+    follow.current=top===undefined;initialized.current=top!==undefined;readingTop.current=top??0;mountedBox.current=null;lastUpdate.current=null;setUnread(false);
+    return () => {
+      positions.delete(contextKey);
+      if(research && !follow.current){
+        positions.set(contextKey,readingTop.current);
+        if(positions.size>80) positions.delete(positions.keys().next().value!);
+      }
+    };
   },[contextKey]);
   useLayoutEffect(()=>{
     const box=container.current;if(!box||!active)return;
@@ -41,6 +52,8 @@ export function useChatScroll(contextKey:string,messageCount:number,busy:boolean
     lastUpdate.current={messageCount,busy,progress};
     const remounted=mountedBox.current!==box;mountedBox.current=box;
     if(!messageCount&&!busy){box.scrollTo({top:0,behavior:'instant'});readingTop.current=0;follow.current=true;setUnread(false);initialized.current=true;return;}
+    const selection=window.getSelection();
+    if(research && selection && !selection.isCollapsed && content.current?.contains(selection.anchorNode)) follow.current=false;
     if(follow.current||!initialized.current)scrollToLatest();
     else{
       // The panel can unmount while this hook stays alive. Restore its last reading
