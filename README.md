@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/banner.svg" width="920" alt="CoinK"></p>
 <h1 align="center">CoinK Community</h1>
 <p align="center">Millisecond market intelligence and AI research on your own machine.</p>
-<p align="center"><a href="https://coink.si">Website</a> · <a href="https://coink.si/guide?lang=en">Documentation</a> · <a href="#installation">Quick start</a> · <a href="../../issues">Issues</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="https://coink.si">Website</a> · <a href="https://coink.si/guide?lang=en">Documentation</a> · <a href="#installation">Quick start</a> · <a href="../../issues">Issues</a> · <a href="CONTRIBUTING.md#modules">Module map</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center"><img alt="v1.8.3" src="https://img.shields.io/badge/version-1.8.3-2aa67c?style=flat-square"> <img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"> <img alt="Node 24.14+" src="https://img.shields.io/badge/node-24.14%2B-485060?style=flat-square"></p>
 
 ![Market terminal](public/showcase/chart.jpg)
@@ -42,9 +42,17 @@ Open the loopback URL printed by the server. Keep the service on localhost. The 
 - Copy `.env.example` to `.env` to set optional integrations. For data key storage, set `COINK_DATA_ENCRYPTION_KEY` to a stable, private random value of at least 48 bytes. Keep it separately backed up. Enter licensed provider keys in Data market. Sign each paid request in your wallet.
 - Local state defaults to `data/`. Protect the data directory and `.env`, and stop the server before taking backups. Never include them in reports or commits.
 
-## Development
+## Developer guide
+
+[Modules and branches](CONTRIBUTING.md#modules) · [Project board](https://github.com/users/coinksi/projects/1) · [Live branches](https://github.com/coinksi/coink-community/branches) · [Open a PR](https://github.com/coinksi/coink-community/compare)
+
+Working on AI research? Look for [feature/ai-analysis](https://github.com/coinksi/coink-community/branches?query=feature%2Fai-analysis) in the branch list and start in [packages/ai-research](packages/ai-research/). Run `npm ci` and `npm run dev` at the repository root, then open http://127.0.0.1:5173/ai. You can open a PR without an issue.
+
+Other entry points: [Chart](packages/terminal/) · [Data market](packages/data-market/) · [News](packages/news/) · [Server](server/)
 
 Run `npm run dev` for local development and `npm run build` for a production build. See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Code of conduct](CODE_OF_CONDUCT.md) and [Changelog](CHANGELOG.md).
+
+[Architecture](ARCHITECTURE.md) · [Development](DEVELOPMENT.md) · [Contracts](API.md) · [Design](DESIGN.md) · [Releases](RELEASING.md)
 
 ## License
 

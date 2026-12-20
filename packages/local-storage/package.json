@@ -1,0 +1,10 @@
+{
+  "name": "@coink/local-storage",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./storage": "./storage.ts",
+    "./store": "./store.ts"
+  }
+}

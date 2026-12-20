@@ -1,0 +1,11 @@
+{
+  "name": "@coink/wallet",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./WalletConnection": "./WalletConnection.tsx",
+    "./browserWallet": "./browserWallet.ts",
+    "./wallet": "./wallet.ts"
+  }
+}

@@ -1,1 +1,1 @@
-export { buildOrderFlowFootprint } from '../shared/order-flow-footprint.ts';
+export * from '../packages/order-flow/order-flow-footprint.ts';

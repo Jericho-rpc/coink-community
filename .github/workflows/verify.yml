@@ -1,0 +1,34 @@
+name: Community checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-community-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify-community:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.16.0'
+      - run: npm ci --no-audit --no-fund
+      - run: node --import tsx scripts/verify.mjs
+      - run: npm run build
+      - name: Validate build outputs
+        run: |
+          test -s dist/community/index.html
+          test -s dist/community/order-flow-terminal.html
+          test -s dist/community/liquidity/index.html
+          git archive --format=zip --prefix=coink-community/ -o "$RUNNER_TEMP/community.zip" HEAD
+          unzip -tq "$RUNNER_TEMP/community.zip"

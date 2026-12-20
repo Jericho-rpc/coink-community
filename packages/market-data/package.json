@@ -1,0 +1,13 @@
+{
+  "name": "@coink/market-data",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./market": "./market.ts",
+    "./market-geometry": "./market-geometry.ts",
+    "./market-stream": "./market-stream.ts",
+    "./market-symbol": "./market-symbol.ts",
+    "./market-time": "./market-time.ts"
+  }
+}

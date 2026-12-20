@@ -1,0 +1,14 @@
+{
+  "name": "@coink/news",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./wire": "./wire.ts",
+    "./wire-routes": "./wire-routes.ts",
+    "./service": "./service.ts",
+    "./Feeds17": "./Feeds17.tsx",
+    "./MarketNews": "./MarketNews.tsx",
+    "./polling": "./polling.ts"
+  }
+}

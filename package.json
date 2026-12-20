@@ -1,6 +1,6 @@
 {
   "name": "coink",
-  "version": "1.8.3",
+  "version": "1.9.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -74,5 +74,9 @@
   "description": "Coink Community: local AI-assisted crypto research workspace",
   "license": "Apache-2.0",
   "repository": "github:coinksi/coink-community",
-  "bugs": "https://github.com/coinksi/coink-community/issues"
+  "bugs": "https://github.com/coinksi/coink-community/issues",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

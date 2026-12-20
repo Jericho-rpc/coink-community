@@ -1,0 +1,2 @@
+# Workspace design
+Keep one main chart and dense numerical columns. Prefer existing theme variables, Geist and Microsoft YaHei UI fallbacks, tabular numbers and Lucide. Use the six built-in themes. Distinguish volume, price and time units. Keep full news text and scroll position; keep research evidence tied to its session. Use visible focus, Escape and focus return in dialogs. Provide touch targets of 44px, reduced motion, and English/Chinese labels. Check 320–2560 px and browser zoom. Include sanitized visual evidence in UI reviews.

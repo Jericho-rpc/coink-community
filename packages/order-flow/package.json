@@ -1,0 +1,15 @@
+{
+  "name": "@coink/order-flow",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./order-flow": "./order-flow.ts",
+    "./order-flow-footprint": "./order-flow-footprint.ts",
+    "./order-flow-structure": "./order-flow-structure.ts",
+    "./OrderFlowPanel": "./OrderFlowPanel.tsx",
+    "./OrderFlowTerminal": "./OrderFlowTerminal.tsx",
+    "./OrderFlowFootprint": "./OrderFlowFootprint.tsx",
+    "./OrderFlowStructure": "./OrderFlowStructure.tsx"
+  }
+}

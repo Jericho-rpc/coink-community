@@ -197,6 +197,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     try {
       if (!authority || !/^(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::\d{1,5})?$/i.test(authority)) throw new Error();
       if (publicOrigin && new URL(`${publicOrigin.protocol}//${authority}`).host === publicOrigin.host) expectedOrigin = publicOrigin.origin;
+      else if (edition?.allowOrigin?.(authority, publicOrigin?.origin)) expectedOrigin = 'https://' + authority;
       else if (/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/i.test(authority)) expectedOrigin = new URL(`${req.protocol}://${authority}`).origin;
     } catch { /* Malformed authorities are rejected with unknown hosts below. */ }
     if (!expectedOrigin) { res.status(403).json({ error: '不允许访问此 Host' }); return; }
@@ -232,7 +233,8 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     !req.get('forwarded') && !req.get('x-forwarded-for'),wire);
   const attachMarket=dataMarket(app,store.path,req=>edition?edition.canEditNews?.(req)===true:
     !publicOrigin&&!deployment.trustedProxies.length&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??'')&&
-    ['127.0.0.1','localhost','[::1]'].includes(req.hostname)&&!req.get('forwarded')&&!req.get('x-forwarded-for'),edition?req=>Boolean(workspaceId())&&(edition.allows?.(req,'payment')??true):undefined,edition?.allows,edition?.marketFilter);
+    ['127.0.0.1','localhost','[::1]'].includes(req.hostname)&&!req.get('forwarded')&&!req.get('x-forwarded-for'),edition?req=>Boolean(workspaceId())&&(edition.allows?.(req,'payment')??true):undefined,edition?.allows,edition?.marketFilter,edition?.configureMarket);
+  if (edition) Object.assign(app.locals, {marketAccess:attachMarket, wire, newsKey:deploymentEnvironment.COINK_1MS_API_KEY});
   edition?.mount(app, store);
   if (edition?.authenticate) app.use('/api', edition.authenticate);
   app.use('/api', (_req, _res, next) => { try { store.assertAvailable(); diagnostics.observe('storage', true); next(); } catch (error) { diagnostics.observe('storage', false, 'storage_unavailable'); throw error; } });
@@ -1061,4 +1063,3 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
 }
 
 export { startAlertMonitor } from './alerts.ts';
-

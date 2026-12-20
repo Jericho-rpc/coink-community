@@ -1,0 +1,13 @@
+{
+  "name": "@coink/ui",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./UI": "./UI.tsx",
+    "./SettingsCenter": "./SettingsCenter.tsx",
+    "./TimeDisplayFields": "./TimeDisplayFields.tsx",
+    "./terminal-theme": "./terminal-theme.ts",
+    "./language": "./language.ts"
+  }
+}

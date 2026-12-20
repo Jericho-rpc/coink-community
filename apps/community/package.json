@@ -1,0 +1,10 @@
+{
+  "name": "@coink/community",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./index": "./index.tsx",
+    "./SettingsForm": "./SettingsForm.tsx"
+  }
+}

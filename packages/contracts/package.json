@@ -1,0 +1,13 @@
+{
+  "name": "@coink/contracts",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./edition": "./edition.ts",
+    "./api-contract": "./api-contract.ts",
+    "./data-market": "./data-market.ts",
+    "./order-flow": "./order-flow.ts",
+    "./workspace": "./workspace.ts"
+  }
+}

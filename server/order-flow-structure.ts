@@ -1,1 +1,1 @@
-export { buildOrderFlowStructure } from '../shared/order-flow-structure.ts';
+export * from '../packages/order-flow/order-flow-structure.ts';

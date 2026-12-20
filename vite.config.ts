@@ -5,8 +5,8 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import express from 'express';
 import { resolve } from 'node:path';
-import { coinkEnv } from './shared/legacy-coink';
-const edition = coinkEnv(process.env, 'VITE_COINK_BUILD_EDITION') === 'commercial' ? 'commercial' : 'community';
+
+const edition = 'community';
 const terminal = resolve('third-party/order-flow-screener');
 export default defineConfig({
   plugins: [react(), {
@@ -44,7 +44,7 @@ export default defineConfig({
     // The website owns its entry and the presentation slots used by the shared research workspace.
       { find: /^\/src\/main\.tsx$/, replacement: resolve('src/ui/terminal/main.tsx') },
       { find: /^\.\/(AgentAnswer|QuoteInvitation|RequestPurpose)$/, replacement: resolve('src/ui/terminal/$1.tsx') },
-    { find: '@coink/edition', replacement: resolve('src/edition-community.tsx') },
+    { find: '@coink/edition', replacement: resolve('apps/community/index.tsx') },
     { find: /^@\//, replacement: `${terminal}/` },
     { find: /^(?:node:)?https$/, replacement: resolve(terminal, 'lib/shims/https.vite.ts') },
     { find: /^(?:node:)?crypto$/, replacement: resolve(terminal, 'lib/shims/crypto.vite.ts') },

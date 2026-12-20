@@ -1,0 +1,19 @@
+{
+  "name": "@coink/ai-research",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./agent": "./agent.ts",
+    "./agent-bridge": "./agent-bridge.ts",
+    "./agent-client": "./agent-client.ts",
+    "./agent-compute": "./agent-compute.ts",
+    "./ResearchDesk": "./ResearchDesk.tsx",
+    "./ResearchChart": "./ResearchChart.tsx",
+    "./AgentAnswer": "./AgentAnswer.tsx",
+    "./Streaming": "./Streaming.tsx",
+    "./AnalysisRecovery": "./AnalysisRecovery.tsx",
+    "./useAnalysisRecovery": "./useAnalysisRecovery.ts",
+    "./useChatScroll": "./useChatScroll.ts"
+  }
+}

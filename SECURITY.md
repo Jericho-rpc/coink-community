@@ -1,3 +1,2 @@
 # Security
-
-For security reports contact tingfengwae@gmail.com privately. Include affected version, expected behavior and impact. Do not send keys, signatures, accounts or private research. Use the latest release and bind the local service only to loopback.
+Do not post personal data, API keys, conversation history, wallet signatures or exploit details in issues. Report privately to tingfengwae@gmail.com with version, impact and redacted reproduction steps. Use loopback-only local services. Never execute untrusted contributions with production credentials. Keep supplier licenses, account authorization and per-payment confirmation separate. Unknown payment status requires order reconciliation, not a second signature.

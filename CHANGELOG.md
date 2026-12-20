@@ -1,5 +1,9 @@
 # CoinK Community
 
+## 1.9.0 · Unreleased
+
+Establish independent workspaces, local adapters, shared contracts and GitHub Flow checks.
+
 ## 1.8.3
 
 - Sort important news by importance or publication time and remember the selection locally. Show offline, paused and stale feeds separately.

@@ -1,0 +1,12 @@
+{
+  "name": "@coink/terminal",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./App": "./App.tsx",
+    "./Desk17": "./Desk17.tsx",
+    "./LiquidityMap": "./LiquidityMap.tsx",
+    "./LiquidityHeatmap": "./LiquidityHeatmap.tsx"
+  }
+}

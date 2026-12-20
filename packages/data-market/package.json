@@ -1,0 +1,11 @@
+{
+  "name": "@coink/data-market",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./DataMarket": "./DataMarket.tsx",
+    "./MarketPresentation": "./MarketPresentation.tsx",
+    "./data-market": "./data-market.ts"
+  }
+}
