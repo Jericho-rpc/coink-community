@@ -496,26 +496,44 @@ export function dataMarket(
     WHERE o.state='pending' AND c.expires>0 AND c.expires*1000<? AND (p.retry IS NULL OR p.retry<=?)
     ORDER BY coalesce(p.retry,c.expires*1000),o.created LIMIT 1`;
   async function verifyPending(row:Context,who:string,tx?:Parameters<typeof checkBase>[1],manual=false){
-    const outcome=await checkBase(row,tx);
-    if(manual)assertRequestAccess();
-    return db(d=>databaseTransaction(d,()=>{
-      const {id}=row;
-      const current=d.prepare('SELECT state FROM coink_orders WHERE id=? AND owner=?').get(id,who);
-      if(current?.state!=='pending')return {state:current?.state};
+    let stage='chain';
+    try {
+      const outcome=await checkBase(row,tx);
+      stage='access';
+      if(manual)assertRequestAccess();
+      stage='storage';
+      return db(d=>databaseTransaction(d,()=>{
+        const {id}=row;
+        const current=d.prepare('SELECT state FROM coink_orders WHERE id=? AND owner=?').get(id,who);
+        if(current?.state!=='pending')return {state:current?.state};
+        const now=Date.now();
+        if(outcome.state==='pending'){
+          const retry=now+(outcome.reason==='finalizing'?60000:outcome.reason==='unmatched'?300000:90000);
+          d.prepare(`INSERT INTO coink_payment_checks(id,reason,checked,retry,attempts) VALUES(?,?,?,?,1)
+            ON CONFLICT(id) DO UPDATE SET reason=excluded.reason,checked=excluded.checked,retry=excluded.retry,attempts=attempts+1`)
+            .run(id,outcome.reason,now,retry);
+        }else{
+          const hash=outcome.state==='paid_no_data'?outcome.tx:null;
+          if(!d.prepare("UPDATE coink_orders SET state=?,tx=? WHERE id=? AND owner=? AND state='pending'").run(outcome.state,hash,id,who).changes)throw Error('Order changed');
+          d.prepare('UPDATE coink_payment_checks SET reason=NULL,checked=?,retry=NULL WHERE id=?').run(now,id);
+          stage='linked';
+          app.locals.onMarketOutcome?.(id,outcome.state);
+          stage='commit';
+        }
+        return outcome;
+      }));
+    } catch(error) {
+      if(stage==='access')throw error;
+      // Only persist bounded categories, never an RPC payload or exception message.
+      const category=error instanceof Error&&/SQLITE|no such|constraint/i.test(error.message)?'sqlite':
+        error instanceof TypeError?'type':error instanceof RangeError?'range':'other';
+      const reason='check_'+stage+'_'+category;
+      console.warn('Market order check deferred',reason);
       const now=Date.now();
-      if(outcome.state==='pending'){
-        const retry=now+(outcome.reason==='finalizing'?60000:outcome.reason==='unmatched'?300000:90000);
-        d.prepare(`INSERT INTO coink_payment_checks(id,reason,checked,retry,attempts) VALUES(?,?,?,?,1)
-          ON CONFLICT(id) DO UPDATE SET reason=excluded.reason,checked=excluded.checked,retry=excluded.retry,attempts=attempts+1`)
-          .run(id,outcome.reason,now,retry);
-      }else{
-        const hash=outcome.state==='paid_no_data'?outcome.tx:null;
-        if(!d.prepare("UPDATE coink_orders SET state=?,tx=? WHERE id=? AND owner=? AND state='pending'").run(outcome.state,hash,id,who).changes)throw Error('Order changed');
-        d.prepare('UPDATE coink_payment_checks SET reason=NULL,checked=?,retry=NULL WHERE id=?').run(now,id);
-        app.locals.onMarketOutcome?.(id,outcome.state);
-      }
-      return outcome;
-    }));
+      db(d=>d.prepare('INSERT INTO coink_payment_checks(id,reason,checked,retry) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET reason=excluded.reason,checked=excluded.checked,retry=excluded.retry')
+        .run(row.id,reason,now,now+90000));
+      return {state:'pending',reason};
+    }
   }
   // Background work reads only the existing authorization. Never replay the provider request.
   async function reconcileDue(){

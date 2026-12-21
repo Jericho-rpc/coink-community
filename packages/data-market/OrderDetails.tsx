@@ -26,7 +26,8 @@ export function StorageNote({saved,cachedUntil,recoverable}:{saved?:boolean|numb
 export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:Order;route?:DataOffer;label:string;render:(data:unknown)=>ReactNode;refresh:(state:string)=>Promise<void>;focus?:boolean}) {
   const t=useText(),lock=useRef(false);
   const [tx,setTx]=useState(''), [busy,setBusy]=useState(false),[note,setNote]=useState(''),[result,setResult]=useState<unknown>(),[coverage,setCoverage]=useState<Coverage>();
-  const statusText=(reason?:string)=>({
+  const statusText=(reason?:string)=>reason?.startsWith('check_')?
+    t('核对暂未完成，系统会重试。诊断：','Check deferred. Diagnostic: ')+reason:({
     finalizing:t('等待 Base 最终确认，暂时无法判断是否扣款。','Waiting for Base finality. Payment is uncertain.'),
     rpc_unavailable:t('链上节点暂时无法提供足够的核对结果。','Not enough Base nodes responded.'),
     conflict:t('链上核对结果不一致，已保留订单。','Conflicting chain evidence. Order retained.'),

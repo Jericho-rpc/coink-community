@@ -63,6 +63,12 @@ test('scheduler retries persisted pending orders without signing and only unlock
   assert.equal(db.prepare('SELECT reason FROM coink_payment_checks').get()?.reason,'finalizing');
   db.exec('UPDATE coink_payment_checks SET retry=0');
   replay('down','unused','unused');
+  Object.assign(app.locals,{onMarketOutcome:()=>{throw new TypeError('private provider message')}});
+  await start().reconcileDue();
+  assert(blocked(db,'owner','query',Date.now()));
+  assert.equal(db.prepare('SELECT reason FROM coink_payment_checks').get()?.reason,'check_linked_type');
+  db.exec('UPDATE coink_payment_checks SET retry=0');
+  Object.assign(app.locals,{onMarketOutcome:undefined});
   await start().reconcileDue();
   assert.equal(blocked(db,'owner','query',Date.now()),undefined);
   assert.equal(db.prepare('SELECT state FROM coink_orders').get()?.state,'expired');

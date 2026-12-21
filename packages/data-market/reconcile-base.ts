@@ -1,3 +1,4 @@
+import { parseAbi, encodeFunctionData, encodeEventTopics, decodeEventLog } from 'viem';
 import { createHash } from 'node:crypto';
 import { usdc } from '../../shared/data-market.ts';
 import { quoteTarget } from '../../shared/providers17.ts';
@@ -49,7 +50,7 @@ export async function checkBase(order:Context, supplied?:Hex):Promise<Outcome> {
   const current=!!(payer&&nonce&&order.expires);
   if(!current&&!supplied)return {state:'pending',reason:'legacy'};
   if(current&&order.nonce&&digest(nonce)!==order.nonce)return {state:'pending',reason:'conflict'};
-  const {parseAbi,encodeFunctionData,encodeEventTopics,decodeEventLog}=await import('viem');
+
   const abi=parseAbi(['function authorizationState(address authorizer, bytes32 nonce) view returns (bool)',
     'event AuthorizationUsed(address indexed authorizer, bytes32 indexed nonce)',
     'event Transfer(address indexed from, address indexed to, uint256 value)']);
