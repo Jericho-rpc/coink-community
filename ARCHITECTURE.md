@@ -11,3 +11,5 @@ The app entry resolves @coink/edition to apps/community. Local configuration, da
 | contracts / ui / local-storage | Shared types, visual controls and scoped storage |
 
 The chart engine and upstream notices stay under third-party. npm run build compiles the separate chart toolchain from its lock. No other repository or deployment credentials are required.
+
+`index.html` points directly at `src/ui/terminal/main.tsx`. The boot module loads `@coink/terminal/App` or `@coink/news/MarketNews`; the terminal loads other workspaces through their public package names. `@coink/edition` supplies hosted/local navigation and the guide destination. Do not recreate the former root App or DataMarket. Toolbar, navigation and the authenticated health endpoint are maintained separately. `scripts/check-boundaries.mjs` rejects new package-to-host imports outside `scripts/host-imports.json`; reduce this migration inventory as consumers move. Do not regenerate it solely to satisfy a check.

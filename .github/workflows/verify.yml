@@ -24,6 +24,12 @@ jobs:
           node-version: '24.16.0'
       - run: npm ci --no-audit --no-fund
       - run: node --import tsx scripts/verify.mjs
+      - name: Run public contracts without provider credentials
+        run: |
+          git ls-files -z 'tests/*' 'packages/*/tests/*' | grep -zE '\.(test|spec)\.tsx?$' | xargs -0 -r node --import tsx --test
+          for contract in scripts/*-contract.mjs; do
+            if test -f "$contract"; then node --import tsx "$contract"; fi
+          done
       - run: npm run build
       - name: Validate build outputs
         run: |
@@ -32,6 +38,7 @@ jobs:
           test -s dist/community/liquidity/index.html
           git archive --format=zip --prefix=coink-community/ -o "$RUNNER_TEMP/community.zip" HEAD
           unzip -tq "$RUNNER_TEMP/community.zip"
+          if unzip -Z1 "$RUNNER_TEMP/community.zip" | grep -E '/tests/'; then exit 1; fi
       - name: Verify version, migration, unpaid recovery and Agent contracts
         run: |
           node scripts/version.mjs

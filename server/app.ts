@@ -17,11 +17,11 @@ import {createAnalysisAuthority,analysisAuthorityIssue,analysisAuthorityMarkdown
 import { regionChartIssue } from '../shared/region-geometry.ts';
 import { smcChartIssue } from '../shared/smc-structure.ts';
 import { getMarket, serverMarketDisabled, INTERVALS, SYMBOLS } from './market.ts';
+import { mountHealth } from './health.ts';
 import { isUsdtLedgerSymbol, marketRequestMatches, marketSymbolSchema } from '../shared/market-symbol.ts';
 import { nextCandleTime } from '../shared/market-intervals.ts';
 import type { OrderFlowProvider } from './order-flow.ts';
 import { appPageContentSecurityPolicy, ORDER_FLOW_TERMINAL_PATH } from '../shared/order-flow-terminal.ts';
-import productPackage from '../package.json' with { type: 'json' };
 import { endpointUrl, modelAnalysis, modelTeaching, testModelConnection, ModelResponseError } from './model.ts';
 import { resolveAnalysisRequest, requestScopeMarkdown, analysisRequestScopeSchema } from '../shared/analysis-request.ts';
 import { finishAnalysisTasks, analysisTasksMarkdown, analysisTasksIssue } from '../shared/analysis-tasks.ts';
@@ -77,7 +77,7 @@ import type {ResearchMemoryContext} from '../shared/memory.ts';
 import { analysisMemoryOptions, memoryRequestOptions, savedMemoryScopeIssue } from '../shared/memory-scope.ts';
 import { memoryEntryExpired } from '../shared/memory-lifecycle.ts';
 import { confirmedAnalysisPresentation } from './analysis-presentation.ts';
-import { assertModelDestination, modelCapabilityStatus } from './model-config.ts';
+import { assertModelDestination } from './model-config.ts';
 import { sameModelEndpoint } from '../shared/model-endpoint.ts';
 import { hostedRuntimeSettings } from './hosted-model.ts';
 import { isModelGovernanceError } from './model-governance.ts';
@@ -248,12 +248,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
   edition?.mount(app, store);
   if (edition?.authenticate) app.use('/api', edition.authenticate);
   app.use('/api', (_req, _res, next) => { try { store.assertAvailable(); diagnostics.observe('storage', true); next(); } catch (error) { diagnostics.observe('storage', false, 'storage_unavailable'); throw error; } });
-  app.get('/api/health', (_req, res) => res.json({ ok: true, version: edition?.version??productPackage.version, apiContract: API_CONTRACT_VERSION, time: now(), mode: coinkEnv(process.env, 'COINK_CLOUDFLARE') === '1' ? 'cloud-research' : 'local-research', executionEnabled: false,
-    layers: { http: { status: 'available' }, authentication: { status: edition ? 'not-verified-by-this-probe' : 'local-only' },
-      storage: { ...diagnostics.observation('storage'), validation: 'current-workspace-readability; not backup or recovery proof' },
-      market: { status: 'unavailable', code: 'server_market_disabled', validation: 'browser-provided-chart-snapshots' },
-      model: { ...modelCapabilityStatus(store.data.settings), validation: 'last versioned capability observation; health never calls a model' },
-      email: { status: edition ? 'not-probed' : 'not-applicable' }, scheduler: diagnostics.observation('scheduler') }, externalCalls: 0 }));
+  mountHealth(app,store,diagnostics,edition,publicOrigin,!!deployment.trustedProxies.length);
   app.use(['/api/market', '/api/tickers', '/api/derivatives', '/api/order-flow', '/api/order-flow-terminal'], () => { throw serverMarketDisabled(); });
   if (!edition && !publicOrigin) mountLocalHistory(app);
   mountEditor();

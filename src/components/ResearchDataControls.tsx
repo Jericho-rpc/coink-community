@@ -59,11 +59,12 @@ export default function ResearchDataControls() { const tr=useText();
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
-  return <details className="research-data-controls">
+  return <details className="research-data-controls" open={!hosted}>
     <summary><Database size={15}/>{tr('研究资料与保存位置','Research data and storage')}<ChevronDown size={15}/></summary>
     <p>{hosted ? tr('已保存的分析、图表快照、笔记、报告、计划和台账保存在当前账户的云端工作区。',"Saved research, snapshots, notes, reports, plans and ledger entries are in your account workspace.") : tr('已保存的研究资料保存在本机运行服务的数据目录。关闭浏览器后仍在；更换电脑需要自行迁移。',"Research is saved in the local server data directory. Transfer it manually when changing computers.")}</p>
     <p>{tr("收藏、手绘图形和图表偏好保存在当前浏览器，请使用下方单独的浏览器资料导出。未保存草稿和仅留在页面中的改动不包含在导出中。","Favorites, drawings and chart preferences are stored in this browser. Export them separately. Unsaved changes and drafts are excluded.")}</p>
-    <p>{tr("导出保留已保存正文及附件，可能包含你自行输入的敏感信息，请妥善保管。文件附完整性校验；不包含系统保存的登录凭据、模型或行情配置密钥、credits账本。当前仅供取回资料，不提供在线覆盖导入或整站灾难恢复。","Exports may include sensitive text and attachments. Keep them private. The integrity-checked file excludes credentials, keys and the credits ledger. It is not a full restore image.")}</p>
+    <p>{tr('研究导出仅供取回正文和附件，不能用于恢复工作区。请妥善保管含私人内容的文件。','The research export contains private text and attachments for reference only. It cannot restore a workspace.')}</p>
+    {hosted && <p>{tr('账户、额度账本及密钥不在导出中。','Account credentials, credits and API keys are excluded.')}</p>}
     <button type="button" className="button" disabled={usageBusy} onClick={() => void checkUsage()}>{usageBusy ? tr('正在查询…',"Checking…") : tr('查询已保存资料用量',"Check storage usage")}</button>
     {usageError && <p className="form-error" role="alert">{usageError}</p>}
     {usage && <div role="status">{[usage.workspace, usage.memory].map(item => <p key={item.kind}>

@@ -1,6 +1,6 @@
 {
   "name": "coink",
-  "version": "1.9.0",
+  "version": "1.9.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,10 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --use-env-proxy --import tsx server/index.ts",
     "build": "node scripts/build-edition.mjs community",
-    "start": "node --env-file-if-exists=.env --use-env-proxy --import tsx server/index.ts --production"
+    "start": "node --env-file-if-exists=.env --use-env-proxy --import tsx server/index.ts --production",
+    "prestart": "node scripts/preflight.mjs",
+    "prebuild": "node scripts/preflight.mjs",
+    "predev": "node scripts/preflight.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

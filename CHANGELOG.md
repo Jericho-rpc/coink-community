@@ -1,5 +1,11 @@
 # CoinK Community
 
+## 1.9.2 · 2026-12-21
+
+Use canonical terminal and market modules. Add startup checks, Windows bootstrap, container instructions and asset reporting. Includes the 1.9.1 order recovery, migration, evidence, alert and news changes.
+
+Improve existing ICT session and sweep evidence, price-action patterns, order-flow response and Wyckoff confirmation. Preserve the ticker observation timestamp and wait for chart readiness when locating a news report.
+
 ## 1.9.0 · 2026-12-21
 
 Establish independent workspaces, local adapters, shared contracts and GitHub Flow checks.

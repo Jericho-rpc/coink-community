@@ -1,0 +1,10 @@
+.migration-center {min-width:0;overflow-wrap:anywhere;line-height:1.55}
+.migration-center dl {margin:8px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.migration-center dl>div,.migration-center .migration-pick {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.migration-center dt small {display:block;opacity:.75;font-size:12px}
+.migration-center dd {margin:0}
+.migration-center pre {white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 monospace;user-select:all}
+.migration-center details {margin:12px 0}
+.migration-center summary {cursor:pointer;font-weight:600;padding:6px 0}
+.migration-center .migration-pick input {width:auto;max-width:100%;min-width:0;height:auto}
+.migration-center .migration-pick input::file-selector-button {cursor:pointer;padding:6px 12px;border:0;border-radius:4px;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit}

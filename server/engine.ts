@@ -20,6 +20,7 @@ import { formatPrice } from '../shared/price-format.ts';
 import { dowStructures } from './dow.ts';
 import { priceActionStructures } from './price-action.ts';
 import { observeMarket } from '../shared/market-observation.ts';
+import { sessionEvidence, additionalCandles, responseEvidence } from './structure-evidence.ts';
 export { METHODS, normalizeMethod } from '../shared/analysis-method.ts';
 export { findPivots, intervalSeconds } from './market-geometry.ts';
 
@@ -98,8 +99,8 @@ export function analyzeMarket(market: MarketData, method: string, settings: Pick
     }
     case '订单流': {
       const book = market.orderbook, bid = book?.bids.reduce((a, x) => a + x[1], 0) ?? 0, ask = book?.asks.reduce((a, x) => a + x[1], 0) ?? 0, imbalance = bid + ask ? (bid - ask) / (bid + ask) : 0;
-      evidence = [...flowEvidence(market.orderFlow), book ? `另有公开盘口前20档数量不平衡 ${(imbalance * 100).toFixed(1)}%；挂单快照不等于主动成交，不参与成交Delta。` : '本轮没有盘口快照；不以涨跌K线成交量替代主动买卖数据。'];
-      limitations.push('订单流按提交的近期成交样本计算，窗口CVD从0开始。逐价足迹和3:1对角失衡仅覆盖其单独标明的成交窗口；价格间隔变化会改变失衡数量，首段可能截断、当前段未收盘。常规和隐藏CVD背离仅对同批逐笔价格拐点与对应成交时CVD配对，左右各2个完整区间确认后才可观测；截断、空区间或滞后不连线，候选与失效分别标明。隐藏背离只检查几何关系，未独立验证既有趋势或趋势延续；未检测挂单吸收，不据样本买卖量差、失衡或背离确认趋势反转或延续。'); break;
+      evidence = [...flowEvidence(market.orderFlow), ...responseEvidence(market), book ? `另有公开盘口前20档数量不平衡 ${(imbalance * 100).toFixed(1)}%；挂单快照不等于主动成交，不参与成交Delta。` : '本轮没有盘口快照；不以涨跌K线成交量替代主动买卖数据。'];
+      limitations.push('订单流按提交的近期成交样本计算，窗口CVD从0开始。逐价足迹和3:1对角失衡仅覆盖其单独标明的成交窗口；价格间隔变化会改变失衡数量，首段可能截断、当前段未收盘。常规和隐藏CVD背离仅对同批逐笔价格拐点与对应成交时CVD配对，左右各2个完整区间确认后才可观测；截断、空区间或滞后不连线，候选与失效分别标明。隐藏背离只检查几何关系，未独立验证既有趋势或趋势延续；吸收候选只是成交量和价格响应的对照，未验证挂单吸收，不据样本买卖量差、失衡或背离确认趋势反转或延续。'); break;
     }
     case 'ICT-SMC': {
       detectedStructures = genericStructures.filter(s => ['fvg', 'order-block', 'structure-break', 'bos', 'choch', 'liquidity-sweep'].includes(s.kind));
@@ -109,7 +110,10 @@ export function analyzeMarket(market: MarketData, method: string, settings: Pick
       const lastBreak = detectedStructures.filter(s => ['structure-break','bos','choch'].includes(s.kind)).sort((a, b) => a.confirmedAt - b.confirmedAt).at(-1);
       const sweeps = detectedStructures.filter(s=>s.kind==='liquidity-sweep').sort((a,b)=>a.confirmedAt-b.confirmedAt), sweep=sweeps.at(-1);
       evidence = [gap ? `最近仍有效的${gap.label}：${fmt(Math.min(...gap.points.map(p => p.price)))}–${fmt(Math.max(...gap.points.map(p => p.price)))}；这是与图形相同的剩余区域，已排除完全回补缺口。` : '当前连续样本的近140根形成窗口内，没有满足最小幅度且仍未完全回补的FVG。', lastBreak ? `最近局部收盘事件为${lastBreak.label}；${lastBreak.explanation}` : '尚无符合局部确认拐点规则的收盘突破事件。', sweep ? `最近影线事件为${sweep.label}；${sweep.explanation}` : '尚无符合局部确认拐点规则的影线扫回候选。', `当前有效订单块候选${detectedStructures.filter(s => s.kind === 'order-block').length}处；候选区与绘图共用确认突破及远端收盘失效规则。`, '收盘突破与影线扫回直接引用同一组图形证据；不再以另一个前20根区间替代。局部价格事件不单独确认趋势、入场或反转，规则方向保持中性。'];
-      limitations.push('FVG仅表示三K价格缺口，部分回补后收缩至剩余区，完全回补后移除；订单块与局部突破/扫回采用图形所列本地规则，不证明机构订单或真实流动性池。交易时段、Kill Zone及其纽约当地时间/夏令时前提尚未检测，不把任意时点的FVG称为时段策略已成立。'); break;
+      const session=sessionEvidence(market);
+      evidence.push(...session.evidence);
+      detectedStructures.push(...session.structures);
+      limitations.push('FVG仅表示三K价格缺口，部分回补后收缩至剩余区，完全回补后移除；订单块与局部突破/扫回采用图形所列本地规则，不证明机构订单或真实流动性池。纽约当地时间按夏令时换算，时段重合不证明交易机会。'); break;
     }
     case '波浪': {
       const result = elliottPatterns(market, atrValue);
@@ -133,9 +137,10 @@ export function analyzeMarket(market: MarketData, method: string, settings: Pick
     }
     case '裸K分析': {
       const result = priceActionStructures(market);
-      detectedStructures = [...result.structures, ...genericStructures.filter(s => s.kind === 'trend' || referenceLevels.some(level => level.id === s.id))];
-      evidence = [result.notice, ...result.structures.slice(-4).map(s => `${s.id}：${s.explanation}`)];
-      limitations.push('裸K v1仅实现看涨/看跌实体吞没、长下影/长上影Pin Bar；形态方向及后续收盘跟随不确认反转或入场，整体保持中性。前序语境和关键位冻结于形态开始前，不以本次最新参考位回填；通用参考线与形态分开。晨星、黄昏星、内包线等尚未实现。'); break;
+      const extras=additionalCandles(market);
+      detectedStructures = [...result.structures,...extras, ...genericStructures.filter(s => s.kind === 'trend' || referenceLevels.some(level => level.id === s.id))];
+      evidence = [result.notice, ...result.structures.slice(-4).map(s => `${s.id}：${s.explanation}`),...extras.slice(-5).map(s=>`${s.id}：${s.explanation}`)];
+      limitations.push('吞没及 Pin Bar 保留冻结前窗与后续收盘事件。内包、晨星、黄昏星与前 20 根假突破单列为几何候选，扫描最近 80 个结束位置，最多保留 24 个；不确认反转或入场。'); break;
     }
     case '江恩理论': {
       const result = gannPatterns(market, gannConfig);

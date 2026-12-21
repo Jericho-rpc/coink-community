@@ -15,7 +15,7 @@ export type MarketData = {
   priceScale?: import('./market-data.ts').MarketPriceScale;
   quality?: import('./market-data.ts').MarketQuality;
   provenance?: import('./market-data.ts').MarketProvenance;
-  ticker: { price: number; change: number; high: number; low: number; volume: number; window?: '24h' | 'sample' };
+  ticker: { price: number; change: number; high: number; low: number; volume: number; window?: '24h' | 'sample'; observedAtMs?: number };
   orderbook?: { bids: [number, number][]; asks: [number, number][] };
   orderFlow?: import('./order-flow.ts').OrderFlowSnapshot;
   indicators: Indicators;

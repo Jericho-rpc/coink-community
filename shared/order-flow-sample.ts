@@ -4,7 +4,7 @@ import { buildOrderFlowStructure } from './order-flow-structure.ts';
 import { createOrderFlowAudit, orderFlowTradeId } from './order-flow-audit.ts';
 
 type LiveFlowSource = Exclude<OrderFlowSource, 'demo'>;
-type SampleOptions = FootprintOptions & { fromBrowser?: boolean };
+type SampleOptions = FootprintOptions & { fromBrowser?: boolean; publicBinanceQuote?: string };
 const failed = (symbol: string, source: OrderFlowSource, asOfMs: number, fetchedAtMs: number, reason: string): OrderFlowSnapshot => ({ schema: 1, symbol, source, asOfMs, fetchedAtMs, status: 'unavailable', reason });
 
 /** Aggregate the exact trade sample submitted with the chart. */
@@ -36,9 +36,11 @@ export function summarizeChartTrades(trades: OrderFlowTrade[], symbol: string, b
   for (const bucket of points) { bucket.cvd = cvd += bucket.delta; bucket.quoteCvd = quoteCvd += bucket.quoteDelta; }
   if (![buyVolume + sellVolume, buyQuote + sellQuote, cvd, quoteCvd].every(Number.isFinite) || buyQuote + sellQuote <= 0)
     return failed(symbol, source, asOfMs, fetchedAtMs, '成交量超出可计算范围，Delta/CVD 未知。');
-  const warnings = [options.fromBrowser ? '仅统计浏览器收到的成交，CVD 从样本起点累计。' : '成交样本由用户图表提交，未经服务端核验。CVD 从样本起点累计。'];
+  const warnings = [options.publicBinanceQuote ? 'Binance 现货聚合成交样本，按主动方统计；CVD 从样本起点累计，不代表整根 K 线或全天。'
+    : options.fromBrowser ? '仅统计浏览器收到的成交，CVD 从样本起点累计。' : '成交样本由用户图表提交，未经服务端核验。CVD 从样本起点累计。'];
   if (idGapDetected) warnings.push('聚合成交编号存在断档；仅汇总收到的记录，不据此给出订单流方向。');
   return { schema: 1, status: 'available', symbol, source, asOfMs, fetchedAtMs, coverage: 'bounded-sample', sampleKind: source === 'bybit' ? 'trades' : 'aggregate-trades', unit: base, firstTradeMs, lastTradeMs, records: ordered.length, buyVolume, sellVolume, delta: cvd, buyQuote, sellQuote, quoteDelta: quoteCvd, deltaRatio: Math.max(-1, Math.min(1, cvd / (buyVolume + sellVolume))), bucketSeconds, buckets: points, idGapDetected, warnings,
+    ...(options.publicBinanceQuote ? { quoteUnit: options.publicBinanceQuote } : {}),
     audit: createOrderFlowAudit(ordered, ordered.length),
     structure: buildOrderFlowStructure(ordered, asOfMs, options.barSeconds, !idGapDetected),
     footprint: buildOrderFlowFootprint(ordered, asOfMs, options, !idGapDetected) };

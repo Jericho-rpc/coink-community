@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./feeds": "./feeds.ts",
     "./edition": "./edition.ts",
     "./api-contract": "./api-contract.ts",
     "./data-market": "./data-market.ts",

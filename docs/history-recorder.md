@@ -54,7 +54,8 @@ ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:18762:127.0.0.1:18762 USER@HOST
 
 ## 备份、升级与故障
 
-- 先停止录制进程，再完整备份**实际录制主机**的 `data/btc-history/`，包括所有 SQLite 文件、日志和配置。运行前导出 `DATA_DIR` 环境变量可改成 `<DATA_DIR>/btc-history/`，录制器不自动读取工作区的 `.env`。恢复时保持进程停止，复制备份到空目录后启动。旧 SSH 工具用户可停服后将 `~/.local/share/coink-liquidity-history/data/runtime/` 的内容复制到空的 `data/btc-history/`，保留原目录备用。
+- 先停止录制进程，再完整备份**实际录制主机**的 `data/btc-history/`，包括所有 SQLite 文件、日志和配置。目录优先级：进程的 `DATA_DIR`、项目 `.env` 的 `DATA_DIR`、默认 `data`。录制器只使用该目录配置，不载入其他 `.env` 变量。旧版未读取 `.env`，如默认位置已有录制而新位置没有，先停机复制整个 `btc-history` 到新位置，或为录制进程显式指定原目录。两边都有历史时分别备份，不合并覆盖。
+- 同机同目录时，社区备份包含 `history.sqlite`、`long-short.sqlite`、`depth-v2.sqlite` 及已生成的 `provider-quota.json`、`coins.json`、`v2-feed-venues.json`、`v2-venues.json`。远端或单独目录需要单独备份。恢复时保持进程停止，复制备份到空目录后启动。旧 SSH 工具用户可停服后将 `~/.local/share/coink-liquidity-history/data/runtime/` 的内容复制到空的 `data/btc-history/`，保留原目录备用。
 - 升级先备份；更新源码后重新安装两组依赖，运行 `npm run build` 及 `node scripts/history-recorder.mjs --prepare`，再重启。请勿同时运行两个写入同一数据库的录制器。
 - 出现 `EADDRINUSE` 表示 18762 已被占用，确认是本机录制器还是 SSH 隧道。健康页打不开时检查进程、端口及 SSH。健康页正常但无记录时检查交易所网络、时钟、剩余磁盘与写权限。首次启动没有过去七天的现成录制。
 

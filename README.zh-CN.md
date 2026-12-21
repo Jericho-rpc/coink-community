@@ -2,7 +2,7 @@
 <h1 align="center">CoinK 社区版</h1>
 <p align="center">在本机运行的毫秒级市场终端与 AI 研究工作区。</p>
 <p align="center"><a href="https://coink.si">官网</a> · <a href="http://127.0.0.1:5173/guide.html">使用指南</a> · <a href="#安装">快速开始</a> · <a href="../../issues">问题反馈</a> · <a href="CONTRIBUTING.md#modules">模块与分支</a> · <a href="CONTRIBUTING.md">贡献</a> · <a href="README.md">English</a></p>
-<p align="center">v1.9.0 · Apache-2.0 · Node.js 24.14+</p>
+<p align="center">v1.9.2 · Apache-2.0 · Node.js 24.14+</p>
 
 [最新正式版](https://github.com/coinksi/coink-community/releases/latest) · [历史录制](docs/history-recorder.md) · [外部 Agent](API.md)
 

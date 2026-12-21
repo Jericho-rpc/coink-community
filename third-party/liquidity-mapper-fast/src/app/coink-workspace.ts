@@ -203,6 +203,15 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
     const {action,theme,enabled}=e.data;
     if(action==='language'){void switchLanguage(e.data.lang).then(()=>heat.invalidate()).catch(()=>emitStudy('language-error',{}));return;}
     if(action==='getLayers'){layers();return;}
+    if(action==='history-coverage'){
+      const source=hub.source, id=store.state.marketId, scope=key();
+      const {from,to,requestId}=e.data;
+      if(!(source instanceof BrowserSource)||scope!==e.data.key||!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||
+        from%60000||to%60000||from>=to||to-from>86400000||typeof requestId!=='string')return;
+      void Promise.all([source.coverage([id],'trades',from,to).catch(()=>null),source.coverage([id],'depth',from,to).catch(()=>null)])
+        .then(([trades,depth])=>{if(source===hub.source&&scope===key())emitStudy('history-coverage',{requestId,trades,depth});});
+      return;
+    }
     if(['applyDrawingOverlay','selectDrawing','setLayers','setHistoryWindow','restoreViewport'].includes(action)){
       const s=store.state,ack=(ok:boolean)=>emitStudy('terminal-ack',{requestId:e.data.requestId,operation:action,ok});
       if(e.data.key!==key()||s.replay){ack(false);return;}

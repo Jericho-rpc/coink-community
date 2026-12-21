@@ -1,0 +1,9 @@
+.m17 .market-actions,.m17 .market-sources button{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-block:10px}
+.m17 .market-actions :is(input,select,button){max-width:100%;min-height:32px}
+.m17 .market-sources{margin:8px 0 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:4px 12px}
+.m17 .market-sources button strong{min-width:100%;text-align:left}
+.m17 .market-sources span,.m17 .market-sample{font-size:13px;font-variant-numeric:tabular-nums}
+.m17 .market-order,.m17 .market-saved,.m17 .market-sample{overflow-wrap:anywhere;min-width:0}
+.m17 .market-saved{margin-top:24px}
+.m17 .market-saved summary,.m17 .market-sample summary{padding-block:8px;cursor:pointer}
+@media(max-width:680px){.m17 .market-actions :is(input,select,button){min-height:44px}}

@@ -18,7 +18,7 @@ export type DataOffer = DataCapability & {
   ai: boolean;
   save: boolean;
 };
-export type DataResult = { id: string; at: number; json: unknown; readable: boolean };
+export type DataResult = { coverage?:import('../packages/data-market/coverage').Coverage; storage?:{saved:boolean;recoverable?:boolean;cachedUntil:number|null}; id: string; at: number; json: unknown; readable: boolean };
 export const direct = rows.filter((r) => r.method === 'x402').map((r) => r.id);
 // Only reviewed catalogue templates can select a host or path. No arbitrary URLs.
 export function targetURL(row: DataEndpoint, base: string, values: Record<string, string>) {

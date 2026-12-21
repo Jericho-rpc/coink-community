@@ -137,6 +137,20 @@ export function wyckoffPatterns(market: MarketData): PatternResult {
     add(`${name}:${bars[event.start].time}`, event.side === 1 ? 'wyckoff-spring' : 'wyckoff-upthrust', `${name} · ${isConfirmed ? '测试通过' : '候选'}`, 'path',
       [point(event.start - 1, bars[event.start - 1].close), point(event.extreme, event.value), point(event.reclaim, bars[event.reclaim].close)], event.side === 1 ? '#209d82' : '#d95868', event.test?.confirmed ?? event.reclaim, factors, isConfirmed ? 'confirmed' : 'tentative', ['', event.side === 1 ? 'Spring' : 'UT', '']);
     evidence.push(...factors.slice(0, 2));
+    // A late failed, high-volume upper sweep with a confirmed weak retest is a
+    // candidate only. Distribution and the intentions of holders are not observable.
+    if(event.side===-1 && event.test?.confirmed!==undefined && event.start-r.formed>=12 &&
+       latestAmbiguous<event.start && events.length===1 && volumeAvailable(event.extreme)) {
+      const baseline=mean(bars.slice(event.extreme-20,event.extreme).map(b=>b.volume));
+      const ratio=bars[event.extreme].volume/baseline,follow=event.test.confirmed;
+      if(ratio>=1.25 && bars[follow].close<r.low+r.width/2 && !bars.slice(follow+1).some(b=>b.close>r.high)) {
+        const note=`UTAD 候选：冻结区间后 ${event.start-r.formed} 根（至少 12 根）出现上冲，极值成交量为此前 20 根均量的 ${ratio.toFixed(2)} 倍（至少 1.25），缩量回测后 ${new Date(nextCandleTime(bars[follow].time,market.interval)*1000).toISOString()} 收盘 ${fmt(bars[follow].close)} 低于区间中点 ${fmt(r.low+r.width/2)}。不确认派发阶段。`;
+        add(`utad:${bars[event.start].time}`,'wyckoff-upthrust','UTAD 候选','path',
+          [point(event.extreme,event.value),point(event.test.index,bars[event.test.index].high),point(follow,bars[follow].close)],
+          '#d95868',follow,[note,...factors.slice(0,2)],'tentative',['UT','测试','跟随']);
+        evidence.push(note);
+      }
+    }
     if (event.test) {
       const test = event.test, c = bars[test.index], sweep = bars[event.extreme];
       const testFacts = [`${name}测试极值 ${fmt(event.side === 1 ? c.low : c.high)}，${event.side === 1 ? '高于' : '低于'}扫回极值，收盘回到区间；触及前已经整根K线离开边沿20%区间宽度`,

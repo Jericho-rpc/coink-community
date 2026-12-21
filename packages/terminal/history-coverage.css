@@ -1,0 +1,10 @@
+.map-source-dialog.history-coverage{box-sizing:border-box;width:min(520px,94vw);max-width:94vw;max-height:85dvh;overflow:auto;overscroll-behavior:contain;line-height:1.55;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.history-coverage .coverage-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:10px}
+.history-coverage .coverage-actions select{background:#222225;color:inherit;border:1px solid #48484e;padding:5px 8px;border-radius:5px;font:inherit}
+.app .history-coverage .coverage-actions [aria-pressed=true]{color:#76e8c5;border-color:currentColor}
+.history-coverage section{padding-block:9px;border-block-start:1px solid #343438}
+.history-coverage section strong{display:block;font-size:13px}
+.history-coverage section small{font-size:12px;color:#b1b1bb}
+.history-coverage details summary{cursor:pointer;color:#76e8c5}
+.history-coverage details ul{max-height:150px;overflow:auto;padding-inline-start:20px;margin:4px 0}
+@media (pointer:coarse){.app .history-coverage :is(button,summary,select){min-height:44px}}

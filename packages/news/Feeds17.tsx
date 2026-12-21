@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, Copy, Crosshair, Pause, Play, Sparkles } from 'lucide-react';
 import { EventView, useWire, storyText } from '../../src/ui/terminal/MarketNews';
 import type { Story, WireFeed } from '../../shared/wire';
-import { storyPath, compareStories, wireKey, type WireSort } from '../../shared/wire';
+import { storyPath, compareStories, sameEquationStory, wireKey, type WireSort } from '../../shared/wire';
 import { useText, useLanguage } from '../../src/language';
 import { getScopedItem, setScopedItem, scopedStorageKey } from '../../src/storage';
-import { loadLibrary, matches, persistMarks, savedKey, savedStories, type Saved } from './library';
+import { loadLibrary, matches, persistMarks, reconcileBookmarks, savedKey, savedStories, type Saved } from './library';
+import {useHistory} from './useHistory';
 const feeds: WireFeed[] = ['latest', 'important', 'equation'];
 type Controls = { active: boolean; analyze: (s: string) => void; locate: (t: number) => void };
 export default function Feeds17(props: Controls) {
@@ -61,6 +62,16 @@ export default function Feeds17(props: Controls) {
       warn(false);
     } catch { warn(true); }
   }
+  const adopt = useCallback((stories: Story[]) => {
+    if (!Object.keys(saved).some(key => key.startsWith('push-'))) return;
+    const current = {saved, marks};
+    const updated = reconcileBookmarks(current, stories);
+    if (updated === current) return;
+    try {
+      setScopedItem(savedKey, JSON.stringify(updated.saved));
+      set(updated);
+    } catch { warn(true); }
+  }, [marks,saved]);
   useEffect(() => {
     try { persistMarks(marks); } catch { warn(true); }
   }, [marks]);
@@ -110,7 +121,7 @@ export default function Feeds17(props: Controls) {
               openStory(key);
               mark(key);
             }}
-            {...{ query, marks, saved, only, mark, bookmark, id }}
+            {...{ query, marks, saved, only, mark, bookmark, adopt, id }}
             visible={tab === i}
             label={names[i]}
           />
@@ -139,6 +150,7 @@ function Column({
   marks,
   saved,
   bookmark,
+  adopt,
   only,
   mark,
   id,
@@ -155,6 +167,7 @@ function Column({
   mark: (k: string) => void;
   saved: Saved;
   bookmark: (key:string, item?:Saved[string])=>void;
+  adopt: (stories:Story[])=>void;
   id: WireFeed;
   label: string;
   visible: boolean;
@@ -180,17 +193,23 @@ function Column({
     return () => clearInterval(timer);
   }, [active, paused]);
   const term = only ? '' : query.trim();
-  const [search,setSearch] = useState('');
-  useEffect(()=>{
-    if (!term) { setSearch(''); return; }
-    const timer = setTimeout(()=>setSearch(term),400);
-    return ()=>clearTimeout(timer);
-  },[term]);
   const url = '/news?feed=' + id + (id === 'important' ? '&sort='+sort : '');
   const live = active && !paused && !term && !only;
   const { value:rest, error, busy } = useWire<Story[]>(live ? url : '', version);
   const {value,state}=useNewsUpdates(id,live,rest,sort,retry);
-  const history = useWire<Story[]>(active && term && search===term ? url + '&q='+encodeURIComponent(term) : '', version, 0);
+  const history = useHistory(term ? url + '&q=' + encodeURIComponent(term) : '', active);
+  const [shown, show] = useState(24);
+  useEffect(() => {
+    show(24);
+    ref.current?.scrollTo(0,0);
+  }, [term, sort, only]);
+  useEffect(() => {
+    if (id !== 'equation') return;
+    const official = new Map<string, Story>();
+    for (const s of value?.data ?? []) official.set(s.key, s);
+    for (const page of history.pages) for (const s of page.result.data) official.set(s.key, s);
+    if (official.size) adopt([...official.values()]);
+  }, [id, value, history.pages, adopt]);
   const checked = paused ? last : value?.checked || last;
   const delayed = !!checked && (now - checked > 90000 || !!value?.stale);
   const status = paused ? t('已暂停','Paused') : state==='offline' ? t('离线','Offline') : delayed ? t('数据延迟','Delayed') : state==='recovering' ? t('重新连接','Reconnecting') : '';
@@ -253,12 +272,23 @@ function Column({
       observer.disconnect();
       timers.forEach(clearTimeout);
     };
-  }, [active, current, query, only, visible, mark, saved, history.value]);
+  }, [active, current, query, only, visible, mark, saved, history.pages, shown]);
   const candidates = only ? savedStories(id,saved,marks,current) : current;
   const local = candidates.filter(s=>matches(s,query));
   const combined = new Map(local.map(s=>[s.key,s]));
-  if (term) for (const s of history.value?.data || []) combined.set(s.key,s);
-  const rows = [...combined.values()].filter(s => only || id!=='important' || (s.time >= now - 86400000 && (s.importance??0)>=2)).sort(compareStories(sort));
+  if (term) {
+    for (const s of history.stories.values()) combined.set(s.key,s);
+    // A search can find the official story before it reaches the live column.
+    if (id === 'equation') for (const s of local) {
+      if (s.key.startsWith('push-') && [...history.stories.values()].some(v => sameEquationStory(s, v))) combined.delete(s.key);
+    }
+  }
+  const results = [...combined.values()].filter(s => {
+    if (only) return true;
+    if (id === 'important') return s.time >= now - 86400000 && (s.importance??0)>=2;
+    return !term || s.time >= now - (id === 'equation' ? 30 : 14) * 86400000;
+  }).sort(compareStories(sort));
+  const rows = term && id !== 'equation' ? results.slice(0, shown) : results;
   // Older versions kept only IDs. Keep those links accessible after they leave the live feed.
   const legacy = only && !query.trim() ? Object.keys(marks).filter(key=>marks[key]&1 && !saved[key] && !combined.has(key) &&
     (key.startsWith('eq-') ? id==='equation' : id==='latest')) : [];
@@ -280,7 +310,7 @@ function Column({
           {paused ? <Play size={15} /> : <Pause size={15} />}
         </button>}
       </header>
-      {only ? null : term ? (history.error || history.value?.stale) && <button onClick={()=>retry(v=>v+1)}>{t('历史搜索暂不可用 · 重试','History unavailable · Retry')}</button> : !paused && state!=='offline' && (delayed || (error && !checked)) ? (
+      {only || term ? null : !paused && state!=='offline' && (delayed || (error && !checked)) ? (
         <button onClick={() => retry((v) => v + 1)}>{t('更新失败，保留旧内容 · 重试', 'Stale · Retry')}</button>
       ) : pending > 0 ? (
         <button
@@ -300,8 +330,8 @@ function Column({
             <button onClick={()=>bookmark(key)}>{t('取消收藏','Remove bookmark')}</button>
           </div>
         </article>)}
-        {!rows.length && !legacy.length && (
-          !only && (term ? history.busy : busy && !paused) ? <div className="wire-loading" role="status" aria-label={t('正在读取','Loading')}/> : <p>{error?t('暂时无法读取快讯','Feed unavailable'):only?t('暂无匹配的收藏','No saved stories'):t('暂无匹配快讯', 'No stories')}</p>
+        {!rows.length && !legacy.length && !(term && (history.failed || history.next)) && (
+          !only && (term ? history.busy : busy && !paused) ? <div className="wire-loading" role="status" aria-label={t('正在读取','Loading')}/> : <p>{!term && error?t('暂时无法读取快讯','Feed unavailable'):only?t('暂无匹配的收藏','No saved stories'):t('暂无匹配快讯', 'No stories')}</p>
         )}
         {rows.map((s) => {
           const { title, body, alternate } = storyText(s, en),
@@ -384,6 +414,15 @@ function Column({
             </article>
           );
         })}
+        {term && <p role="status">
+          {rows.length > 0 && <small>{t(`已显示 ${rows.length} 条`, `Showing ${rows.length}`)} </small>}
+          {history.capped && <small>{t('1ms 搜索只返回最新 100 条匹配，请细化关键词。','1ms search returns only the latest 100 matches. Narrow your search.')} </small>}
+          {rows.length < results.length && <button onClick={()=>show(n=>n+24)}>{t('显示更多','Show more')}</button>}
+          {history.busy ? rows.length > 0 && t('正在查询…','Searching…') : history.failed ? <>
+            {rows.length ? t('更新失败，保留已有结果。','Update failed. Previous results kept.') : t('历史搜索暂不可用。','Search unavailable.')}
+            <button onClick={history.load}>{t('重试','Retry')}</button>
+          </> : history.next && <button onClick={history.load}>{t('加载更早快讯','Load older stories')}</button>}
+        </p>}
       </div>
     </section>
   );

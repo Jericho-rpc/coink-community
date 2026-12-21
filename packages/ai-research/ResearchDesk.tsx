@@ -26,6 +26,8 @@ import type { Item } from '../../src/api';
 import type { StudyTrace } from '../../src/components/StudyStream';
 
 import { outputIssue } from '../../shared/research-output';
+import { useResearchHistory } from './useResearchHistory';
+import './history.css';
 
 export function ResearchStart({ onDraft, market }: { onDraft?: (question: string) => void; market: string }) {
   const t = useText();
@@ -105,7 +107,7 @@ export function ResearchDesk({
 }) {
   const t = useText(),
     [saved, save] = useState(favorites),
-    [archive,archiveOnly]=useState(false),[menu,toggleMenu]=useState(''),[error,fail]=useState(''),[records,replace]=useState<Item[]>(),
+    [archive,archiveOnly]=useState(false),[menu,toggleMenu]=useState(''),[error,fail]=useState(''),
     [only, filter] = useState(false),
     [query, search] = useState(''),
     [searching, openSearch] = useState(false),
@@ -115,8 +117,10 @@ export function ResearchDesk({
     toggle = useRef<HTMLButtonElement>(null),
     side = useRef<HTMLElement>(null);
   const compact = () => (root.current?.clientWidth ?? 0) <= 780;
-  const [rev,reload]=useState(0);
-  useEffect(()=>{const ctl=new AbortController();const fetchPages=async()=>{let rows:Item[]=[];for(let page=1;page<=100;page++){const data=await api('/sessions?pageSize=50&page='+page+'&query='+encodeURIComponent(query),{signal:ctl.signal});rows=rows.concat(data.items);if(page>=data.pageCount)break}if(!ctl.signal.aborted)replace(rows)};const id=setTimeout(()=>void fetchPages().catch(e=>{if(!ctl.signal.aborted)fail(String(e))}),150);return()=>{clearTimeout(id);ctl.abort()}},[sessions.map(s=>s.id+':'+s.updatedAt).join(','),query,rev]);
+  const history = useResearchHistory(query, sessions);
+  const records = history.result?.items;
+  const oldTerm = history.result?.term;
+  useEffect(() => { toggleMenu(''); fail(''); }, [query, only, archive]);
   const favorite=(s:Item)=>s.favorite??saved.includes(s.id);
   const group=(s:Item)=>{const now=new Date(),dt=new Date(s.updatedAt*1000);const diff=(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(dt.getFullYear(),dt.getMonth(),dt.getDate()))/86400000;return s.pinnedAt?t('置顶','Pinned'):diff<1?t('今天','Today'):diff===1?t('昨天','Yesterday'):diff<7?t('过去七天','Past week'):t('更早','Earlier')};
   const visible=(records??sessions).filter(s=>archive?!!s.archived:!s.archived&&(!only||favorite(s)));
@@ -124,8 +128,12 @@ export function ResearchDesk({
    if(action==='export'){const item=await api(path);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(item,null,2)],{type:'application/json'}));a.download='CoinK-'+s.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return}
    const expectedRevision=s.metadataRevision??0;
    if(action==='delete'){if(!confirm(t('永久删除这段研究和消息？','Permanently delete this conversation?')))return;await send(path,{expectedRevision,expectedUpdatedAt:s.updatedAt,expectedMessageCount:s.messageCount},'DELETE');if(current?.id===s.id)onNew()}
-   else{const value=action==='title'?prompt(t('研究主题','Title'),s.title)?.trim():action==='pinned'?!s.pinnedAt:action==='favorite'?!favorite(s):!s.archived;if(value==null||value==='')return;await send(path,{expectedRevision,[action]:value},'PATCH')}
-   reload(n=>n+1)
+   else{const value=action==='title'?prompt(t('研究主题','Title'),s.title)?.trim():action==='pinned'?!s.pinnedAt:action==='favorite'?!favorite(s):!s.archived;if(value==null||value==='')return;
+     const updated=await send(path,{expectedRevision,[action]:value},'PATCH');
+     if(updated?.id===s.id && records && !history.busy && !history.failed && !query.trim() && action!=='pinned') { history.update(updated); return; }
+   }
+   if(action==='delete') history.remove(s.id);
+   history.refresh();
   }catch(e){fail(String(e))}}
   useEffect(()=>{
     if(!menu) return;
@@ -197,6 +205,7 @@ export function ResearchDesk({
           <input
             autoFocus
             type="search"
+            maxLength={200}
             aria-label={t('搜索会话', 'Search sessions')}
             placeholder={t('搜索标题或币种', 'Search title or asset')}
             value={query}
@@ -213,7 +222,7 @@ export function ResearchDesk({
         <button
           className="rd-new"
           onClick={() => {
-            filter(false);
+            filter(false); archiveOnly(false);
             search('');
             show(false);
             onNew();
@@ -233,20 +242,28 @@ export function ResearchDesk({
         </div>
         <div className="rd-list" onKeyDown={e=>{if(e.key==='Escape'&&menu){e.stopPropagation();toggleMenu('')}}}>
           {error&&<small role="alert">{error}</small>}
+          {(history.stale || history.failed) && <div className="rd-history-note" role="status">
+            {history.failed && <span>{t('记录读取失败','Could not load history')}</span>}
+            {(records || sessions.length > 0) && <span>{oldTerm ? t(`仍显示「${oldTerm}」的结果`, `Showing results for “${oldTerm}”`) : t('仍显示上次的全部记录列表','Showing the previous unfiltered list')}</span>}
+            {history.failed && <button type="button" onClick={history.retry}>{t('重新读取','Retry')}</button>}
+          </div>}
           {visible.map((s,i)=>{const title=s.title?.replace(/^[^·]+ · [^·]+ · (?:CoinK AI|市场研究) · /i,'')||s.symbol;return <div key={s.id} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))toggleMenu('')}}>
             {(!i||group(s)!==group(visible[i-1]))&&<small className="rd-day">{group(s)}</small>}
             <div className="rd-row" data-current={current?.id===s.id}><button title={title} onClick={()=>{show(false);onSelect(s)}}><span>{title}<em>{s.preview?.replace(/[#*]/g,'')||s.symbol}</em></span></button><button aria-expanded={menu===s.id} aria-label={t('管理对话','Manage chat')} onClick={()=>toggleMenu(menu===s.id?'':s.id)}><MoreHorizontal size={16}/></button></div>
             {menu===s.id&&<div className="rd-actions">{Object.entries({title:t('重命名','Rename'),pinned:s.pinnedAt?t('取消置顶','Unpin'):t('置顶','Pin'),favorite:favorite(s)?t('取消收藏','Unsave'):t('收藏','Save'),archived:s.archived?t('恢复','Restore'):t('归档','Archive'),export:t('导出','Export'),delete:t('删除','Delete')}).map(([action,label])=><button key={action} onClick={()=>void manage(s,action)}>{label}</button>)}</div>}
           </div>})}
-          {!records && !sessions.length && !error ? <div className="wire-loading" role="status" aria-label={t('正在读取研究记录','Loading history')}/> : !visible.length && (
+          {history.busy ? <div className="wire-loading" role="status" aria-label={t('正在读取研究记录','Loading history')}/> : !history.failed && !history.stale && !visible.length && (
             <small>
-              {query
+              {history.more ? t('已加载记录中暂无匹配','No matches in loaded pages') : query
                 ? t('未找到相关会话', 'No matching chats')
                 : only
                   ? t('暂无收藏', 'No saved chats')
                   : archive?t('暂无归档','No archived chats'):t('暂无研究记录', 'No research yet')}
             </small>
           )}
+          {history.more && !history.failed && !history.busy && <button type="button" className="rd-more" onClick={history.next}>
+            {t('加载更多','Load more')} · {history.result?.page}/{history.result?.pages}
+          </button>}
         </div>
         <button
           className="rd-all"

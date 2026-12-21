@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {send} from '../../src/api';
 import {useText} from '../../src/language';
-import {restoreBrowserResearch} from '../../src/browser-research-export';
+export {Migration} from './MigrationCenter';
 
 type Option={id:string;model:string;origin:string;current:boolean};
 export function ModelCatalogue({locked}:{locked:boolean}) {
@@ -32,17 +32,4 @@ export function ModelCatalogue({locked}:{locked:boolean}) {
       {items.map(i=><p key={i.id}>{i.model} · {i.origin} {!i.current&&t('其他服务','Other service')} <button type="button" className="button" onClick={()=>{if(confirm(t('从目录中移除 ','Remove ')+i.model+'?'))void act('remove',i.id)}}>{t('移除','Remove')}</button></p>)}
     </fieldset><p role="status">{locked?t('请先保存当前更改。','Save changes first.'):note}</p>
   </details>;
-}
-export function Migration() {
-  const t=useText(), [note,message]=useState('');
-  return <section className="preference-section"><h3>{t('备份与迁机','Backup and migration')}</h3>
-    <ol><li>{t('下方导出浏览器资料：画线、布局、收藏和提醒。','Export browser drawings, layouts, favorites and alerts below.')}</li>
-    <li>{t('停机后备份 data 目录：研究、模型、数据源和订单。另存 .env。','Stop the server. Back up data for research, models, credentials and orders. Keep .env separately.')}</li>
-    <li>{t('恢复到新目录，启动后导入浏览器文件。','Restore to a new directory, start, then import the browser file.')}</li></ol>
-    <a href="/guide.html#backup" target="_blank" rel="noreferrer">{t('查看迁移命令与完整清单','Migration commands and checklist')}</a>
-    <p><label>{t('恢复浏览器资料','Restore browser data')} <input type="file" accept=".json" onChange={async e=>{
-      const file=e.target.files?.[0];e.target.value='';if(!file)return;
-      try{if(file.size>32*1024*1024)throw Error();const count=await restoreBrowserResearch(await file.text(),n=>confirm(t(`将恢复 ${n} 项并重新加载。请先导出旧资料并关闭其他标签，确定继续？`,`Restore ${n} items and reload? Export first and close other tabs.`)));if(count)location.reload()}
-      catch{message(t('文件校验或写入失败。检查文件和浏览器空间。','Check backup integrity and available browser storage.'))}
-    }}/></label></p><p role="status">{note}</p></section>;
 }

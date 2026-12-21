@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { History } from 'lucide-react';
+import { HistoryCoverage, type CoverageCallback } from './HistoryCoverage';
 import { MAP_ENTRY, MAP_TUNNEL } from '../../shared/liquidity-map';
 import { useLanguage, useText } from '../../src/language';
 import { getScopedItem, setScopedItem, requestWorkspaceId } from '../../src/storage';
@@ -9,40 +9,6 @@ import { marketAutoDrawings } from '../../src/components/market-auto-drawings';
 import type { Market } from '../../src/api';
 import {chartInterval} from '../../shared/market-intervals';
 import '../../src/components/OrderFlowTerminal.css';
-
-function HistorySwitch({remote, choose}:{remote:boolean;choose:(v:boolean)=>void}) {
-  const t=useText();
-  const dialog=useRef<HTMLDialogElement>(null);
-  const pending=useRef<AbortController|null>(null);
-  const [status,setStatus]=useState<'idle'|'busy'|'offline'>('idle');
-  useEffect(()=>()=>pending.current?.abort(),[]);
-  const slot=document.getElementById('coink-history-switch');
-  if (!slot) return null;
-  const historyLabel=remote?t('自有服务器','My server'):t('历史记录','History');
-  async function connect(){
-    pending.current?.abort();
-    const controller=pending.current=new AbortController();
-    setStatus('busy');
-    try {
-      const response=await fetch('/api/market-archive/health',{signal:controller.signal,headers:{'X-Coink-History':'1'},cache:'no-store',redirect:'error',credentials:'omit'});
-      if(!response.ok || (await response.json()).ok!==true) throw new Error();
-      if(!controller.signal.aborted){ choose(true);dialog.current?.close(); }
-    } catch { if(!controller.signal.aborted)setStatus('offline'); }
-  }
-  return createPortal(<>
-    <button className="switch-language" aria-label={historyLabel} title={historyLabel} onClick={()=>dialog.current?.showModal()}><History size={15}/><span>{historyLabel}</span></button>
-    <dialog className="map-source-dialog" ref={dialog} onClose={()=>{pending.current?.abort();setStatus('idle')}}>
-      <header><strong>{t('历史记录','History')} · BTC</strong><button aria-label={t('关闭','Close')} onClick={()=>dialog.current?.close()}>×</button></header>
-      <p>{t('本机或自有服务器 · 从启动时开始录制，滚动保留 7 天。','Local or private server · Records from startup, retaining 7 days.')}</p>
-      <p>{t('Windows 双击 Coink-History.cmd，或在项目目录运行：','On Windows open Coink-History.cmd, or run from the project folder:')}</p>
-      <code>node scripts/history-recorder.mjs</code>
-      <p>{t('保持录制器运行。远程录制与备份见 docs/history-recorder.md。','Keep the recorder running. For remote setup and backups see docs/history-recorder.md.')}</p>
-      {status==='offline'&&<p role="alert">{t('未连上录制器，请确认本机 18762 端口已启动或 SSH 隧道已连接。','Check the local recorder or SSH tunnel on port 18762.')}</p>}
-      <footer><button onClick={()=>{choose(false);dialog.current?.close()}}>{t('浏览器直连','Browser')}</button>
-        <button disabled={status==='busy'} onClick={()=>void connect()}>{status==='busy'?'…':t('打开服务器记录','Server history')}</button></footer>
-    </dialog>
-  </>,slot);
-}
 
 export type MapSend=(action:string, payload?:Record<string,unknown>)=>void;
 export type MapSelection={symbol?:string;interval?:string;venue?:string;instrument?:string};
@@ -62,6 +28,8 @@ export default function LiquidityMap({initial,theme,auto,market,frame,onFrame,se
   const language=useRef(lang);language.current=lang;
   const community=__COINK_BUILD_EDITION__==='community'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname);
   const remote=community&&personal;
+  const coverage=useRef<CoverageCallback>(()=>{});
+  const previousMarket=useRef<Pick<TerminalFrame,'id'|'venue'|'base'|'interval'>|undefined>(undefined);
   const ref=useRef<HTMLIFrameElement>(null);
   const latest=useRef({theme,frame,onFrame,initial,capture,compare});latest.current={theme,frame,onFrame,initial,capture,compare};
   const [attempt,retry]=useState(0), [failed,fail]=useState(false);
@@ -72,7 +40,7 @@ export default function LiquidityMap({initial,theme,auto,market,frame,onFrame,se
       if(!remote && owner===requestWorkspaceId())el.contentWindow?.postMessage({channel:TERMINAL_CHANNEL,action,...payload},origin);
     };
     sendRef.current=send;
-    const ctx=latest.current, first=ctx.frame;
+    const ctx=latest.current, first=ctx.frame??previousMarket.current;
     const params=new URLSearchParams({source:remote?'server':'browser',lang,tour:'0'});
     if(remote)params.set('coin','BTC');
     else {
@@ -91,6 +59,7 @@ export default function LiquidityMap({initial,theme,auto,market,frame,onFrame,se
     if(!remote)timeout=window.setTimeout(()=>fail(true),25000);
     function receive(e:MessageEvent){
       if(remote || !el?.contentWindow || e.source!==el.contentWindow || e.origin!==origin || owner!==requestWorkspaceId() || e.data?.channel!==TERMINAL_CHANNEL)return;
+      if(e.data.action==='history-coverage'){coverage.current(e.data);return;}
       if(e.data.action==='ready'){clearTimeout(timeout);fail(false);send('language',{lang:language.current});send('getLayers',{});send('theme',{theme:latest.current.theme});send('capture',{enabled:latest.current.capture});send('compare',{enabled:latest.current.compare});}
       if(e.data.action==='terminal-ack'&&pendingRequest.current&&pendingRequest.current===e.data.requestId){pendingRequest.current='';waitForLayer('');notifyLayer(e.data.ok?'':'failed')}
       if(e.data.action==='layers'&&e.data.key===latest.current.frame?.id+'|'+latest.current.frame?.interval)setLayers({levels:!!e.data.levels,history:!!e.data.history});
@@ -136,7 +105,11 @@ export default function LiquidityMap({initial,theme,auto,market,frame,onFrame,se
       {layers.history&&!unavailable&&<small role="status">{t('强平历史 · 深度面板，主图仍为实时','History in Depth · Main chart remains live')}</small>}
       {unavailable&&<small>{!hosted?t('数据源已停用','Source disabled'):frame?.replay?t('回放中','Replay'):t('仅 BTC 实时市场','Live BTC only')}</small>}
       <details><summary>{t('数据源设置','Data source')}</summary><button disabled={capture} onClick={()=>{try{setScopedItem('coink:hosted-levels',hosted?'0':'1')}catch{}onFrame();setHosted(v=>!v)}}>{hosted?t('停用并重新连接','Disable & reconnect'):t('启用并重新连接','Enable & reconnect')}</button></details></>,levelsSlot)}
-    {community&&<HistorySwitch remote={remote} choose={value=>{if(value!==remote){onFrame();onRemote(value);setPersonal(value)}}}/>}
+    <HistoryCoverage local={community} remote={remote} frame={frame} send={sendRef} receive={coverage} choose={value=>{
+      if(value===remote)return;
+      if(value&&frame)previousMarket.current={id:frame.id,base:frame.base,venue:frame.venue,interval:frame.interval};
+      onFrame();onRemote(value);setPersonal(value);
+    }}/>
     {failed&&<p role="alert">{t('行情终端加载失败','Unable to load terminal')}<button onClick={()=>retry(v=>v+1)}>{t('重试','Retry')}</button></p>}
     <iframe key={`${remote}:${attempt}`} ref={ref} name={remote?'coink-recorder':`coink-map:${requestWorkspaceId()??'community'}`} title={title} referrerPolicy="no-referrer" allow="fullscreen; clipboard-write"/>
   </section>;

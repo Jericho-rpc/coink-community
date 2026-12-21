@@ -1,4 +1,4 @@
-import { compareStories, type WireSort, wireKey, type EventDetail, type Story, type WireFeed, type WireResult } from '../../shared/wire.ts';
+import { compareStories, type HistoryResult, type WireSort, wireKey, type EventDetail, type Story, type WireFeed, type WireResult } from '../../shared/wire.ts';
 
 const news = 'https://api.1ms.news/v1/';
 const equation = 'https://api.eqn.news/public/v1/news';
@@ -56,7 +56,7 @@ function reports(rows: unknown, eq = false) {
   if (rows.length && !found.size) throw Error('Invalid reports');
   return [...found.values()].sort((a,b)=>b.time-a.time || Number(b.id)-Number(a.id));
 }
-export function newsList(json:unknown, feed:WireFeed, now:number, sort:WireSort='importance') {
+export function newsList(json:unknown, feed:WireFeed, now:number, sort:WireSort='importance', size = limit) {
   const eq = feed === 'equation', items = reports(row(json)[eq?'items':'data'],eq);
   const unique = new Map<string,Story>();
   for (const item of items) {
@@ -70,7 +70,7 @@ export function newsList(json:unknown, feed:WireFeed, now:number, sort:WireSort=
   }
   const list = [...unique.values()];
   if (feed === 'important') list.sort(compareStories(sort));
-  return list.slice(0,limit);
+  return list.slice(0,size);
 }
 function newsDetail(json:unknown,key:string):EventDetail {
   const [type,id] = key.split('-'), eq = type==='eq', grouped = type==='event';
@@ -107,18 +107,41 @@ export class WireService {
   private retryAt = new Map<string,number>();
   // Workers' native fetch needs its global receiver, not the WireService instance.
   constructor(private token = '', private http:typeof fetch = (input,init)=>globalThis.fetch(input,init), private clock = Date.now) {}
+  async search(feed: WireFeed, query: string, sort: WireSort = 'importance', before?: string): Promise<HistoryResult> {
+    // 1ms /v1/search has a 100-item ceiling but no cursor (unlike /v1/news).
+    // Keep those results together so a changing first page cannot shift offsets.
+    const eq = feed === 'equation', size = eq ? limit : 100;
+    const url = new URL(eq ? equation : news + 'search');
+    url.searchParams.set('limit', String(size));
+    url.searchParams.set(eq ? 'query' : 'q', query);
+    if (eq && before) url.searchParams.set('before', before);
+    if (feed === 'important') {
+      url.searchParams.set('hours', '24');
+      url.searchParams.set('importance', '2');
+    }
+    const {data, ...meta} = await this.request(url, !eq, json => {
+      const raw = row(json);
+      const stories = newsList(raw, feed, this.clock(), 'time', size);
+      const next = eq && typeof raw.next_cursor === 'string' ? raw.next_cursor : '';
+      if (eq && raw.next_cursor != null && (!next || next.length > 512 || next === before)) throw Error('Invalid cursor');
+      return {stories, next, capped: !eq && Array.isArray(raw.data) && raw.data.length >= size};
+    });
+    const now = this.clock(), start = now - (eq ? 30 : feed === 'important' ? 1 : 14) * 86400000;
+    const stories = data.stories.filter(s => s.time >= start && s.time <= now);
+    if (feed === 'important') stories.sort(compareStories(sort));
+    return {...meta, data:stories, capped:data.capped, next:data.next || undefined};
+  }
   async list(feed:WireFeed, query?:string, sort:WireSort='importance') {
-    const url = new URL(feed==='equation' ? equation : news + (query ? 'search' : 'news'));
+    if (query) {
+      const page = await this.search(feed, query, sort);
+      return {checked:page.checked, stale:page.stale, data:page.data.slice(0,limit)};
+    }
+    const url = new URL(feed==='equation' ? equation : news + 'news');
     url.searchParams.set('limit',String(feed==='important'&&sort==='importance'?100:limit));
-    if (query) url.searchParams.set(feed==='equation' ? 'query' : 'q',query);
     if (feed==='important') url.search += '&hours=24&importance=2'+(sort==='importance'?'&sort=sources':'');
     const result=await this.request(url, feed!=='equation', json=>newsList(json,feed,this.clock(),sort));
     // The rolling window advances during cache hits, upstream 304s and outages.
-    if(feed!=='important'){
-      if(!query)return result;
-      const now=this.clock(), start=now-(feed==='equation'?30:14)*86_400_000;
-      return {...result,data:result.data.filter(item=>item.time>=start && item.time<=now)};
-    }
+    if(feed!=='important')return result;
     const cutoff=this.clock()-86_400_000;
     return {...result,data:result.data.filter(item=>item.time>=cutoff)};
   }

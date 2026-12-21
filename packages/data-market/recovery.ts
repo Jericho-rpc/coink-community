@@ -26,6 +26,8 @@ export function prepareRecovery(db: SyncDatabase) {
   db.exec(`CREATE TABLE IF NOT EXISTS coink_order_context(
     id TEXT PRIMARY KEY, route TEXT NOT NULL, params TEXT NOT NULL, payer TEXT NOT NULL,
     authorization TEXT NOT NULL, expires INTEGER NOT NULL, resultUrl TEXT, result TEXT);
+    CREATE TABLE IF NOT EXISTS coink_delivery_wait(id TEXT PRIMARY KEY, checked INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS coink_resolution(id TEXT PRIMARY KEY, outcome TEXT NOT NULL, reference TEXT NOT NULL, resolved INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS coink_order_lookup ON coink_orders(owner,fingerprint,state);`);
 }
 export type Context = {id:string; route:string; params:string; payer:string; authorization:string; expires:number; resultUrl?:string; result?:string; amount:string; tx?:string; state:string; nonce:string};
@@ -53,8 +55,14 @@ export function resultLocation(route:string, params:string, location:string|null
   if(dest.origin!==new URL(url).origin || dest.username || dest.password || dest.href===url || dest.href.length>2048) return;
   return dest.href;
 }
+export function processing(json:unknown){
+  return !!json&&typeof json==='object'&&'status' in json&&/^(?:pending|processing|queued)$/i.test(String(json.status));
+}
 export function usable(json:any) {
-  return json && typeof json==='object' && json.success!==false && !json.error && Object.keys(json).some(k=>!['status','ok','code','success','message','requestId','id','timestamp'].includes(k) && json[k]!=null) && json.data!==null && !/^(?:pending|processing|queued|failed|error)$/i.test(json.status ?? '');
+  if(!json||typeof json!=='object'||json.success===false||json.ok===false||json.error||json.data===null)return false;
+  if(processing(json)||/^(?:failed|error)$/i.test(json.status??''))return false;
+  const metadata=new Set(['status','ok','code','success','message','requestId','id','timestamp']);
+  return Array.isArray(json)||Object.keys(json).some(k=>!metadata.has(k)&&json[k]!=null);
 }
 // A timeout alone is never a negative receipt. Check the finalized USDC authorization on Base.
 export async function reconcile(order:Context, tx?:`0x${string}`) {
@@ -78,4 +86,14 @@ export async function reconcile(order:Context, tx?:`0x${string}`) {
   if(!order.authorization || !order.payer || !order.expires || block.timestamp<=BigInt(order.expires))return;
   const spent=await client.readContract({address:usdc,abi,functionName:'authorizationState',args:[order.payer as `0x${string}`,order.authorization as `0x${string}`],blockNumber:block.number});
   if(spent===false)return 'expired';
+}
+
+// A buyer acknowledgement is not a payment/refund receipt. Never release an uncertain payment.
+export function acknowledgeDelivery(db:SyncDatabase, owner:string, id:string, outcome:'received'|'refund_reported', reference:string) {
+  return databaseTransaction(db,()=>{
+    const changed=db.prepare("UPDATE coink_orders SET state=? WHERE id=? AND owner=? AND state='paid_no_data' AND tx IS NOT NULL").run(outcome,id,owner);
+    if(!changed.changes)return false;
+    db.prepare('INSERT INTO coink_resolution(id,outcome,reference,resolved) VALUES(?,?,?,?)').run(id,outcome,reference,Date.now());
+    return true;
+  });
 }

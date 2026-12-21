@@ -21,10 +21,12 @@ export function EditionBoundary({ children }: { children: ReactNode }) {
 
 export function AccountMenu() {
   const t=useText();
-  return <div className="local-space" title={t('本地工作区','Local workspace')}><span className="local-avatar coink-cat"><img src="/coink-cat.jpeg" alt=""/></span><div><b>{t('本地工作区','Local workspace')}</b></div></div>;
+  return <div className="local-space" title={t('本地工作区','Local workspace')}><span className="local-avatar"><img width="24" height="24" src="/coink.svg" alt=""/></span><div><b>{t('本地工作区','Local workspace')}</b></div></div>;
 }
 
 export function Requests(_: {initial?:string;visit:(name:string)=>void}){return <a href="https://github.com/coinksi/coink-community/issues/new">GitHub Issues ↗</a>}
 
 export { useNewsUpdates } from '../../packages/news/polling';
 export { Feedback, MarketActions } from './market';
+
+export const workspaceMode = { hosted: false, guide: (_lang: string) => '/guide.html' };

@@ -71,11 +71,12 @@ export function schoolDrawingPlan(market: MarketData, analysis: Analysis, messag
     notices.push(dow.summary);
     specification = { id: 'coink-school-v1', name: 'Coink 道氏价格结构画线', description: '分别连接最近两个确认高点和最近两个确认低点；左右各2根连续已收盘K线确认，真实端点不延伸。局部高低点方向不等于完整道氏主要趋势确认。支撑阻力和延伸趋势线是独立参考类别。' };
   } else if (method === '裸K分析') {
-    const allowed: StructureKind[] = ['price-action', 'support', 'resistance', 'trend'];
+    const allowed: StructureKind[] = ['price-action', 'method-pattern', 'support', 'resistance', 'trend'];
     structures = structuredClone(analysis.detectedStructures ?? []).filter(s => allowed.includes(s.kind));
     const eligible = structures.filter(s => matchesSupportedDrawingRequest(s, message, method));
-    const patterns = eligible.filter(s => s.kind === 'price-action').sort((a, b) => a.confirmedAt - b.confirmedAt || a.id.localeCompare(b.id));
-    const references = chooseStructures(eligible.filter(s => s.kind !== 'price-action'), requested.filter(k => k !== 'price-action'), priorIds, analysis.referenceLevels?.map(s => s.id)).structures;
+    const isPattern=(s:ChartStructure)=>s.kind==='price-action'||s.kind==='method-pattern';
+    const patterns = eligible.filter(isPattern).sort((a, b) => a.confirmedAt - b.confirmedAt || a.id.localeCompare(b.id));
+    const references = chooseStructures(eligible.filter(s => !isPattern(s)), requested.filter(k => k !== 'price-action' && k !== 'method-pattern'), priorIds, analysis.referenceLevels?.map(s => s.id)).structures;
     maxDrawings = 10;
     selected = [...patterns.slice(-6), ...references.slice(0, patterns.length ? 4 : maxDrawings)].slice(0, maxDrawings);
     preserveExisting = !selected.length;
@@ -86,14 +87,15 @@ export function schoolDrawingPlan(market: MarketData, analysis: Analysis, messag
     if (unsupported.length) notices.push(`尚未实现所请求的${unsupported.join('、')}；只处理已支持的独立请求，未用吞没、Pin Bar或支撑阻力替代未支持形态。`);
     specification = { id: 'coink-school-v1', name: 'Coink 裸K形态与语境 v1', description: profile.hint + '；每个priceAction对象保留原K线几何、前序局部语境、当时参考位和独立后续收盘事件。几何候选与收盘跟随均不确认反转或入场。' };
   } else if (method === 'ICT-SMC') {
-    const allowed: StructureKind[] = ['fvg', 'order-block', 'structure-break', 'bos', 'choch', 'liquidity-sweep'];
+    const allowed: StructureKind[] = ['fvg', 'order-block', 'structure-break', 'bos', 'choch', 'liquidity-sweep','method-pattern'];
     structures = (analysis.detectedStructures !== undefined ? structuredClone(analysis.detectedStructures) : chartStructures(market)).filter(s => allowed.includes(s.kind));
     const eligible = structures.filter(s => matchesSupportedDrawingRequest(s, message, method));
     const choice = chooseStructures(eligible, requested.length ? requested : allowed, priorIds, analysis.referenceLevels?.map(s => s.id));
     maxDrawings = requested.length ? choice.maxDrawings : 6;
     selected = choice.structures.slice(0, maxDrawings);
+    if(requested.includes('method-pattern'))selected=[...new Set([...selected,...eligible.filter(s=>s.kind==='method-pattern')])].slice(0,maxDrawings);
     preserveExisting = !selected.length;
-    notices.push(smcConvention, '仅检测本图连续已收盘样本的局部价格结构；没有检测交易时段、Kill Zone、纽约当地时间或夏令时条件，也没有真实订单/止损成交或流动性池证据。');
+    notices.push(smcConvention,...analysis.evidence.filter(e=>e.includes('纽约')||e.startsWith('前日')));
     const unsupported = unsupportedDrawingRequests(message, method);
     if(unsupported.length)notices.push(`尚未实现所请求的${unsupported.join('、')}；未用FVG、订单块或局部突破替代。`);
     if(!selected.length)notices.push('当前没有符合本次请求的ICT-SMC结构；已有图层保留，不表示请求已经完成。');
@@ -182,7 +184,7 @@ export function schoolDrawingPlan(market: MarketData, analysis: Analysis, messag
       }
       notices.push('当前支持双顶双底、三重顶底、头肩顶底、上升/下降/对称三角、上升/下降楔形、看涨/看跌旗形、三角旗、矩形整理、正倒杯柄、圆弧顶底、经典双侧扩散与四边钻石局部价格结构；候选虚线、收盘价格突破实线。三重顶底使用水平颈线：两次回落最低或两次反弹最高，五点路径与颈线成对绘制；突破前保持中性且无目标，突破后按完整高度测算。形成缩量仅指前后两段均量比较，与前趋势和突破量分开；点数图三重突破未实现。双顶双底、三重顶底与头肩的ATR在形态首次可观测时冻结，突破不早于该时点；前趋势和量扩张独立核验。三角边界形成后冻结，不延伸穿过交点，形成缩量与突破量分别列明；对称型不预判方向。楔形为两条同向收敛边界，上升型偏空、下降型偏多；实际突破方向独立记录，下降型上破还需检查量扩张；无统一楔形目标。旗形与三角旗要求先有突破此前区间的急速旗杆，再有整理，三根图形分别绘制旗杆和两边沿；旗杆放量、整理缩量、突破放量分列，缺失量未知。候选无测算目标，顺旗杆方向收盘突破后才以当根边沿加减冻结旗杆高度测算；反向破位撤下，不改写方向。矩形整理按双侧水平接触识别，首次可观测时冻结边界与ATR，候选中性且无目标；后续收盘突破才按完整高度测算，突破量独立观察，不要求统一形成缩量。上沿下沿成对绘制，未核验前趋势不称延续或反转。杯柄要求局部前涨势、圆钝底部与浅柄，轮廓和较高杯沿成对绘制；候选无目标，上破后按右沿至杯底高度测算，量能独立观察。倒杯柄以右杯沿低价为支撑，柄部最高点可随已收盘行情更新，首次收盘下破后冻结；测算用右沿减柄高，不用整杯高度。圆弧底须有前跌势、圆钝底和恢复收盘，不需要柄；轮廓与起跌高点阻力成对绘制，后续上破起点高价才确认价格突破，形成量与突破量独立，无统一目标价，不以局部根数冒称周线长期底部。圆弧顶需前涨势、圆钝顶和回落收盘，轮廓与起涨低点支撑成对绘制；随后收盘跌破才确认价格条件。形成量与突破量分列，突破后选用支撑减完整高度的等幅参考，非正目标缺省；触及仅从下一根记录。不把突破或测算触及直接认定为趋势反转或收益保证。');
     }
-    if (method === '威科夫') notices.push('威科夫图层与报告共用冻结区间和已收盘事件：Spring/Upthrust、区间突破型SOS/SOW及突破后LPS/LPSY均需区分候选与后续收盘跟随；量价比率和冻结边界见依据。通过仅指本地条件成立，不确认吸筹派发阶段或UTAD，不覆盖所有区间内部强弱事件。');
+    if (method === '威科夫') notices.push('威科夫图层与报告共用冻结区间和已收盘事件：Spring/Upthrust、区间突破型SOS/SOW及突破后LPS/LPSY均需区分候选与后续收盘跟随；量价比率和冻结边界见依据。UTAD 候选须有上冲放量、缩量回测和收盘弱势跟随，通过仅指本地条件成立，不确认吸筹派发阶段或UTAD，不覆盖所有区间内部强弱事件。');
     if (method === '威科夫') {
       const unsupported = unsupportedWyckoffRequests(message);
       if (unsupported.length) {

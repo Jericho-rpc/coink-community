@@ -36,7 +36,16 @@ export function collectBrowserResearch(storage: ReadableStorage = window.localSt
       restore: 'Import for this workspace using Settings > Privacy and data. Never apply unverified legacy drawings to another market.' } };
 }
 
-export async function restoreBrowserResearch(text:string, confirm:(count:number)=>boolean) {
+export function browserCoverage(items: {key:string}[]) {
+  const keys = items.map(item => item.key);
+  return {
+    total: keys.length,
+    drawings: keys.filter(k => /^(?:haolo-market-drawings:|coink:gann:v1:|coink-map:community:hlm-drawings-)/.test(k)).length,
+    layouts: keys.filter(k => /^(?:coink:desk17:|coink:chart-layout|coink:multi-chart:|coink-map:community:hlm-layout)/.test(k)).length,
+  };
+}
+
+async function parseBrowserBackup(text:string) {
   const version=storageScopeVersion();
   if(__COINK_BUILD_EDITION__!=='community'&&!requestWorkspaceId())throw Error('Account required');
   const {payload,digest}=JSON.parse(text);
@@ -49,6 +58,18 @@ export async function restoreBrowserResearch(text:string, confirm:(count:number)
     if(typeof key!=='string'||typeof raw!=='string'||!allowed(key)||values.has(key))throw Error('Invalid browser data');
     values.set(key,raw);
   }
+  return {values,version,exportedAt:payload.exportedAt};
+}
+
+export async function inspectBrowserBackup(text:string) {
+  const {values,exportedAt} = await parseBrowserBackup(text);
+  return {...browserCoverage(Array.from(values.keys(), key => ({key}))),
+    exportedAt:typeof exportedAt === 'number' && Number.isFinite(new Date(exportedAt*1000).getTime()) ? exportedAt : null};
+}
+
+export async function restoreBrowserResearch(text:string, confirm:(count:number)=>boolean) {
+  const {values,version}=await parseBrowserBackup(text);
+  if(version!==storageScopeVersion())throw Error('Different workspace');
   if(!confirm(values.size))return 0;
   // Apply before the chart mounts, so the old frame cannot overwrite the imported layout on unload.
   sessionStorage.setItem(scopedStorageKey('coink:migration:stage'),JSON.stringify([...values]));

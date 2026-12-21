@@ -26,7 +26,7 @@ try{
     await delay(250);
   }
   assert.equal((await (await fetch(base+'/api/health/live')).json()).ok,true);
-  browser=await chromium.launch();
+  browser=await chromium.launch(process.env.COINK_BROWSER_CHANNEL==='chrome'?{channel:'chrome'}:{});
   const page=await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}});
   page.setDefaultTimeout(15000);
   const errors=[];
@@ -63,6 +63,10 @@ try{
   await page.locator('h2').filter({hasText:/我的查询|My history/}).waitFor();
   await go('/news');
   const story=page.locator('article[data-story="report-17"]');
+  await story.getByTitle(/^(定位图表|Locate)$/).click();
+  await page.locator('iframe[name="coink-map:community"]').waitFor();
+  assert.equal(await text(/当前市场的实时 K 线尚未就绪|Live candles unavailable/).count(), 0);
+  await go('/news');
   await story.getByTitle(/^(收藏|Save)$/).click();
   await story.locator('[aria-pressed="true"]').waitFor();
   listed=false;

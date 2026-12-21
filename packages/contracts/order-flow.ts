@@ -67,7 +67,7 @@ type FlowBase = {
 };
 export type AvailableOrderFlow = FlowBase & {
   status: 'available'; sampleKind: 'aggregate-trades' | 'trades';
-  unit: string; firstTradeMs: number; lastTradeMs: number; records: number;
+  unit: string; quoteUnit?: string; firstTradeMs: number; lastTradeMs: number; records: number;
   buyVolume: number; sellVolume: number; delta: number; buyQuote: number; sellQuote: number;
   quoteDelta: number; deltaRatio: number; bucketSeconds: number; buckets: FlowBucket[];
   idGapDetected: boolean; warnings: string[];

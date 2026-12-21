@@ -7,6 +7,7 @@ export const savedMarketPriceScaleSchema = z.object({ mode: z.literal('tick-size
 export const savedMarketTickerSchema = z.object({
   price: z.number().finite().positive(), change: z.number().finite(), high: z.number().finite().positive(),
   low: z.number().finite().positive(), volume: z.number().finite().nonnegative(), window: z.enum(['24h', 'sample']).optional(),
+  observedAtMs:z.number().int().positive().optional(),
 }).strict().refine(v => v.high >= v.low && v.price >= v.low && v.price <= v.high);
 export const savedMarketIdentitySchema = z.object({
   id: z.string().min(1).max(200), exchange: source, type: z.enum(['spot','perpetual']), base: z.string().min(1).max(24), quote: z.string().min(1).max(16),

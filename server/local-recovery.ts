@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { acquireInstanceLock, assertNotRecoveryCopy, RECOVERY_ISOLATION_MARKER } from './instance-lock.ts';
 import { API_CONTRACT_VERSION } from '../shared/api-contract.ts';
+import { migrationReport, type MigrationReport } from '../shared/backup-plan.ts';
+import productPackage from '../package.json' with { type: 'json' };
 import { parseBackgroundCursors } from './background-budget.ts';
 import { modelGovernanceStateSchema } from './model-governance.ts';
 import { modelCapabilitiesStateSchema } from './model-capabilities.ts';
@@ -21,7 +23,7 @@ const MAX_FILES = 4096, MAX_FILE_BYTES = 8 * 1024 ** 3, MAX_TOTAL_BYTES = 64 * 1
 const JSON_CHECK_BYTES = 24 * 1024 * 1024;
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const dataPathPattern = new RegExp(`^(news\\.sqlite|local-models\\.json|btc-history/((history|long-short|depth-v2)\\.sqlite|provider-quota\\.json)|workspace\\.json|memory\\.json|background-cursors\\.json|model-usage\\.json|model-capabilities\\.json|order-flow\\.sqlite|commercial/accounts\\.sqlite|tenants/${uuid}/(workspace|memory|background-cursors)\\.json)$`);
+const dataPathPattern = new RegExp(`^(news\\.sqlite|local-models\\.json|btc-history/((history|long-short|depth-v2)\\.sqlite|(provider-quota|coins|v2-feed-venues|v2-venues)\\.json)|workspace\\.json|memory\\.json|background-cursors\\.json|model-usage\\.json|model-capabilities\\.json|order-flow\\.sqlite|commercial/accounts\\.sqlite|tenants/${uuid}/(workspace|memory|background-cursors)\\.json)$`);
 const fail = (message: string): never => { throw new Error(message); };
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const aad = (id: string, index: number, path: string) => Buffer.from(`${FORMAT}|${id}|${index}|${path}`);
@@ -182,8 +184,10 @@ async function readManifest(root: string, key: Buffer) {
   if (size < 28 || size > MAX_MANIFEST) fail('备份清单长度无效');
   const data = await readFile(path), decipher = createDecipheriv('aes-256-gcm', key, data.subarray(0, 12));
   decipher.setAAD(Buffer.from(FORMAT)); decipher.setAuthTag(data.subarray(-16));
-  const manifest = manifestSchema.parse(JSON.parse(Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]).toString('utf8')));
-  if (manifest.sourceFingerprint !== await fingerprint()) fail('备份源码版本不匹配；拒绝以当前版本恢复，不自动迁移或回滚');
+  const raw = JSON.parse(Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]).toString('utf8'));
+  if (raw?.apiContract !== API_CONTRACT_VERSION) throw new RecoveryNotice('备份接口版本不匹配，请使用备份时的源码校验并迁出。');
+  const manifest = manifestSchema.parse(raw);
+  if (manifest.sourceFingerprint !== await fingerprint()) throw new RecoveryNotice('源码与备份不匹配。请在生成档案的原始源码中校验并迁出，再将完整副本交给新版。');
   const paths = manifest.files.map(file => file.path), blobs = manifest.files.map(file => file.blob);
   if (new Set(paths).size !== paths.length || new Set(blobs).size !== blobs.length || new Set(manifest.tenants).size !== manifest.tenants.length
     || manifest.files.reduce((sum, file) => sum + file.size, 0) > MAX_TOTAL_BYTES) fail('备份清单重复或总量无效');
@@ -198,11 +202,54 @@ async function readManifest(root: string, key: Buffer) {
   return manifest;
 }
 
-function summary(manifest: Manifest) {
+class RecoveryNotice extends Error {}
+type Inventory = Pick<Manifest, 'activation' | 'tenants'> & { files: Array<Pick<ManifestFile, 'path'|'size'> & Partial<Pick<ManifestFile,'validation'>>> };
+
+function plan(inventory: Inventory, stage: MigrationReport['stage'], archive?: Manifest) {
+  const { files, activation, tenants } = inventory;
+  const paths = new Set(files.map(file => file.path));
+  const issues: MigrationReport['issues'] = [];
+  const bytes = files.reduce((sum, file) => sum + file.size, 0);
+  const oversized = files.filter(f => f.validation === 'raw-json-over-read-limit' || (f.path.endsWith('.json') && f.size > JSON_CHECK_BYTES));
+  if (activation !== 'local-community' || tenants.length || files.some(f => /^(commercial|tenants)\//.test(f.path))) issues.push('isolated');
+  if (!paths.has('workspace.json')) issues.push('workspace');
+  if (oversized.length) issues.push('large-json');
+  if (files.some(f => f.size > MAX_FILE_BYTES)) issues.push('file-size');
+  if (bytes > MAX_TOTAL_BYTES) issues.push('total-size');
+  return migrationReport.parse({
+    kind: 'coink-community-backup-report-v1', version: productPackage.version, apiContract: API_CONTRACT_VERSION,
+    checkedAt: new Date().toISOString(), createdAt: archive?.createdAt ?? null, backupId: archive?.id ?? null,
+    stage, files: files.length, bytes, issues,
+    oversizedMiB: Math.ceil(Math.max(0, ...oversized.map(f => f.size)) / (1024 * 1024)),
+    coverage: {
+      workspace: paths.has('workspace.json'), memory: paths.has('memory.json'), orders: paths.has('news.sqlite'),
+      models: paths.has('local-models.json'), history: paths.has('btc-history/history.sqlite'),
+      depth: paths.has('btc-history/depth-v2.sqlite'), ratios: paths.has('btc-history/long-short.sqlite'),
+      recorderSettings: files.filter(f => f.path.startsWith('btc-history/') && f.path.endsWith('.json')).length,
+    },
+  });
+}
+
+// Metadata only: do not open the workspace database, take a write lock or read credentials.
+export async function inspectCommunity(dataDir: string) {
+  const root = await safePath(dataDir, 'directory');
+  assertNotRecoveryCopy(root);
+  const { paths, tenants } = await listData(root);
+  const files: Inventory['files'] = [];
+  for (const path of paths) {
+    const { size } = await stat(join(root, path));
+    files.push({ path, size });
+  }
+  return { report: plan({ activation: 'local-community', tenants, files }, 'inventory'), verified: false };
+}
+
+function summary(manifest: Manifest, stage: MigrationReport['stage']) {
+  const report = plan(manifest, stage, manifest);
   return { format: FORMAT, backupId: manifest.id, files: manifest.files.length, tenants: manifest.tenants.length,
     bytes: manifest.files.reduce((sum, file) => sum + file.size, 0),
     rawOnlyFiles: manifest.files.filter(file => file.validation === 'raw-json-over-read-limit').length,
-    sourceCompatibility: 'exact-source-fingerprint', migrationAvailable: manifest.activation==='local-community', isolated: true, productionApproved: false,
+    sourceCompatibility: 'exact-source-fingerprint', migrationAvailable: !report.issues.length, report,
+    isolated: true, productionApproved: false,
     scope: 'Local Node data only; no Cloudflare SQL/KV/alarm, browser data, environment or independent retention automation.' };
 }
 
@@ -237,7 +284,7 @@ export async function createLocalBackup(options: { dataDir: string; outputDir: s
     await writeFile(join(staging, MANIFEST), encryptManifest(manifest, key), { flag: 'wx', mode: 0o600, flush: true });
     if (await exists(output)) fail('备份目标已存在，未覆盖');
     await rename(staging, output);
-    return summary(manifest);
+    return summary(manifest, 'created');
   } finally { key.fill(0); release(); await rm(staging, { recursive: true, force: true }); }
 }
 
@@ -266,7 +313,7 @@ export async function verifyLocalBackup(options: { backupDir: string; keyFile: s
     const manifest = await readManifest(root, key);
     temp = await mkdtemp(join(tmpdir(), 'coink-backup-verify-'));
     await unpack(root, temp, key, manifest);
-    return { ...summary(manifest), verified: true };
+    return { ...summary(manifest, 'verified'), verified: true };
   } finally { key.fill(0); if (temp) await rm(temp, { recursive: true, force: true }); }
 }
 
@@ -281,36 +328,48 @@ export async function restoreLocalBackup(options: { backupDir: string; targetDir
     await mkdir(staging, { mode: 0o700 });
     if(options.communityMigration){
       // Explicit local-only import. Never activate the general quarantine restore or a tenant backup.
-      if(manifest.activation!=='local-community'||manifest.tenants.length || !manifest.files.some(f=>f.path==='workspace.json') ||
-        manifest.files.some(f=>/^(commercial|tenants)\//.test(f.path)||f.validation==='raw-json-over-read-limit'))fail('仅支持已验证的独立社区工作区');
+      const {issues} = plan(manifest, 'verified');
+      if (issues.includes('large-json')) throw new RecoveryNotice('JSON 文件超过 24 MiB，仅能隔离还原。请保留原目录，停机后完整复制独立社区数据目录到新的空目录。');
+      if (issues.length) throw new RecoveryNotice('该档案仅供隔离检查。请使用 backup-community 备份独立社区工作区。');
     }
     await unpack(root,staging,key,manifest,options.communityMigration);
     if (await exists(target)) fail('恢复目标已存在，未覆盖');
     await rename(staging, target);
-    return { ...summary(manifest), restored: true, isolated:!options.communityMigration, activationAvailable: !!options.communityMigration };
+    return { ...summary(manifest, options.communityMigration ? 'migrated' : 'isolated'), restored: true, isolated:!options.communityMigration, activationAvailable: !!options.communityMigration };
   } finally { key.fill(0); await rm(staging, { recursive: true, force: true }); }
 }
 
 async function cli() {
   const [command, ...args] = process.argv.slice(2);
   if (command === '--help' && !args.length) {
-    process.stdout.write('Local offline Node recovery; never changes Cloudflare. Stop the instance first.\nkeygen --key-file PATH\nbackup-community --data-dir PATH --output-dir NEW_PATH --key-file PATH\nbackup --data-dir PATH --output-dir NEW_PATH --key-file PATH\nverify --backup-dir PATH --key-file PATH\nrestore --backup-dir PATH --target-dir NEW_PATH --key-file PATH\nrestore: inspection only. migrate-community: import a verified community workspace into a new directory (same arguments as restore).\n'); return;
+    process.stdout.write('Local offline Node recovery; never changes Cloudflare. Stop the instance first.\ninspect-community --data-dir PATH [--report-file NEW_FILE]\nkeygen --key-file PATH\nbackup-community --data-dir PATH --output-dir NEW_PATH --key-file PATH\nbackup --data-dir PATH --output-dir NEW_PATH --key-file PATH\nverify --backup-dir PATH --key-file PATH [--report-file NEW_FILE]\nrestore --backup-dir PATH --target-dir NEW_PATH --key-file PATH\nrestore: inspection only. migrate-community: import a verified community workspace into a new directory (same arguments as restore).\n'); return;
   }
   const fields: Record<string, string> = {};
   for (let index = 0; index < args.length; index += 2) {
     if (!args[index]?.startsWith('--') || !args[index + 1] || args[index + 1].startsWith('--') || fields[args[index]]) fail('命令参数无效');
     fields[args[index]] = args[index + 1];
   }
-  const expected: Record<string, string[]> = { keygen: ['--key-file'], 'backup-community':['--data-dir','--output-dir','--key-file'], backup: ['--data-dir', '--output-dir', '--key-file'], verify: ['--backup-dir', '--key-file'], 'migrate-community':['--backup-dir','--target-dir','--key-file'], restore: ['--backup-dir', '--target-dir', '--key-file'] };
+  let reportPath: string | undefined;
+  if ((command === 'inspect-community' || command === 'verify') && fields['--report-file']) {
+    reportPath = await safePath(fields['--report-file'], 'new');
+    delete fields['--report-file'];
+    const parent = resolve(fields['--data-dir'] || fields['--backup-dir'] || '.');
+    if (within(parent, reportPath) || !reportPath.endsWith('.json')) throw new RecoveryNotice('请选择资料目录和档案之外的新 .json 文件保存报告。');
+  }
+  const expected: Record<string, string[]> = { 'inspect-community':['--data-dir'], keygen: ['--key-file'], 'backup-community':['--data-dir','--output-dir','--key-file'], backup: ['--data-dir', '--output-dir', '--key-file'], verify: ['--backup-dir', '--key-file'], 'migrate-community':['--backup-dir','--target-dir','--key-file'], restore: ['--backup-dir', '--target-dir', '--key-file'] };
   if (!expected[command] || Object.keys(fields).length !== expected[command].length || expected[command].some(name => !fields[name])) fail('使用 --help 查看严格参数；不读取.env或默认生产目录');
   let result: unknown;
+  if (command === 'inspect-community') result = await inspectCommunity(fields['--data-dir']);
   if (command === 'keygen') result = await generateRecoveryKey(fields['--key-file']);
   if (command === 'backup'||command==='backup-community') result = await createLocalBackup({ communityMigration:command==='backup-community', dataDir: fields['--data-dir'], outputDir: fields['--output-dir'], keyFile: fields['--key-file'] });
   if (command === 'verify') result = await verifyLocalBackup({ backupDir: fields['--backup-dir'], keyFile: fields['--key-file'] });
   if (command === 'restore'||command==='migrate-community') result = await restoreLocalBackup({ communityMigration:command==='migrate-community', backupDir: fields['--backup-dir'], targetDir: fields['--target-dir'], keyFile: fields['--key-file'] });
+  const report = (result as { report?: MigrationReport }).report;
+  if (report && reportPath) await writeFile(reportPath, JSON.stringify(report, null, 2), { flag: 'wx', mode: 0o600, flush: true });
+  if (report?.issues.includes('large-json')) process.stderr.write(`JSON 文件超过 24 MiB（最大约 ${report.oversizedMiB} MiB）。仅可隔离还原，不能直接迁入；请保留原目录，在停机后完整复制社区数据。\n`);
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) cli().catch(() => {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) cli().catch((error: unknown) => {
   // Underlying SQLite/JSON/crypto errors may contain private paths or saved content.
-  process.stderr.write('离线恢复操作失败；原数据未被覆盖。请核对停机锁、独立路径、密钥、版本、清单及文件完整性。\n'); process.exitCode = 1;
+  process.stderr.write(error instanceof RecoveryNotice ? error.message+'\n' : '离线恢复操作失败；原数据未被覆盖。请核对停机锁、独立路径、密钥、版本、清单及文件完整性。\n'); process.exitCode = 1;
 });

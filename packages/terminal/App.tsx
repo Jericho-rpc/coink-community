@@ -1,10 +1,12 @@
+import {groups} from './navigation';
+import {Toolbar,ToolGroup} from './Toolbar';
 import {Placeholder} from '../../src/ui/Loading';
 import {Brand} from '../../src/ui/Brand';
 import { CitationContext } from '../../src/ui/terminal/Citation';
 import { THEMES } from '../../third-party/order-flow-screener/lib/theme';
 import type { WalletSession } from '../../src/feeds/wallet';
 import '../../src/terminal-ui.css';
-import { AccountMenu, SettingsForm } from '@coink/edition';
+import { AccountMenu, SettingsForm, workspaceMode } from '@coink/edition';
 import { configureTimeDisplay, formatMarketEvidenceTime } from '../../shared/market-time';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -25,7 +27,7 @@ import {
   ChartNoAxesCombined,
   Cable,
 } from 'lucide-react';
-import Workspace from '../../src/components/Workspace';
+const Workspace = loadFeature(() => import('../../src/components/Workspace'), '研究与看盘');
 import { ModelSettingsContext } from '../../src/components/ModelDestination';
 import type { InstructionCandidate } from '../../src/components/ScopedInstructionControls';
 import type { MemoryCorrectionRequest, MemoryCorrectionTarget } from '../../src/memory-correction';
@@ -61,17 +63,17 @@ const LiveResearch=loadFeature(async()=>({default:(await import('../../src/ui/te
 const ResearchStart=loadFeature(async()=>({default:(await import('../../src/ui/terminal/ResearchDesk')).ResearchStart}),'AI 研究');
 import '../../src/ui/terminal/research.css';
 import '../../src/ui/terminal/v18.css';
-const Feeds17 = loadFeature(() => import('../../src/ui/terminal/Feeds17'), '新闻资讯');
+const Feeds17 = loadFeature(() => import('@coink/news/Feeds17'), '新闻资讯');
 import type { TerminalFrame, TerminalEvents } from '../../shared/terminal-feed';
 import OrderFlowTerminal, { sharedSelection } from '../../src/components/OrderFlowTerminal';
-import type { MapSend, MapSelection } from '../../src/components/LiquidityMap';
+import type { MapSend, MapSelection } from './LiquidityMap';
 import { terminalTarget, readTerminalMarket } from '../../src/feeds/terminal';
 import TerminalStats, { VenueTable } from '../../src/components/TerminalStats';
 
 const GuestCharts = loadFeature(() => import('../../src/components/MultiChart'), '多图与指标');
 const BrowserBacktest = loadFeature(() => import('../../src/components/BrowserBacktest'), '浏览器回测');
 const MarketNews = loadFeature(
-  async () => ({ default: (await import('../../src/ui/terminal/MarketNews')).MarketNews }),
+  async () => ({ default: (await import('@coink/news/MarketNews')).MarketNews }),
   '市场资讯',
 );
 const AlertForm = loadFeature(() => import('../../src/components/AlertForm'), '条件预警');
@@ -87,9 +89,9 @@ const AutomationCenter = loadFeature(
 );
 const MemoryWorkspace = loadFeature(() => import('../../src/components/MemoryWorkspace'), '个人记忆');
 const ResearchReports = loadFeature(() => import('../../src/components/ResearchReports'), '研究报告');
-const WalletHost = loadFeature(() => import('../../src/ui/terminal/WalletConnection'), '钱包');
-const DataMarket = loadFeature(() => import('../../src/ui/terminal/DataMarket'), '数据市场');
-const LiquidityMap = loadFeature(() => import('../../src/components/LiquidityMap'), '专业看盘');
+const WalletHost = loadFeature(() => import('@coink/wallet/WalletConnection'), '钱包');
+const DataMarket = loadFeature(() => import('@coink/data-market/DataMarket'), '数据市场');
+const LiquidityMap = loadFeature(() => import('./LiquidityMap'), '专业看盘');
 
 const DeveloperCenter = loadFeature(() => import('../../src/components/DeveloperCenter'), 'API 与智能体');
 const SessionLibrary = loadFeature(() => import('../../src/components/SessionLibrary'), '分析记录');
@@ -98,38 +100,6 @@ const SessionRemoval = loadFeature(
   '删除分析记录',
 );
 
-const groups = [
-  { icon: ChartNoAxesCombined, label: ['行情', 'Markets'], pages: [['workspace', '专业看盘', 'Pro terminal']] },
-  {
-    icon: BookOpen,
-    label: ['研究', 'Research'],
-    pages: [
-      ['history', '分析记录', 'Analysis'],
-      ['reports', '研究报告', 'Reports'],
-      ['news', '市场资讯', 'News'],
-      ['memory', '个人记忆', 'Memory'],
-    ],
-  },
-  {
-    icon: Wallet,
-    label: ['交易', 'Trading'],
-    pages: [
-      ['account', '持仓台账', 'Positions'],
-      ['plans', '交易计划', 'Plans'],
-      ['strategies', '策略实验室', 'Strategies'],
-      ['journal', '交易复盘', 'Journal'],
-    ],
-  },
-  {
-    icon: Bell,
-    label: ['消息', 'Messages'],
-    pages: [
-      ['inbox', '消息中心', 'Inbox'],
-      ['automations', '定时提醒', 'Reminders'],
-    ],
-  },
-  { icon: Cable, label: ['工具', 'Tools'], pages: [['developer', 'API 与智能体', 'API & agents']] },
-];
 function savedChoice(session: Item): MarketChoice {
   const snapshot = [...(session.messages ?? [])]
     .reverse()
@@ -157,128 +127,6 @@ function savedStudyMap(session: Item): MapSelection | undefined {
   if (!base || !instrument || !instrument.includes(':') || ['1w', '1M'].includes(tf)) return;
   return { symbol: base + 'USDT', interval: tf, venue: instrument.split(':')[0], instrument };
 }
-function Toolbar({ label, page, children }: { label: string; page: string; children: ReactNode }) {
-  const root = useRef<HTMLDivElement>(null),
-    tabs = useRef<HTMLElement>(null),
-    [compact, collapse] = useState(false),
-    [open, expand] = useState(false),
-    t = useText();
-  useLayoutEffect(() => {
-    const box = root.current!,
-      nav = tabs.current!;
-    const measure = () => {
-      if (open) return;
-      collapse(nav.scrollWidth > box.clientWidth + 1);
-    };
-    const watch = new ResizeObserver(measure);
-    watch.observe(box);
-    watch.observe(nav);
-    measure();
-    return () => watch.disconnect();
-  }, [page, label, open]);
-  useEffect(() => {
-    const box = root.current!;
-    const close = () => {
-      expand(false);
-      box.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((el) => (el.open = false));
-    };
-    const outside = (e: Event) => {
-      if (!box.contains(e.target as Node)) close();
-    };
-    const keys = (e: KeyboardEvent) => {
-      const target = e.target;
-      if (!(target instanceof HTMLElement) || target.matches('input,select,textarea')) return;
-      const group = target.closest<HTMLDetailsElement>('details.terminal-group');
-      if (!group || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-      e.preventDefault();
-      group.open = true;
-      const items = Array.from(
-        group.querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled),details>summary'),
-      ).filter((el) => el.offsetWidth && el !== group.firstElementChild);
-      const i = items.indexOf(target);
-      const index =
-        e.key === 'Home'
-          ? 0
-          : e.key === 'End'
-            ? items.length - 1
-            : e.key === 'ArrowDown'
-              ? (i + 1) % items.length
-              : i < 1
-                ? items.length - 1
-                : i - 1;
-      items[index]?.focus();
-    };
-    box.addEventListener('keydown', keys);
-    document.addEventListener('focusin', outside);
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && box.querySelector('details[open],button[aria-expanded=true]')) {
-        box.querySelector<HTMLElement>('details[open]>summary,button[aria-expanded=true]')?.focus();
-        close();
-      }
-    };
-    close();
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('keydown', esc);
-    window.addEventListener('blur', close);
-    return () => {
-      box.removeEventListener('keydown', keys);
-      document.removeEventListener('focusin', outside);
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('keydown', esc);
-      window.removeEventListener('blur', close);
-    };
-  }, [page]);
-  return (
-    <div ref={root} className="terminal-nav" data-fold={compact} data-open={open}>
-      {compact && (
-        <button
-          className="nav-more"
-          aria-label={t('更多工具', 'More tools')}
-          aria-expanded={open}
-          onClick={() => expand(!open)}
-        >
-          <span aria-hidden="true">•••</span>
-          {t('更多', 'More')}
-        </button>
-      )}
-      <nav
-        ref={tabs}
-        aria-label={label}
-        onClick={(e) => {
-          const target = e.target as HTMLElement;
-          if (
-            target.closest('button') &&
-            !target.closest('#coink-modules') &&
-            !target.closest('[aria-pressed]')
-          ) {
-            expand(false);
-            target.closest('details')?.removeAttribute('open');
-          }
-        }}
-      >
-        {children}
-      </nav>
-    </div>
-  );
-}
-function ToolGroup({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <details
-      className="terminal-group"
-      name="terminal-tools"
-      onToggle={(e) => {
-        const el = e.currentTarget;
-        if (!el.open) return;
-        const rect = el.getBoundingClientRect();
-        el.style.setProperty('--left', Math.max(6, Math.min(rect.left, window.innerWidth - 266)) + 'px');
-      }}
-    >
-      <summary>{label}</summary>
-      <div className="terminal-options">{children}</div>
-    </details>
-  );
-}
-
 export default function App() {
   useLayoutEffect(() => {
     // The native map reads its account-scoped display preferences on first load.
@@ -538,7 +386,9 @@ export default function App() {
   useEffect(() => {
     if (inMarkets) retainMarket(true);
   }, [inMarkets]);
-  const activeMap = (inMarkets || visitedMarket) && !restoringSession;
+  // Keep a visited workspace alive, but do not boot the chart on a news/data deep link.
+  const needsWorkspace = guest || desk.route === 'chart' || desk.seen.includes('chart') || desk.seen.includes('ai');
+  const activeMap = needsWorkspace && (inMarkets || visitedMarket) && !restoringSession;
   const mapped = useMemo(
     () => (activeMap && frame && liveMarketActive ? readTerminalMarket(frame) : undefined),
     [frame, activeMap, liveMarketActive],
@@ -966,6 +816,26 @@ export default function App() {
       recordTime ?? `${new Date(time + 28800000).toISOString().slice(5, 19).replace('T', ' ')} UTC+8`;
     toast(`${label} · ${stamp}`);
   };
+  // A direct news link can open before the chart has mounted or received candles.
+  const [newsTime, setNewsTime] = useState<number>();
+  useEffect(() => {
+    if (newsTime === undefined) return;
+    if (desk.route !== 'chart') {
+      setNewsTime(undefined);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setNewsTime(undefined);
+      toast(t('行情尚未就绪，请重新定位。', 'Chart unavailable. Try locating again.'));
+    }, 15000);
+    return () => clearTimeout(timer);
+  }, [newsTime, desk.route]);
+  useEffect(() => {
+    if (newsTime === undefined || desk.route !== 'chart' || !activeMap || !frame?.connected ||
+        !frame.rows.length || frame.instrument !== frame.id || frame.seriesInterval !== frame.interval) return;
+    setNewsTime(undefined);
+    locateStory(newsTime);
+  }, [newsTime, desk.route, activeMap, frame]);
   const [anchor, setAnchor] = useState<{ symbol: string; time: number; price?: number; recordTime: string }>();
   const openRecordChart = (s: string, time?: number, price?: number) => {
     const target = s.replace('/', '');
@@ -1198,7 +1068,7 @@ export default function App() {
                               >
                                 {t('跨所对比', 'Compare venues')}
                               </button>
-                              <PriceWatch key={frame?.id} frame={frame} toast={toast} />
+                              <PriceWatch key={frame?.id} active={desk.active('chart')} frame={frame} toast={toast} />
                               <button onClick={() => setModal({ kind: 'simulate' })}>
                                 {t('浏览器回测', 'Backtest')}
                               </button>
@@ -1352,7 +1222,7 @@ export default function App() {
                           !['workspace', 'liquidity', 'order-flow', 'news', 'strategies', 'backtest'].includes(
                             id,
                           ) &&
-                          (__COINK_BUILD_EDITION__ === 'commercial' || id !== 'developer'),
+                          (workspaceMode.hosted || id !== 'developer'),
                       )
                       .map(([id, zh, en]) => (
                         <button key={id} onClick={() => go(id)}>
@@ -1382,7 +1252,7 @@ export default function App() {
                   analyze={analyze}
                   locate={(time) => {
                     desk.navigate('chart');
-                    locateStory(time);
+                    setNewsTime(time);
                   }}
                 />
               </Surface>
@@ -1465,7 +1335,7 @@ export default function App() {
                     )}
                   </div>
                 ) : (
-                  <CitationContext.Provider value={citation}>
+                  needsWorkspace && <CitationContext.Provider value={citation}>
                     <Workspace
                       aiHost={aiHost}
                       researchProgress={LiveResearch}
@@ -1693,7 +1563,7 @@ export default function App() {
         {modal?.kind === 'help' && (
           <Modal title={t('关于 CoinK', 'About CoinK')} onClose={() => setModal(null)}>
             <div className="help-content">
-              <h3>CoinK 1.9.0</h3>
+              <h3>CoinK 1.9.2</h3>
               <a href={t('/policies.html', '/policies.html#en')} target="_blank" rel="noreferrer">
                 {t('隐私政策与声明', 'Privacy & terms')}
               </a>
@@ -1703,7 +1573,7 @@ export default function App() {
                   'Your browser connects to the exchange. Analysis uses the chart at submission time.',
                 )}
               </p>
-              {__COINK_BUILD_EDITION__ === 'community' && (
+              {!workspaceMode.hosted && (
                 <p>
                   <button
                     className="button"
@@ -1717,7 +1587,7 @@ export default function App() {
                 </p>
               )}
               <p>
-                <a href={__COINK_BUILD_EDITION__==='commercial'?t('/guide','/guide?lang=en'):'/guide.html'} target="_blank" rel="noreferrer">
+                <a href={workspaceMode.guide(t('zh','en'))} target="_blank" rel="noreferrer">
                   {t('使用文档与致谢', 'User guide & credits')} <ExternalLink size={12} />
                 </a>
               </p>

@@ -4,11 +4,15 @@ import { marketSymbolSchema } from '../shared/market-symbol';
 import { onStorageScopeChange, scopedStorageKey, storageScopeVersion } from './storage';
 import { readMemoryRequestOptions, type MemoryRequestOptions } from '../shared/memory-scope';
 
-export type PendingAnalysis = { requestId: string; symbol: string; interval: string; method: string; message: string; sessionId?: string; createdAt: number; attachmentName?: string; memoryOptions?: MemoryRequestOptions };
+export type PendingAnalysis = { requestId: string; symbol: string; interval: string; method: string; message: string; sessionId?: string; draftId?: string; createdAt: number; attachmentName?: string; memoryOptions?: MemoryRequestOptions };
 export type AnalysisRecoveryRequest = PendingAnalysis | { requestId: string; metadataMissing: true };
 export const ANALYSIS_FLIGHT_EVENT = 'coink:analysis-flight-change';
 type AnalysisFlight = { prefix: string; owner: string; sessionId?: string; version: number; controller: AbortController };
 const flights = new Map<string, AnalysisFlight>();
+export function localAnalysisFlight(requestId: string) {
+  const flight = flights.get(requestId);
+  if (flight && flight.version === storageScopeVersion() && !flight.controller.signal.aborted) return flight.controller;
+}
 const changed = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(ANALYSIS_FLIGHT_EVENT)); };
 
 onStorageScopeChange(() => {
@@ -48,6 +52,7 @@ function validRequest(value: unknown): value is PendingAnalysis {
   return uuid(row.requestId) && marketSymbolSchema.safeParse(row.symbol).success
     && ['1m', '5m', '15m', '1h', '4h', '1d', '1w', '1M'].includes(row.interval) && METHODS.some(method => method === row.method)
     && typeof row.message === 'string' && row.message.length <= 20000 && (row.sessionId === undefined || uuid(row.sessionId))
+    && (row.draftId === undefined || uuid(row.draftId))
     && Number.isSafeInteger(row.createdAt) && row.createdAt > 0 && (row.attachmentName === undefined || typeof row.attachmentName === 'string')
     && (row.memoryOptions === undefined || Boolean(readMemoryRequestOptions(row.memoryOptions)));
 }

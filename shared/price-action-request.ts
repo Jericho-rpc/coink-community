@@ -24,9 +24,13 @@ function families(text: string): PriceActionFamily[] {
   }
   return [...result];
 }
-function unsupported(text: string) {
+function additions(text:string) {
   return ([['晨星', /晨星|启明星|早晨之星|\bmorning[ -]+star\b/i], ['黄昏星', /黄昏(?:之)?星|\bevening[ -]+star\b/i],
-    ['内包线', /内包(?:线|K线)?|\binside[ -]+bars?\b/i], ['外包线', /外包(?:线|K线)|\boutside[ -]+bars?\b/i],
+    ['内包线', /内包(?:线|K线)?|\binside[ -]+bars?\b/i], ['假突破',/假突破|假跌破|false[ -]+breakout/i]] as const)
+    .filter(([,pattern])=>pattern.test(text)).map(([name])=>name);
+}
+function unsupported(text: string) {
+  return ([['外包线', /外包(?:线|K线)|\boutside[ -]+bars?\b/i],
     ['三兵/三鸦', /三(?:白)?兵|三只?乌鸦|\bthree[ -]+(?:white[ -]+)?soldiers\b|\bthree[ -]+(?:black[ -]+)?crows\b/i],
     ['十字星', /十字星|\bdoji\b/i], ['锤子线/上吊线', /锤子线|上吊线|\bhammer\b|\bhanging[ -]+man\b/i],
     ['刺透/乌云盖顶', /刺透|乌云盖顶|\bpiercing\b|\bdark[ -]+cloud\b/i]] as const)
@@ -57,14 +61,16 @@ export function priceActionRequest(message: string) {
   const patternSpecific = Boolean(wanted.length || directionOnly || /(?:K线|裸K|蜡烛|candlestick)[ -]?(?:形态|patterns?)/i.test(text));
   const hasUnsupported = unsupported(text), referenceKinds = refs(text).filter(kind => !refs(excludedText).includes(kind));
   const requestedFamilies = (wanted.length ? wanted : priceActionFamilies.filter(f => !directionOnly || d.bull && f.startsWith('bullish') || d.bear && f.startsWith('bearish'))).filter(f => !omitted.has(f));
-  const explicit = patternSpecific || hasUnsupported.length > 0 || referenceKinds.length > 0;
-  return { families: requestedFamilies, unsupported: hasUnsupported, referenceKinds, patternSpecific, explicit,
+  const extra=additions(text),omitExtra=additions(excludedText);
+  const explicit = patternSpecific || extra.length>0 || hasUnsupported.length > 0 || referenceKinds.length > 0;
+  return { families: requestedFamilies, unsupported: hasUnsupported, referenceKinds, patternSpecific, explicit,extra,omitExtra,
     allowPatterns: patternSpecific || !explicit,
-    requestedKinds: [...(patternSpecific ? ['price-action' as const] : []), ...referenceKinds] as StructureKind[],
+    requestedKinds: [...(patternSpecific ? ['price-action' as const] : []), ...(extra.length?['method-pattern' as const]:[]), ...referenceKinds] as StructureKind[],
     omitted: [...omitted], excludedReferenceKinds: refs(excludedText) };
 }
-export function matchesPriceActionRequest(item: { kind?: StructureKind; category?: StructureKind; priceAction?: { family: PriceActionFamily } }, message: string) {
+export function matchesPriceActionRequest(item: { kind?: StructureKind; category?: StructureKind; label?:string; priceAction?: { family: PriceActionFamily } }, message: string) {
   const r = priceActionRequest(message), kind = item.kind ?? item.category;
+  if(kind==='method-pattern')return (!r.explicit||r.extra.some(label=>item.label?.includes(label)))&&!r.omitExtra.some(label=>item.label?.includes(label));
   if (kind === 'price-action') return r.allowPatterns && Boolean(item.priceAction && r.families.includes(item.priceAction.family));
   if (!kind || !['support', 'resistance', 'trend'].includes(kind) || r.excludedReferenceKinds.includes(kind)) return false;
   return !r.explicit || r.referenceKinds.includes(kind);

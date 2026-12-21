@@ -7,6 +7,26 @@ export type Story = {
 };
 export type EventDetail = { key: string; title: string; first: number; firstSource: string; reports: Story[] };
 export type WireResult<T> = { data: T; checked: number; stale: boolean; archived?: boolean };
+export type HistoryResult = WireResult<Story[]> & { next?: string; capped?: boolean };
+
+// Equation's live messages lack the REST story number. Include the whole headline
+// (not a 40-character prefix) and source URL; keep punctuation out of the key.
+export function temporaryStoryKey(story: Story) {
+  const identity = JSON.stringify([story.title, story.source, story.url]);
+  let a = 2166136261, b = 5381;
+  for (let i = 0; i < identity.length; i++) {
+    a = Math.imul(a ^ identity.charCodeAt(i), 16777619);
+    b = Math.imul(b, 33) ^ identity.charCodeAt(i);
+  }
+  return `push-v2-${Math.trunc(story.time / 1000)}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
+}
+
+export function sameEquationStory(a: Story, b: Story) {
+  if (Math.abs(a.time - b.time) >= 5000) return false;
+  if (a.url && b.url) return a.url === b.url;
+  if (a.source && b.source && a.source !== b.source) return false;
+  return [a.title, a.en].some(title => !!title && (title === b.en || title === b.title));
+}
 export type NewsArticle = { id: string; title: string; text: string; updated: number; references: {key:string; title:string}[] };
 export const storyPath = (key: string) => `/?view=news&event=${encodeURIComponent(key)}`;
 export const articlePath = (id: string) => `/?view=news&article=${encodeURIComponent(id)}`;

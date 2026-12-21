@@ -59,7 +59,21 @@ const chart = z.object({
   changes:z.array(z.object({action:z.enum(['create','update','remove']),id:z.string(),label:z.string()}).strict()),notices:strings,
 }).strict().refine(c=>!regionChartIssue(c)&&!smcChartIssue(c)&&!chartEditReceiptIssue(c as import('./chart.ts').ChartState));
 const evidence = z.object({id:z.string(),label:z.string(),point,kind:z.enum(['support','resistance','low','high','close','pattern','user']),structureId:z.string().optional()}).strict();
+const flowSample = z.object({
+  schema: z.literal(1), symbol: z.string(), source, asOfMs: finite.int().positive(), fetchedAtMs: finite.int().positive(),
+});
+const orderFlow = z.discriminatedUnion('status', [
+  flowSample.extend({ status: z.literal('unavailable'), reason: z.string() }),
+  flowSample.extend({ status: z.literal('available'), unit: z.string(), quoteUnit: z.string().optional(),
+    records: finite.int().positive(), firstTradeMs: finite.int().positive(), lastTradeMs: finite.int().positive(),
+    buyVolume: finite.nonnegative(), sellVolume: finite.nonnegative(), delta: finite.describe('样本主动买量减主动卖量，单位为基础币'),
+    quoteDelta: finite, idGapDetected: z.boolean(), warnings: strings,
+    buckets: z.array(z.object({ timeMs: finite.int().nonnegative(), delta: finite,
+      cvd: finite.describe('从本次样本起点由零累计，非全天或整根 K 线') }).passthrough()).min(1),
+  }).passthrough(),
+]);
 const analysis = z.object({
+  orderFlow: orderFlow.optional(),
   intent:z.literal('general'),symbol:z.string(),interval,method:z.string(),bias:z.enum(['bullish','bearish','neutral']),summary:z.string(),price,
   support:z.array(price),resistance:z.array(price),indicators:z.object(indicatorValues).strict(),
   scenarioContext:scenarioContextSchema.optional(),
@@ -73,7 +87,7 @@ const referenceMarket = z.object({symbol:z.string(),interval,source,capturedAt:u
 const publicAnalysis = z.object({requestId:z.string().uuid(),mode:z.enum(['rules','model']),analysis,content:z.string().describe('Markdown 分析正文'),evidence:z.array(evidence),referenceMarket:referenceMarket.optional()}).strict();
 const market = z.object({
   symbol:z.string(),interval,candles:z.array(candle).min(60).max(500),source,isDemo:z.literal(false),updatedAt:unix,warning:z.string().optional(),
-  ticker:z.object({price,change:finite.describe('涨跌百分数，例如 1.5 表示 +1.5%'),high:price,low:price,volume:finite.nonnegative(),window:z.enum(['24h','sample']).optional()}).strict(),
+  ticker:z.object({price,change:finite.describe('涨跌百分数，例如 1.5 表示 +1.5%'),high:price,low:price,volume:finite.nonnegative(),window:z.enum(['24h','sample']).optional(),observedAtMs:finite.int().positive().optional()}).strict(),
   orderbook:z.object({bids:z.array(z.tuple([price,finite.nonnegative()])),asks:z.array(z.tuple([price,finite.nonnegative()]))}).strict().optional().describe('可选现货订单簿；每行 [市场原报价币价格,基础币数量]；缺失不会以空白值冒充'),
   indicators:z.object({...indicatorValues,series:z.record(z.string(),z.array(z.object({time:unix,value:finite}).strict()))}).strict(),
   market:savedMarketMetadataSchema.shape.market,

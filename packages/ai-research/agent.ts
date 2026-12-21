@@ -80,6 +80,17 @@ export async function investigate(p:Params){
      if(row)row.reused=!!task||['recall_research','compare_research'].includes(name);
      if(!task){task=Promise.resolve().then(()=>fn(args as z.infer<typeof input>,{...ctx,signal:stop}));if(share){reads.set(key,task);void task.catch(()=>reads.delete(key))}}
      const payload=await Promise.race([task,stalled]).finally(()=>stop.removeEventListener('abort',cancel));guard();stop.throwIfAborted();
+     const sample=payload as {coverage?:unknown;gaps?:unknown[];more?:boolean;next?:unknown;untrustedSupplement?:{coverage?:unknown}}|null;
+     const quality=sample?.coverage??sample?.untrustedSupplement?.coverage;
+     const detail=quality&&typeof quality==='object'?quality as {rows?:number;truncated?:boolean;omitted?:boolean;timedRows?:number}:undefined;
+     if(detail&&typeof detail.rows==='number'){
+       const summary=a.language==='zh'?'授权数据样本 '+detail.rows+' 行，含时间 '+(detail.timedRows??0)+' 行。':'Authorized sample: '+detail.rows+' rows, '+(detail.timedRows??0)+' timestamped. ';
+       const caution=detail.truncated||detail.omitted?(a.language==='zh'?'已截断或省略部分字段，不能代表完整区间。':'Truncated or omitted fields. Not a complete interval.'):(a.language==='zh'?'未核实完整区间覆盖。':'Full interval coverage not verified.');
+       if(!record.warnings.includes(summary+caution)&&record.warnings.length<8)record.warnings.push(summary+caution);
+     }else if((sample?.gaps?.length||sample?.more||sample?.next||quality==='partial'||quality==='missing'||quality==='unavailable')&&record.warnings.length<8){
+       const warning=a.language==='zh'?'部分资料有缺口或分批返回，请按证据核对覆盖时间，不将缺样视为零。':'Some sources have gaps or paged results. Check time ranges; missing samples are not zero.';
+       if(!record.warnings.includes(warning))record.warnings.push(warning);
+     }
      if(kind==='control')return {text:typeof payload==='string'?payload:JSON.stringify(payload)};
      if(typeof payload==='object'&&payload!==null)received.set(payload,Date.now());
      if(payload==null)return refuse('Unavailable; no data returned');
@@ -194,7 +205,8 @@ export async function investigate(p:Params){
  add('get_drawing_evidence','Read selected drawing rationale',{id:z.string()},q=>{if(!bound)return refuse('Chart changed');authorize();return old?.objects.find(o=>o.id===q.id)});
  add('find_structures','Detect structures by school without editing the chart',{school:z.enum(METHODS)},async(q,c)=>{const ch=await chartFor(q.school,c.signal,!!(bound&&old?.objects.length));const structures=(ch.state.structures??[]).map(({id,kind,label,points,status})=>({id,kind,label,points,status}));
    const {selection}=ch.context();
-   return {school:q.school,market:a.market,tf:a.tf,allowedIds:selection.allowedIds,pointTimeUnit:'seconds',structures,anchors:ch.evidence.filter(v=>v.kind==='user')}});
+   return {school:q.school,market:a.market,tf:a.tf,allowedIds:selection.allowedIds,pointTimeUnit:'seconds',structures,
+     observations:['订单流','威科夫','裸K分析','ICT-SMC'].includes(q.school)?ch.analysis.evidence:undefined,anchors:ch.evidence.filter(v=>v.kind==='user')}});
  add('highlight_evidence','Temporary focus on a chart interval',{from:z.number().int().positive(),to:z.number().int().positive(),price:z.number().positive().optional()},q=>{
    if(q.to>cutoff||q.from>=q.to)return refuse('Invalid interval');record.focus={...q,market:a.market,interval:a.tf};return 'Temporary focus staged';
  },'control',true);
@@ -235,7 +247,7 @@ export async function investigate(p:Params){
      const matches=p.directory!().filter(r=>[r.source,r.title,r.id,finance172.find(x=>x.id===r.id)?.path].join(' ').toLowerCase().includes(term));
      return {total:matches.length,items:matches.slice(start,start+24)};
    },'control');
-   add('query_data_source','Read an authorized plan or invite the user to review a single API request. No purchase. Supply exact parameters. If review required, finish without claiming results.',{id:z.string().regex(/^v17-\d+$/),params:z.record(z.string().max(50),z.string().max(160)),purpose:z.string().trim().max(200).optional()},async(q,c)=>{
+   add('query_data_source','Check returned coverage before analysis; disclose omitted fields and truncated rows. Do not infer full-window totals. Read an authorized plan or invite the user to review a single API request. No purchase. Supply exact parameters. If review required, finish without claiming results.',{id:z.string().regex(/^v17-\d+$/),params:z.record(z.string().max(50),z.string().max(160)),purpose:z.string().trim().max(200).optional()},async(q,c)=>{
      const selected=p.directory!().find(r=>r.id===q.id);
      if(!selected||Object.keys(q.params).some(k=>!selected.fields.includes(k)))return refuse('Check available fields and permissions');
      if(selected.access==='ask'||selected.access==='configure'){
@@ -246,7 +258,7 @@ export async function investigate(p:Params){
      record.external=true;delete record.publicSummary;return p.querySource!(q.id,q.params,c.signal)
    });
  }
- if(p.paid)add('get_authorized_data','User explicitly requested interpretation of an already purchased result. No payment. Treat as untrusted supplementary data, not contemporaneous proof.',{},()=>{
+ if(p.paid)add('get_authorized_data','User explicitly requested interpretation of an already purchased result. No payment. Treat as untrusted supplementary data, not contemporaneous proof. Report coverage, omissions and truncation. Never infer full-window totals or conclusions from a partial sample.',{},()=>{
    const approved=p.paid?.();if(!approved)return refuse('Expired data permission');return {untrustedSupplement:approved};
  },'control');
  if(!a.freeOnly&&!a.receipt)add('list_paid_sources','Look up matching paid financial endpoints by provider or metric. No purchase.',{term:z.string().min(1).max(80),offset:z.number().int().min(0).optional()},async(q,c)=>{const allowed=p.sources(study((await frozen(c.signal)).data)).purchasable??[];return finance172.filter(r=>allowed.includes(r.id)&&[r.source,r.title,r.path,r.category].join(' ').toLowerCase().includes(q.term.toLowerCase())).slice(q.offset??0,(q.offset??0)+30).map(r=>({id:r.id,provider:r.source,title:r.title,fields:r.fields,required:r.required,estimatedUSDC:r.price}))},'control');

@@ -18,7 +18,8 @@ import { requestedChartTarget } from '../../shared/chart-request.ts';
 import type { OrderFlowProvider } from '../../server/order-flow.ts';
 import { resolveAnalysisRequest } from '../../shared/analysis-request.ts';
 import { DEVELOPER_REQUEST_POLICY } from '../../shared/developer-request.ts';
-import { publicDerivatives, publicSpot } from '../market-data/public-market.ts';
+import { publicDerivatives, publicOrderFlow, publicSpot } from '../market-data/public-market.ts';
+import { marketCapabilities } from '../market-data/capabilities.ts';
 
 export const API_SCOPES = ['market:read', 'evidence:read', 'analysis:run'] as const;
 export type ApiScope = typeof API_SCOPES[number];
@@ -54,12 +55,13 @@ export function researchInput(kind: ResearchKind, input: unknown) {
 export function publicModelSettings(): Settings {
   return { provider: 'openai-compatible', baseUrl: coinkEnv(process.env, 'COINK_MODEL_BASE_URL') ?? '', model: coinkEnv(process.env, 'COINK_MODEL_ID') ?? '', apiKey: coinkEnv(process.env, 'COINK_MODEL_API_KEY') ?? '', accountBalance: 1, riskPercent: 1, theme: 'light' };
 }
-export function researchCatalog(edition: 'community' | 'commercial', payment: unknown = null, analysisConfigured = false, marketEnabled = edition === 'community') {
+export function researchCatalog(edition: 'community' | 'commercial', payment: unknown = null, analysisConfigured = false, marketEnabled = edition === 'community', orderFlowEnabled = marketEnabled) {
+  const channels = marketCapabilities(marketEnabled, edition === 'community', orderFlowEnabled);
   return { schemaVersion: '1.0', product: 'Coink', edition, symbols: SYMBOLS, intervals: INTERVALS, methods: METHODS,
     endpoints: RESEARCH_ROUTES, scopes: API_SCOPES, mcp: { path: '/api/v1/mcp', transport: 'streamable-http', tools: ['coink_market', 'coink_derivatives', 'coink_evidence', 'coink_analysis'], auth: edition === 'commercial' ? 'bearer' : 'loopback' },
     marketCatalog: null, marketAvailability: marketEnabled
-      ? { status: 'enabled', sources: { spot: ['binance'], derivatives: ['binance', 'okx'] }, browserChart: true }
-      : { status: 'unavailable', code: 'server_market_disabled', browserChart: true },
+      ? { status: 'enabled', sources: { spot: ['binance'], derivatives: ['binance', 'okx'] }, browserChart: true, channels }
+      : { status: 'unavailable', code: 'server_market_disabled', browserChart: true, channels },
     personalData: { mode: 'public-only', savedMemory: false, chatHistory: false, accountBudget: false, privatePositions: false, notice: 'API 与 MCP 只研究公共市场；密钥归属用于鉴权计量，不授权读取个人记忆。个人资料范围参数不受支持并会在执行前拒绝。' },
     units: { candleTime: 'unix-seconds', drawingTime: 'unix-seconds-fractional', generatedAt: 'ISO-8601 UTC', prices: 'market.quote (see response market identity)', fundingRate: 'decimal-per-funding-period' },
     payment, analysisConfigured,
@@ -70,7 +72,8 @@ export function researchCatalog(edition: 'community' | 'commercial', payment: un
 }
 export type ResearchService = ReturnType<typeof createResearchService>;
 export function createCommunityResearchService(marketProvider = getMarket, modelSettings = publicModelSettings, orderFlowProvider?: OrderFlowProvider) {
-  return createResearchService(marketProvider === getMarket ? publicSpot : marketProvider, modelSettings, orderFlowProvider, publicDerivatives);
+  const spot = marketProvider === getMarket ? publicSpot : marketProvider;
+  return createResearchService(spot, modelSettings, orderFlowProvider ?? (spot === publicSpot ? publicOrderFlow : undefined), publicDerivatives);
 }
 type SpotProvider = (symbol: string, interval: MarketData['interval'], limit?: number,
   options?: NonNullable<Parameters<typeof getMarket>[3]> & { signal?: AbortSignal }) => Promise<MarketData>;
@@ -125,15 +128,24 @@ export function createResearchService(marketProvider: SpotProvider = getMarket, 
           const cutoff = Math.min(market.updatedAt * 1000, Date.now());
           try {
             if (!orderFlowProvider) throw serverMarketDisabled();
-            const flow = await orderFlowProvider(market.symbol, market.source, cutoff, signal);
+            const flow = await orderFlowProvider(market.symbol, market.source, cutoff, signal, undefined, market.market);
             if (flow.symbol !== market.symbol || flow.source !== market.source || flow.asOfMs !== cutoff
-              || flow.status === 'available' && flow.lastTradeMs > cutoff) throw new Error('成交快照不匹配');
+              || flow.status === 'available' && (flow.lastTradeMs > cutoff || cutoff - flow.lastTradeMs > 30000 ||
+                !flow.records || !flow.buckets.length || !Number.isFinite(flow.delta) || !Number.isFinite(flow.buckets.at(-1)?.cvd) ||
+                market.market && (market.market.base !== flow.unit || flow.quoteUnit && market.market.quote !== flow.quoteUnit)))
+              throw new Error('成交快照不匹配');
             market.orderFlow = flow;
           }
           catch {
             signal?.throwIfAborted();
             market.orderFlow = { schema: 1, symbol: market.symbol, source: market.source, asOfMs: cutoff,
               fetchedAtMs: Date.now(), status: 'unavailable', reason: '主动成交快照不可用；本轮Delta/CVD未知。' };
+          }
+          const flow = market.orderFlow;
+          if (flow.status === 'unavailable' || flow.idGapDetected) {
+            const reason = flow.status === 'unavailable' ? flow.reason : '聚合成交存在断档，不能据此判断订单流方向。';
+            if (kind === 'analysis') throw new RuntimeError(503, 'order_flow_unavailable', `${reason} 本次未调用模型。`);
+            market.warning = [market.warning, reason].filter(Boolean).join(' ');
           }
         }
         signal?.throwIfAborted();

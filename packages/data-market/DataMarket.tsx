@@ -3,7 +3,8 @@ import pairs from '../../shared/peers172.json';
 import { Placeholder } from '../../src/ui/Loading';
 import { direct, providers, quoteTarget, type DataOffer, type DataResult } from '../../shared/providers17';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { OrderDetails,type Order } from './OrderDetails';
+import { SavedPurchases,savePurchase } from './SavedPurchases';
+import { OrderDetails,Sample,StorageNote,type Order } from './OrderDetails';
 import { api,ApiError } from '../../src/api';
 import { useLanguage, useText } from '../../src/language';
 import { getScopedItem, setScopedItem, isGuestWorkspace } from '../../src/storage';
@@ -102,6 +103,7 @@ type State171 = {
   paid?: string;
   previous?: boolean;
   unknown?: boolean;
+  orderId?:string;
   more?: boolean;
   details?: boolean;
 };
@@ -199,16 +201,17 @@ const keySites: Record<string, string> = {
   SiftingIO: 'https://sifting.io',
 };
 const sortOrder = { ready: 0, quote: 1, key: 2, paused: 3, pending: 4 };
-type Config = { storageError?:boolean; last?:string; aiCount:number; consent: boolean; source: string; personal: boolean; platform: boolean; writable: boolean };
+type Config = { storageError?:boolean; last?:string; lastAt?:number; aiCount:number; consent: boolean; source: string; personal: boolean; platform: boolean; writable: boolean };
 type Account = {
   admin: boolean;
   allowed: boolean;
   orders: Order[];
+  more:boolean; page:number; unresolved:number;
   queries?: { route: string; at: number; status: string; params?:string }[];
 };
 type Saved = Record<string, Params>;
 const post = (path: string, body: unknown) => api(path, { method: 'POST', body: JSON.stringify(body) });
-function Result({ value, save }: { value: unknown; save: boolean }) {
+function Result({ value, save, entry }: { value: unknown; save: boolean; entry?:Receipt }) {
   const t = useText(),
     [mode, setMode] = useState(0),
     [status, setStatus] = useState('');
@@ -230,6 +233,7 @@ function Result({ value, save }: { value: unknown; save: boolean }) {
     hi = Math.max(...series);
   return (
     <div className="dm-result">
+      {Array.isArray(v)&&!v.length&&<p role="status">{t('查询完成，供应商返回 0 条记录。','Query complete. Provider returned zero records.')}</p>}
       <div className="dm-inline">
         {[t('表格', 'Table'), t('高级 · JSON', 'Advanced · JSON'), t('曲线', 'Chart')].map((name, i) => (
           <button
@@ -256,10 +260,11 @@ function Result({ value, save }: { value: unknown; save: boolean }) {
             <button
               onClick={() => {
                 try {
-                  setScopedItem('coink:last-purchase', JSON.stringify({ expires: Date.now() + 86400000, value }));
+                  if(!entry)return;
+                  savePurchase(entry.result.id,{value,route:entry.row.id,title:entry.row.title,params:entry.state.submitted});
                   setStatus(t('已保存 24 小时', 'Saved for 24 hours'));
                 } catch {
-                  setStatus(t('本地空间不足', 'Storage full'));
+                  setStatus(t('空间不足，请下载 JSON，或清理我的查询中的本机副本', 'Download JSON or remove saved copies in History'));
                 }
               }}
             >
@@ -552,6 +557,7 @@ export default function DataMarket({
         patch(id, { result: await post('/data-market/query', payload), submitted: params, previous: false });
     } catch (e) {
       patch(id, {
+        orderId:e instanceof ApiError&&typeof e.data?.orderId==='string'?e.data.orderId:submitted?quote?.id:undefined,
         unknown: submitted && !(e instanceof ApiError && [400,403,409].includes(e.status)) || e instanceof ApiError && e.data?.code==='existing_order',
         message: e instanceof ApiError && (e.status<500||e.data?.code==='paid_no_data') ? e.message : submitted
           ? t('付款待核对，请先查看我的查询', 'Check payment history before retrying')
@@ -576,16 +582,39 @@ export default function DataMarket({
       wait(false);
     }
   };
-  const refresh = async () => {
-    const [list, config, acct] = await Promise.all([
-      api('/data-market/catalog'),
-      api('/data-market/providers'),
-      api('/data-market/history'),
-    ]);
-    load(list.routes);
-    configure(config.credentials);
-    access(acct);
+  type Part='catalog'|'providers'|'history';
+  const [errors,report]=useState<Partial<Record<Part,boolean>>>({});
+  const [pending,setPending]=useState<Partial<Record<Part,boolean>>>({});
+  const loads=useRef<Record<Part,number>>({catalog:0,providers:0,history:0});
+  const filters=useRef(new URLSearchParams());
+  const [searchKey,changeKey]=useState(0);
+  const request=async(part:Part)=>{
+    const version=++loads.current[part];
+    setPending(old=>({...old,[part]:true}));
+    try{
+      const data=await api('/data-market/'+part+(part==='history'?'?'+filters.current.toString():''));
+      if(loads.current[part]!==version)return;
+      if(part==='catalog')load(data.routes);
+      else if(part==='providers')configure(data.credentials);
+      else access(data);
+      report(old=>({...old,[part]:false}));
+    }catch{if(loads.current[part]===version)report(old=>({...old,[part]:true}))}
+    finally{if(loads.current[part]===version)setPending(old=>({...old,[part]:false}))}
   };
+  const refresh=async()=>{await Promise.all([request('catalog'),request('providers'),request('history')])};
+  function historyPage(id?:string){
+    filters.current=new URLSearchParams(id?{orderId:id}:{});
+    changeKey(n=>n+1);showResults(false);page('orders');void request('history');
+  }
+  useEffect(()=>{
+    const review=(event:Event)=>{
+      const id=(event as CustomEvent).detail;
+      if(typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id))historyPage(id);
+    };
+    window.addEventListener('coink:review-order',review);
+    return ()=>window.removeEventListener('coink:review-order',review);
+  },[]);
+  function turn(n:number){filters.current.set('page',String(n));void request('history')}
   function open() {
     page('');
     note('');
@@ -604,7 +633,7 @@ export default function DataMarket({
     find('');
   }
   useEffect(() => {
-    void run(refresh);
+    void refresh();
   }, []);
   useEffect(() => {
     find(search);
@@ -683,7 +712,7 @@ export default function DataMarket({
     const nav=marketNav.current, item=nav?.querySelector<HTMLElement>('button[aria-pressed=true]');
     if(nav && item && nav.scrollWidth>nav.clientWidth) nav.scrollLeft=item.offsetLeft-(nav.clientWidth-item.offsetWidth)/2;
   },[view,compare]);
-  const stateName=(v:string)=>({pending:t('等待确认','Pending'),confirmed:t('已确认','Confirmed'),paid_no_data:t('已支付，等待数据','Paid · awaiting data'),failed:t('失败','Failed'),ok:t('成功','Success'),success:t('成功','Success'),rejected:t('已拒绝','Rejected'),expired:t('已过期','Expired')} as Record<string,string>)[v]??v;
+  const stateName=(v:string)=>({received:t('已确认补发','Received'),refund_reported:t('用户已确认退款','Refund acknowledged'),pending:t('等待确认','Pending'),confirmed:t('已确认','Confirmed'),paid_no_data:t('已支付，等待数据','Paid · awaiting data'),failed:t('失败','Failed'),ok:t('成功','Success'),success:t('成功','Success'),rejected:t('已拒绝','Rejected'),expired:t('已过期','Expired')} as Record<string,string>)[v]??v;
   const filterKey = JSON.stringify([q, provider, group, type, method, max, only, pageSize, order]);
   useEffect(() => {
     go(0);
@@ -829,11 +858,13 @@ export default function DataMarket({
           </button>
           {result.readable && row.ai && <InterpretReceipt result={result} open={onAnalyze} />}
         </div>
-        <Result key={result.id} value={result.json} save={row.save} />
+        {result.storage&&<StorageNote {...result.storage}/>}
+        <Sample value={result.coverage}/>
+        <Result key={result.id} value={result.json} save={row.save} entry={entry} />
       </section>
     );
   }
-  const past = local<{ expires: number; value: unknown } | null>('coink:last-purchase', null);
+
   function bookmark(a: DataOffer, params: Params) {
     const next = { ...saved };
     if (next[a.id]) delete next[a.id];
@@ -851,7 +882,7 @@ export default function DataMarket({
         <MarketActions connected={connected} showWallet={showWallet} session={session} verify={verify}/>
         {[
           ['', t('目录', 'Catalog')],
-          ['orders', t('我的查询', 'History')],
+          ['orders', t('我的查询', 'History')+(account?.unresolved?' · '+t('待处理 ','Open ')+account.unresolved:'')],
           ['keys', t('数据源设置', 'Data sources')],
           ['requests', t('我的申请', 'My requests')],
           ['help', t('反馈', 'Support')],
@@ -864,8 +895,8 @@ export default function DataMarket({
               showResults(false);
               page(id);
               note('');
-              if (id === 'orders') void run(async () => access(await api('/data-market/history')));
-              if (id === 'keys') void run(async () => configure((await api('/data-market/providers')).credentials));
+              if (id === 'orders') historyPage();
+              if (id === 'keys') void request('providers');
             }}
           >
             {
@@ -909,7 +940,10 @@ export default function DataMarket({
           {message} {!catalog.length && <button onClick={() => void run(refresh)}>{t('重试', 'Retry')}</button>}
         </div>
       )}
-      {busy && !catalog.length && <Placeholder />}
+      {(['catalog','providers','history'] as const).map((part,i)=>errors[part]&&<div role="alert" key={part}>
+        {[t('目录','Catalog'),t('数据源','Sources'),t('历史记录','History')][i]} · {t('更新失败，已有内容可能过期','Update failed. Existing content may be stale.')}
+        <button disabled={pending[part]} onClick={()=>void request(part)}>{t('重试','Retry')}</button></div>)}
+      {pending.catalog && !catalog.length && !view && <Placeholder />}
       {view === 'requests' || view === 'apply' ? (
         <Requests
           key={view}
@@ -924,6 +958,16 @@ export default function DataMarket({
         <Feedback admin={!!account?.admin} close={() => open()} />
       ) : view === 'keys' ? (
         <article className="desk-keys">
+          <h2>{t('数据源状态','Data availability')}</h2>
+          <small>{t('根据当前授权和目录显示，不代表供应商实时在线。','Based on permissions and catalog, not live connectivity.')}</small>
+          <div className="market-sources">{providers.map(name=>{
+            const rows=catalog.filter(v=>v.source===name), recent=cfg.find(x=>x.source===name);
+            return <button key={name} disabled={!rows.length} onClick={()=>{reset();open();setProvider(name)}}>
+              <strong>{name}</strong>{recent?.lastAt&&<small>{new Date(recent.lastAt).toLocaleString()} · {recent.last==='ok'?t('上次成功','Last call OK'):t('上次异常','Last call failed')}</small>}{!rows.length?t('目录不可用','No catalog'):Object.entries({ready:t('套餐可用','Plan'),quote:t('按次报价','Per call'),key:t('需密钥','Needs key'),paused:t('已暂停','Paused'),pending:t('暂不可用','Unavailable')}).map(([k,label])=>{
+                const count=rows.filter(r=>r.status===k).length;
+                return count?<span key={k}>{label} {count}</span>:null;
+              })}</button>
+          })}</div>
           <h2>{t('数据源密钥', 'My assets · Data keys')}</h2>
           <p>
             {__COINK_BUILD_EDITION__==='community'?t('密钥在本机加密保存。打开 AI 使用前，请确认套餐允许模型处理；关闭后仍可逐次确认查询。','Keys are stored locally. Enable automatic queries only if your plan permits AI processing. Otherwise review each request.'):t(
@@ -1012,6 +1056,32 @@ export default function DataMarket({
       ) : view === 'orders' ? (
         <article className="desk-history">
           <h2>{t('我的查询', 'My history')}</h2>
+          <form className="market-actions" key={searchKey} onSubmit={e=>{
+            e.preventDefault();const values=new FormData(e.currentTarget),next=new URLSearchParams();
+            for(const k of ['orderId','state','from','to']){
+              const v=String(values.get(k)??'').trim();if(!v)continue;
+              if(k==='from'||k==='to'){
+                const date=new Date(v+'T00:00:00');if(k==='to')date.setDate(date.getDate()+1);
+                next.set(k,String(date.getTime()));
+              }else next.set(k,v);
+            }
+            filters.current=next;void request('history');
+          }}>
+            <input name="orderId" defaultValue={filters.current.get('orderId')||''} placeholder={t('完整订单编号','Full order ID')} pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"/>
+            <select aria-label={t('订单状态','Order state')} name="state"><option value="">{t('全部记录','All records')}</option>
+              {['pending','paid_no_data','confirmed','expired','failed','received','refund_reported'].map(k=><option key={k} value={k}>{stateName(k)}</option>)}
+            </select>
+            <label>{t('从','From')} <input type="date" name="from"/></label><label>{t('至','To')} <input type="date" name="to"/></label>
+            <button disabled={pending.history}>{t('查询','Search')}</button><button type="button" onClick={()=>historyPage()}>{t('全部','Reset')}</button>
+          </form>
+          {pending.history&&<small role="status">{t('正在更新…','Updating…')}</small>}
+          {Object.entries(states).map(([id,state])=>state.quote&&state.quote.expires>Date.now()&&<button key={id} onClick={()=>{reset();open();showRow(id)}}>{t('待签名 · ','Awaiting signature · ')}{catalog.find(r=>r.id===id)?.title||id}</button>)}
+          {account?.orders.map(o=><OrderDetails key={o.id} order={o} focus={filters.current.get('orderId')===o.id} route={catalog.find(a=>a.id===o.route)} label={stateName(o.state)}
+            render={value=><Result value={value} save={false}/>}
+            refresh={async state=>{
+              if(o.route&&['confirmed','expired','received','refund_reported'].includes(state))patch(o.route,{unknown:false,message:''});
+              await request('history');
+            }}/>) }
           {account?.queries?.map((o, i) => (
             <p key={i}>
               <time>{new Date(o.at).toLocaleString()}</time> ·{' '}
@@ -1030,14 +1100,9 @@ export default function DataMarket({
               {o.params&&<small style={{overflowWrap:"anywhere"}}>{o.params}</small>}
             </p>
           ))}
-          {account?.orders.map(o=><OrderDetails key={o.id} order={o} route={catalog.find(a=>a.id===o.route)} label={stateName(o.state)}
-            render={value=><Result value={value} save={false}/>}
-            refresh={async state=>{
-              if(o.route&&['confirmed','expired'].includes(state))patch(o.route,{unknown:false,message:''});
-              access(await api('/data-market/history'));
-            }}/>)}
-          {!account?.orders.length && !account?.queries?.length && <div className="desk-empty"><History size={24}/>{t('还没有查询记录','No queries yet')}<button onClick={open}>{t('浏览目录','Browse catalog')}</button></div>}
-          {past && past.expires > Date.now() && <Result value={past.value} save={false} />}
+          {account&&!pending.history&&!errors.history&&!account.orders.length&&!account.queries?.length&&<div className="desk-empty">{filters.current.has('orderId')?t('未找到原单，请核对编号或稍后刷新。付款未知时请勿重新签名。','Order not found. Refresh later. Do not sign again while payment is unknown.'):t('没有匹配的记录','No matching history')}</div>}
+          {account&&(account.page>1||account.more)&&<div className="market-actions"><button disabled={pending.history||account.page<=1} onClick={()=>turn(account.page-1)}>{t('上一页','Previous')}</button>{account.page}<button disabled={pending.history||!account.more} onClick={()=>turn(account.page+1)}>{t('下一页','Next')}</button></div>}
+          <SavedPurchases catalog={catalog} render={value=><Result value={value} save={false}/>}/>
         </article>
       ) : compare && pair.length ? (
         <div className="compare2">
@@ -1688,7 +1753,7 @@ export default function DataMarket({
                           : 'button'
                       }
                       onClick={() => {
-                        if (unknown) {page('orders');patch(id,{unknown:false});void run(refresh);}
+                        if (unknown) {historyPage(get(id).orderId);patch(id,{unknown:false});}
                         else if (status === 'quote' && !connected) showWallet();
                         else if (status === 'key') page('keys');
                       }}

@@ -7,7 +7,7 @@ import { DEVELOPER_REQUEST_POLICY } from '../../shared/developer-request.ts';
 /** Generated from the same supported markets and route list as the running service. */
 export function researchOpenApi(edition: 'community' | 'commercial', paymentsEnabled = false, marketEnabled = edition === 'community') {
   const common = { symbol:{type:'string',minLength:3,maxLength:41,default:'BTCUSDT',examples:[...SYMBOLS,'ETH/BTC'],description:'现货交易对名称；支持紧凑格式和 BASE/QUOTE。'},interval:{type:'string',enum:INTERVALS,default:'1h'},limit:{type:'integer',minimum:60,maximum:500,default:300} };
-  const method = { type:'string',enum:METHODS,default:'道氏理论' };
+  const method = { type:'string',enum:METHODS,default:'道氏理论',description:'选择订单流时使用同一 Binance 现货快照时刻之前的最多 1000 条聚合成交。Delta 为样本买减卖，CVD 从样本起点累计。' };
   const paths:Record<string,unknown>={};
   for (const route of RESEARCH_ROUTES) {
     const properties=route.kind==='derivatives'?{symbol:{type:'string',default:'BTCUSDT',description:'USDT 永续，如 ETHUSDT 或 ETH/USDT。'}}:route.kind==='evidence'||route.kind==='analysis'?{...common,method}:common;
@@ -38,6 +38,8 @@ export function researchOpenApi(edition: 'community' | 'commercial', paymentsEna
     if(route.method==='GET') operation.parameters=Object.entries(properties).map(([name,schema])=>({name,in:'query',required:false,schema}));
     else operation.requestBody={required:true,content:{'application/json':{schema:{type:'object',additionalProperties:false,properties:{...properties,message:{type:'string',maxLength:8000,default:'分析当前市场结构并画出有依据的关键位',description:'提问明确要求的交易对和周期必须与 symbol、interval 一致；冲突返回 400 research_target_mismatch，未读取行情或运行模型。'}}}}}};
     paths[route.path]={[route.method.toLowerCase()]:operation};
+    if (marketEnabled && route.kind === 'evidence') operation.description += ' 订单流见 data.analysis.orderFlow。主动成交缺失时查看 warnings 和 status，未知值不等于零。';
+    if (marketEnabled && route.kind === 'analysis') responses['503'].description += ' 订单流缺少有效主动成交、滞后逾 30 秒或样本断档，返回 order_flow_unavailable，未调用模型。';
     if(route.kind==='analysis'){
       const schema=((operation.requestBody as any).content['application/json'].schema);
       schema.properties.requestId={type:'string',format:'uuid',description:edition==='commercial'?'必填，同账户跨 REST/MCP 共用。相同编号和正文取回原结果，不重复执行；冲突409，结果删除或过期410。':'可选，仅关联返回结果编号；社区版不提供网站版的持久幂等契约。'};
@@ -54,7 +56,20 @@ export function researchOpenApi(edition: 'community' | 'commercial', paymentsEna
     get:{operationId:'coink_analysis_request',summary:'查询原分析状态与已保存结果',description:'需要 analysis:run 权限和同一账户的有效密钥。成功结果包含 result；其余状态不会执行分析。',security:[{BearerAuth:[]}],responses:{'200':{description:'running/completed/rejected/failed/uncertain/deleted/expired；completed另含原result'},'401':{description:'密钥失效'},'403':{description:'权限不足'},'404':{description:'非本账户请求或超出记录期限'},'429':{description:'查询频率超限'}}},
     delete:{operationId:'coink_delete_analysis_result',summary:'删除结果并保留编号记录',description:'需要 analysis:run；处理中409。删除不会取消任务、退还额度或允许同编号重跑。',security:[{BearerAuth:[]}],responses:{'200':{description:'deleted及receiptExpiresAt'},'401':{description:'密钥失效'},'403':{description:'权限不足'},'404':{description:'请求不存在'},'409':{description:'仍在处理'},'429':{description:'查询频率超限'}}},
   };
-  paths['/api/v1/catalog']={get:{operationId:'coink_catalog',summary:'支持的市场、方法、额度与当前支付配置',security:[],responses:{'200':{description:'能力目录'}}}};
+  const channels = { type: 'object', properties: Object.fromEntries([
+    'browserChart','legacyMarket','agentSpot','agentDerivatives','agentOrderFlow','historyRecorder','hostedHistory',
+  ].map(name => [name, {type:'object', properties: {
+    status:{type:'string',enum:['enabled','disabled','optional']}, mode:{type:'string'},
+    observation:{type:'string',enum:['not-probed','not-applicable','stale','available','partial','unavailable']},
+    observedAt:{type:['string','null'],format:'date-time'},
+  }}])) };
+  paths['/api/v1/catalog']={get:{operationId:'coink_catalog',summary:'支持的市场、方法、额度与当前支付配置',security:[],responses:{'200':{
+    description:'marketAvailability.channels 与 /api/health 的 capabilities 对应。enabled 仅代表适配器可用，不表示上游已连接。',
+    content:{'application/json':{schema:{type:'object',properties:{marketAvailability:{type:'object',properties:{channels}}}}}},
+  }}}};
+  paths['/api/health']={get:{operationId:'coink_health',summary:'工作区与分渠道能力，不主动请求上游',
+    description:'旧 layers.market 只对应停用的 /api/market 等旧路由。实时主图由浏览器直连；外部研究使用 /api/v1。observation 仅反映当前服务实例近期请求，超过 90 秒标记 stale。',
+    responses:{'200':{description:'本地可用性和最近观测',content:{'application/json':{schema:{type:'object',properties:{capabilities:channels}}}}}}}};
   return {openapi:'3.1.0',info:{title:'Coink Research API',version:'1.0.0',description:edition==='community'?'仅供本机访问。公开行情与规则证据无需模型，分析使用本机配置的模型服务。':marketEnabled?'公开市场行情、合约、证据与授权分析。分析须使用独立请求编号；断线后按原编号查询。':'旧版研究接口。新分析使用工作台图表提交的快照，已有网站版请求与结果仍可查询。'},servers:[{url:'/'}],paths,
     'x-coink-billing':{newPaymentsEnabled:false,creditsCharged:false},
     'x-coink-analysis-requests':edition==='commercial'?DEVELOPER_REQUEST_POLICY:null,

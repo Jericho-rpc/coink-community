@@ -279,7 +279,6 @@ export function unsupportedDrawingRequests(message: string, method: string): str
   if (method === '威科夫') return unsupportedWyckoffRequests(message);
   if (method === 'ICT-SMC') {
     const text=positiveRequests(message),unsupported:string[]=[];
-    if(/kill\s*zone|交易时段|纽约(?:开盘|时段)|伦敦(?:开盘|时段)|亚洲(?:盘|时段)|session/i.test(text))unsupported.push('交易时段与Kill Zone条件');
     if(/breaker|mitigation\s*block|缓解块|破坏块|均衡高低点|equal\s*(?:high|low)|\b(?:eqh|eql|ote)\b|最优入场/i.test(text))unsupported.push('其他ICT专属结构');
     return unsupported;
   }
@@ -290,6 +289,16 @@ export function unsupportedDrawingRequests(message: string, method: string): str
   if (method === '江恩理论' && /时间转折|转折预测|\b(?:predict|forecast)\b[^，,。；;\n]*\bturn/i.test(positiveRequests(message))) return ['未来时间转折预测'];
   return [];
 }
+function sessionLabels(text:string) {
+  const labels:string[]=[];
+  if(/纽约(?:盘|开盘|时段|\s*Kill)|new york/i.test(text))labels.push('纽约 Kill Zone');
+  if(/伦敦(?:盘|开盘|时段|\s*Kill)|london/i.test(text))labels.push('伦敦 Kill Zone');
+  if(/亚洲(?:盘|时段|\s*Kill)|asian/i.test(text))labels.push('亚洲 Kill Zone');
+  if(!labels.length && /kill\s*zone|交易时段|session/i.test(text))labels.push('Kill Zone');
+  if(/(?:前日|昨[日天])(?:的)?(?:高|低高)|\bpdh\b|previous day high/i.test(text))labels.push('前日高');
+  if(/(?:前日|昨[日天])(?:的)?(?:低|高低)|\bpdl\b|previous day low/i.test(text))labels.push('前日低');
+  return labels;
+}
 function requestedSweepSides(message: string): ('up' | 'down')[] {
   const sides: ('up' | 'down')[] = [];
   if (/上扫|扫高|扫上沿|upper[ -]+sweep/i.test(message)) sides.push('up');
@@ -299,6 +308,15 @@ function requestedSweepSides(message: string): ('up' | 'down')[] {
 export function matchesSupportedDrawingRequest(item: (Pick<AiDrawing, 'category'> | Pick<ChartStructure, 'kind'>) & { label?: string; priceAction?: AiDrawing['priceAction']; smc?: AiDrawing['smc'] }, message: string, method: string) {
   if (method === '裸K分析') return matchesPriceActionRequest(item, message);
   const itemKind = 'kind' in item ? item.kind : item.category;
+  if(method==='ICT-SMC'&&itemKind==='method-pattern') {
+    const positive=positiveRequests(message),labels=sessionLabels(positive);
+    if(labels.length ? !labels.some(label=>item.label?.includes(label)) : requestedStructureKinds(message,method).length||unsupportedDrawingRequests(message,method).length)return false;
+    if(item.label?.startsWith('前日') && /扫取|扫回|sweep/i.test(positive) && !item.label.includes('扫取'))return false;
+    return !requestClauses(message).some(clause=>{
+      const match=clause.match(harmonicNegative);
+      return match&&sessionLabels(clause.slice(match.index!+match[0].length)).some(label=>item.label?.includes(label));
+    });
+  }
   if (method === 'ICT-SMC' && itemKind === 'liquidity-sweep') {
     const sides = requestedSweepSides(positiveRequests(message));
     if (sides.length === 1 && (!item.smc || !sides.includes(item.smc.side))) return false;
@@ -507,16 +525,21 @@ export function matchesChartPatternRequest(item: Pick<AiDrawing, 'category'> | P
 export function unsupportedWyckoffRequests(message: string) {
   const text = positiveRequests(message), names: string[] = [];
   for (const [name, pattern] of [
-    ['UTAD', /\butad\b/], ['PS / PSY', /\bpsy?\b|初步(?:支撑|支持|供应|供给)/],
+    ['PS / PSY', /\bpsy?\b|初步(?:支撑|支持|供应|供给)/],
     ['SC / BC', /\b(?:sc|bc)\b|(?:卖出|买入|抛售|购买)高潮/], ['AR', /\bar\b|自动(?:反弹|回落|回升|反应)/],
     ['ST', /\bst\b|二次测试|次级测试/], ['A–E阶段', /[a-e]\s*[-–至到]\s*[a-e]\s*阶段|(?:吸筹|派发)阶段|phase\s+[a-e]\b/],
     ['P&F目标', /p\s*&\s*f|点数图|点数目标/],
   ] as const) if (pattern.test(text.toLowerCase())) names.push(name);
   return names;
 }
-export function matchesWyckoffRequest(item: Pick<AiDrawing, 'category'> | Pick<ChartStructure, 'kind'>, message: string) {
+export function matchesWyckoffRequest(item: (Pick<AiDrawing, 'category'> | Pick<ChartStructure, 'kind'>) & {label?:string}, message: string) {
   const kind = 'kind' in item ? item.kind : item.category;
   if (!kind?.startsWith('wyckoff-')) return true;
+  if(kind==='wyckoff-upthrust') {
+    const positive=positiveRequests(message),utad=item.label?.startsWith('UTAD');
+    if(/\butad\b/i.test(positive)&&!utad&&!/upthrust|\but\b|上扫收回|上冲回落/i.test(positive))return false;
+    if(!utad)message=message.replace(/\butad\b/gi,'');
+  }
   const negative = harmonicNegative;
   return !requestClauses(message).some(clause => negative.test(clause) && requestedStructureKinds(clause.replace(negative, ''), '威科夫').includes(kind));
 }
@@ -753,6 +776,7 @@ export function requestedStructureKinds(message: string, method = '') {
   message = normalizeElliottWaveLists(positiveRequests(normalizeChanLevelLists(message)));
   const elliottRequestText = message;
   const kinds: import('./chart.ts').StructureKind[] = [];
+  if(method==='ICT-SMC'&&sessionLabels(message).length)kinds.push('method-pattern');
   // Consume the full diagonal name before ordinary triangle/profile parsing.
   message = message.replace(diagonalMentions, () => { kinds.push('elliott-diagonal'); return ''; });
   const multipleRequested = requestsMultipleZigzag(message);
@@ -789,7 +813,7 @@ export function requestedStructureKinds(message: string, method = '') {
   if (!wyckoff && !gann && /阻力|压力|resistance/i.test(message)) kinds.push('resistance');
   if (wyckoff && /区间|上下沿|上沿|下沿|支撑|阻力|压力|range|support|resistance/i.test(rangeRequest)) kinds.push('wyckoff-range');
   if (/spring|下扫收回|跌破弹回|弹簧/i.test(message)) kinds.push('wyckoff-spring');
-  if (/upthrust|\but\b|上扫收回|上冲回落/i.test(message)) kinds.push('wyckoff-upthrust');
+  if (/upthrust|\but(?:ad)?\b|上扫收回|上冲回落/i.test(message)) kinds.push('wyckoff-upthrust');
   if (wyckoff && /测试|\btest\b|retest/i.test(message) && !breakoutRetest && !/\bst\b|二次测试|次级测试/i.test(message)) kinds.push('wyckoff-test');
   if (wyckoff && /\bsos\b|强势信号|强势征兆|强势迹象|sign of strength/i.test(message)) kinds.push('wyckoff-sos');
   if (wyckoff && /\bsow\b|弱势信号|弱势征兆|弱势迹象|sign of weakness/i.test(message)) kinds.push('wyckoff-sow');

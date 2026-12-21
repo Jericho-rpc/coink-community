@@ -1,10 +1,13 @@
-import { wireKey, type Story, type WireFeed } from './wire';
+import { sameEquationStory, temporaryStoryKey, wireKey, type Story, type WireFeed } from './wire';
 import { getScopedItem, setScopedItem } from '../../src/storage';
 
 export const savedKey = 'news17.saved.v1';
 export type Saved = Record<string, { feed: WireFeed; story: Story }>;
 export type Marks = Record<string, number>;
-const validKey = (key: string) => wireKey.test(key) || /^push-[\w.-]{1,180}$/.test(key);
+type Library = {marks: Marks; saved: Saved};
+// Older feeds used the first 40 characters of the headline verbatim, including
+// spaces, newlines and non-ASCII characters. Preserve their snapshots on upgrade.
+const validKey = (key: string) => wireKey.test(key) || /^push-(?:[\w.-]{1,180}|\d{1,16}-[\s\S]{1,40})$/.test(key);
 
 export function loadLibrary() {
   const marks: Marks = {}, saved: Saved = {};
@@ -19,11 +22,33 @@ export function loadLibrary() {
         !Number.isFinite(new Date(s.time).getTime()) || typeof s.title !== 'string' || typeof s.source !== 'string' ||
         !Array.isArray(s.symbols) || !s.symbols.every(v => typeof v === 'string') ||
         ![s.summary,s.en,s.original,s.originalEn,s.summaryEn,s.url].every(v => v == null || typeof v === 'string')) continue;
-      saved[key] = item;
-      marks[key] = (marks[key] || 0) | 1;
+      const target = key.startsWith('push-') ? temporaryStoryKey(s) : key;
+      saved[target] = {...item, story:{...s,key:target}};
+      marks[target] = (marks[target] || 0) | (marks[key] || 0) | 1;
+      if (target !== key) delete marks[key];
     }
   } catch { /* Preserve readable flags when browser storage or a snapshot is unavailable. */ }
   return { marks, saved };
+}
+
+// Replace a saved live snapshot only when there is one unambiguous official
+// match. Many stories can arrive during a single second; time alone is not an ID.
+export function reconcileBookmarks(library: Library, stories: Story[]): Library {
+  const official = stories.filter(s => s.key.startsWith('eq-') && wireKey.test(s.key));
+  if (!official.length) return library;
+  let next = library;
+  for (const [key, item] of Object.entries(library.saved)) {
+    if (item.feed !== 'equation' || !key.startsWith('push-')) continue;
+    const matches = official.filter(s => sameEquationStory(item.story, s));
+    if (matches.length !== 1) continue;
+    const story = matches[0];
+    if (next === library) next = {marks:{...library.marks}, saved:{...library.saved}};
+    next.saved[story.key] = {feed:item.feed, story};
+    next.marks[story.key] = (next.marks[story.key] || 0) | (next.marks[key] || 0) | 1;
+    delete next.saved[key];
+    delete next.marks[key];
+  }
+  return next;
 }
 
 // Never evict a bookmark to make room for automatic read receipts.

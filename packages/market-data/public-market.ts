@@ -5,8 +5,10 @@ import { chartSnapshotValues } from '../../shared/chart-snapshot.ts';
 import { liveSnapshotIssue } from './market-time.ts';
 import { marketRequestMatches } from './market-symbol.ts';
 import { RuntimeError } from '../../server/runtime-error.ts';
+import { summarizeChartTrades, type OrderFlowProvider } from '../order-flow/order-flow.ts';
+import { observeMarket } from './capabilities.ts';
 
-// Only used by the local REST/MCP service. No exchange keys or configurable URLs.
+// Public REST/MCP research only. No exchange keys or configurable URLs.
 const spot = 'https://data-api.binance.vision/api/v3/';
 const futures = 'https://fapi.binance.com/fapi/v1/';
 const swaps = 'https://www.okx.com/api/v5/public/';
@@ -58,16 +60,56 @@ export async function publicSpot(symbol: string, interval: Interval, limit = 300
     const warnings = [];
     if (!depth) warnings.push('现货订单簿暂不可用。');
     if (candles.length < limit) warnings.push(`本次仅取得 ${candles.length} 根 K 线。`);
+    observeMarket('agentSpot', warnings.length ? 'partial' : 'available');
     return { symbol: id, market, source: 'binance', isDemo: false, interval, updatedAt, candles,
       indicators: values.indicators, ticker: { price: info.lastPrice, high: info.highPrice, low: info.lowPrice,
-        change: info.priceChangePercent, volume: info.volume, window: '24h' },
+        change: info.priceChangePercent, volume: info.volume, window: '24h', observedAtMs: info.closeTime },
       ...(depth && { orderbook: depth }), ...(warnings.length && { warning: warnings.join(' ') }) };
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof RuntimeError) throw error;
+    observeMarket('agentSpot', 'unavailable');
     throw new RuntimeError(503, 'market_evidence_unavailable', 'Binance 现货不可用、数据过期或连续 K 线不足 60 根。请检查网络、时间和交易对。');
   }
 }
+
+const aggregateTrades = z.array(z.object({
+  a: z.number().int().nonnegative().safe(), p: positive, q: positive,
+  T: z.number().int().positive().safe(), m: z.boolean(),
+})).min(1).max(1000);
+
+/** Use the frozen spot snapshot's cutoff, never the latest trades after that cutoff.
+ * Binance m=true means the buyer was maker, hence the seller was the aggressor. */
+export const publicOrderFlow: OrderFlowProvider = async (symbol, source, asOfMs = Date.now(), signal, options, identity) => {
+  signal?.throwIfAborted();
+  if (source !== 'binance' || !Number.isSafeInteger(asOfMs) || asOfMs > Date.now() || Date.now() - asOfMs > 90_000)
+    throw new RuntimeError(503, 'order_flow_unavailable', '主动成交需要同一时刻的 Binance 现货快照。');
+  const id = symbol.replace('/', '');
+  const encoded = encodeURIComponent(id);
+  try {
+    if (!identity) {
+      const meta = await json(`${spot}exchangeInfo?symbol=${encoded}`, signal);
+      const [item] = z.object({ symbols: z.tuple([pair]) }).parse(meta).symbols;
+      if (item.symbol !== id) throw Error('Wrong instrument');
+      identity = { base: item.baseAsset, quote: item.quoteAsset };
+    }
+    if (!identity.base || !identity.quote || identity.base + identity.quote !== id) throw Error('Wrong pair');
+    const data = await json(`${spot}aggTrades?symbol=${encoded}&endTime=${asOfMs}&limit=1000`, signal);
+    signal?.throwIfAborted();
+    const rows = aggregateTrades.parse(data);
+    if (rows.some((r, i) => r.T > asOfMs || i > 0 && (r.a <= rows[i-1].a || r.T < rows[i-1].T)))
+      throw Error('Out-of-order trade sample');
+    const flow = summarizeChartTrades(rows.map(r => ({ id: String(r.a), timeMs: r.T, price: r.p,
+      quantity: r.q, side: r.m ? 'sell' : 'buy' })), symbol, identity.base, source, asOfMs, Date.now(),
+      { ...options, publicBinanceQuote: identity.quote });
+    observeMarket('agentOrderFlow', flow.status !== 'available' ? 'unavailable' : flow.idGapDetected ? 'partial' : 'available');
+    return flow;
+  } catch {
+    signal?.throwIfAborted();
+    observeMarket('agentOrderFlow', 'unavailable');
+    throw new RuntimeError(503, 'order_flow_unavailable', '未取得有效的 Binance 现货主动成交样本。');
+  }
+};
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const rateUnit = 'decimal-per-funding-period';
@@ -132,6 +174,7 @@ export async function publicDerivatives(requested: string, signal?: AbortSignal)
   const results = await Promise.all((['binance', 'okx'] as const).map(source => venueData(source, symbol, signal)));
   signal?.throwIfAborted();
   const venues = results.filter(item => item !== null);
+  observeMarket('agentDerivatives', !venues.length ? 'unavailable' : venues.length < 2 || venues.some(v => v.warnings.length) ? 'partial' : 'available');
   if (!venues.length) throw new RuntimeError(503, 'derivatives_unavailable', '未取得有效的 Binance 或 OKX USDT 永续观测。请检查交易对、系统时间和网络。');
   const warnings = venues.flatMap(item => item.warnings.map(message => `${item.venue}: ${message}`));
   if (!results[0]) warnings.push('Binance USDT 永续观测不可用。');

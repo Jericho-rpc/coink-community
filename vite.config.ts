@@ -41,8 +41,6 @@ export default defineConfig({
     },
   }],
   resolve: { alias: [
-    // The website owns its entry and the presentation slots used by the shared research workspace.
-      { find: /^\/src\/main\.tsx$/, replacement: resolve('src/ui/terminal/main.tsx') },
       { find: /^\.\/(AgentAnswer|QuoteInvitation|RequestPurpose)$/, replacement: resolve('src/ui/terminal/$1.tsx') },
     { find: '@coink/edition', replacement: resolve('apps/community/index.tsx') },
     { find: /^@\//, replacement: `${terminal}/` },

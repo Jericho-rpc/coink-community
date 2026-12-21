@@ -9,7 +9,6 @@ import type {ModelConnection} from '../../shared/model-connection';
 import {readModelTest} from '../../src/settings-responses';
 import {Field,Spinner} from '../../src/components/UI';
 import TimeDisplayFields,{RiskFields} from '../../src/components/TimeDisplayFields';
-import ResearchDataControls from '../../src/components/ResearchDataControls';
 
 export default function SettingsForm({settings,theme,onSave,toast,onBusy}:{settings:Item;theme?:string;onSave:(v:Item,theme?:string)=>Promise<void>;toast:(s:string)=>void;onBusy?:(busy:boolean)=>void}){ const tr=useText();
  const [chosenTheme,chooseTheme]=useState<string>();
@@ -61,7 +60,7 @@ export default function SettingsForm({settings,theme,onSave,toast,onBusy}:{setti
    </fieldset>
    <fieldset disabled={page!=='risk'} hidden={page!=='risk'}><RiskFields value={v} change={set} confirm={flag=>set('budgetConfirmed',flag)}/></fieldset>
   </fieldset>
-  <div hidden={page!=='data'}><Migration/><ResearchDataControls/></div>
+  {page==='data' && <Migration/>}
   </div>
   {error&&<p className="form-error" role="alert">{error}</p>}
   {conflict&&<p className="note">{tr("当前草稿已保留。请导出后关闭窗口，重新打开并核对最新设置；密钥不包含在草稿中。","Draft kept. Export it, close the window and reopen settings to check the latest values. Keys are excluded.")}</p>}

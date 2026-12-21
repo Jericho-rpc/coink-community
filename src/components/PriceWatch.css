@@ -1,0 +1,14 @@
+.app .modal > .watch-form {min-height:0;overflow-y:auto;overscroll-behavior:contain;max-height:calc(85dvh - 64px)}
+.watch-entry,.watch-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.watch-entry {align-items:end}
+.watch-list {min-width:0;display:grid;gap:6px;overflow-wrap:anywhere}
+.watch-list h3 {margin:6px 0 0;font-size:14px;font-weight:600;color:var(--text-heading)}
+.watch-row {padding:10px 0;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
+.watch-row small {display:block;margin-top:3px}
+.watch-row [data-live=true] {color:var(--accent);font-weight:600}
+.watch-row b {font-weight:500;color:var(--text-heading)}
+.watch-list > button {justify-self:start}
+@media(max-width:540px){
+  .watch-entry {grid-template-columns:minmax(0,1fr);gap:8px}
+  .app .watch-form :is(button,input) {min-height:44px}
+}
