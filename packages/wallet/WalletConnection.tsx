@@ -151,7 +151,7 @@ function createWalletClients() {
   }
   const relay = transport.kind === 'relay';
   const connectors = connectorsForWallets(groups, {
-    appName: 'CoinK', appUrl: location.origin, appIcon: location.origin + '/coink.svg',
+    appName: 'CoinK', appUrl: location.origin, appIcon: location.origin + '/coink-512.png',
     projectId: relay ? transport.projectId : 'extension-metadata-only',
     walletConnectParameters: relay ? {
       // Each workspace gets a new namespace. No private account IDs in relay metadata.
