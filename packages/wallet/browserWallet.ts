@@ -13,9 +13,11 @@ export type WalletIssue =
 export function walletIssue(err: unknown): WalletIssue {
   // Viem and injected wallets may each wrap the original EIP-1193 error.
   for(let depth=0; depth<5 && err && typeof err==='object'; depth++) {
-    const e=err as {code?:number;name?:string;cause?:unknown};
-    if(Number(e.code)===4001 || e.name==='UserRejectedRequestError') return 'WALLET_REJECT';
+    const e=err as {code?:number;name?:string;cause?:unknown;message?:string};
+    // WalletConnect v2 may report USER_REJECTED directly instead of EIP-1193's 4001.
+    if([4001,5000].includes(Number(e.code)) || e.name==='UserRejectedRequestError') return 'WALLET_REJECT';
     if(Number(e.code)===-32002 || e.name==='ResourceUnavailableRpcError') return 'WALLET_PENDING_CONNECTION';
+    if(e.name==='TimeoutError' || /(?:proposal expired|request timed out)/i.test(e.message??'')) return 'WALLET_TIMEOUT';
     err=e.cause;
   }
   return 'WALLET_EXTENSION';

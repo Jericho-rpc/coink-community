@@ -1,8 +1,9 @@
-import { binanceExtension, binanceRdns, walletIssue, type WalletIssue } from '../../src/ui/terminal/browserWallet';
+import { binanceExtension, binanceRdns, walletIssue, type WalletIssue } from './browserWallet';
 import { useLayoutEffect, useState, useSyncExternalStore, useRef, useEffect } from 'react';
 import {
   RainbowKitProvider,
   connectorsForWallets,
+  getWalletConnectConnector,
   darkTheme,
   lightTheme,
   useConnectModal,
@@ -41,13 +42,54 @@ import { accountSessionVersion, onStorageScopeChange, storageScopeVersion } from
 import { usdc } from '../../shared/data-market';
 import type { Provider, WalletSession } from '../../src/feeds/wallet';
 import '@rainbow-me/rainbowkit/styles.css';
+import { mobileDevice, walletTransport } from './mobileWallet';
+import { MobileWalletChooser } from './MobileWalletChooser';
 
-// EIP-6963 wallets are discovered by wagmi. RainbowKit's injected connector
-// also covers older extension wallets. No WalletConnect relay is configured.
+type Preset = WalletList[number]['wallets'][number];
+// Keep one pairing transport for the native RainbowKit phone picker, with the
+// selected brand's app link. Avoid wallets that offer only desktop extensions.
+const relayWallets: Preset[] = [
+  options => ({
+    ...metaMaskWallet(options),
+    mobile: { getUri: uri => `metamask://wc?uri=${encodeURIComponent(uri)}` },
+    createConnector: getWalletConnectConnector(options),
+  }),
+  binanceWallet, okxWallet, bitgetWallet, trustWallet, tokenPocketWallet,
+];
+
+// Some in-app browsers expose only their own namespace, without window.ethereum.
+function mobileBridges(): Preset[] {
+  const bridges: [Preset, unknown][] = [
+    [okxWallet, Reflect.get(window, 'okxwallet')],
+    [bitgetWallet, Reflect.get(window, 'bitkeep')?.ethereum],
+    [binanceWallet, Reflect.get(window, 'binancew3w')?.ethereum],
+  ];
+  return bridges.flatMap(([preset, bridge]): Preset[] => {
+    if (!bridge || typeof bridge !== 'object' || typeof Reflect.get(bridge, 'request') !== 'function' ||
+        typeof Reflect.get(bridge, 'on') !== 'function') return [];
+    return [options => {
+      const { id, name, iconUrl, iconBackground } = preset(options);
+      return {
+        id, name, iconUrl, iconBackground, installed: true,
+        createConnector: details => createConnector(config => ({
+          ...injected({ target: { id, name, provider: bridge as NonNullable<typeof window.ethereum> } })(config),
+          ...details,
+        })),
+      };
+    }];
+  });
+}
+
 function createWalletClients() {
   const discovery = createStore();
   const providers = discovery.getProviders().filter((p) => p.info.icon.startsWith('data:image'));
   discovery.destroy();
+  const legacy = typeof Reflect.get(window, 'ethereum')?.request === 'function';
+  const mobile = mobileDevice(navigator);
+  const bridges = mobile && !providers.length && !legacy ? mobileBridges() : [];
+  const transport = walletTransport(mobile, !!providers.length || legacy || !!bridges.length,
+    import.meta.env.VITE_WALLETCONNECT_PROJECT_ID);
+  if (transport.kind === 'dapp') return undefined;
   let issue: WalletIssue = '';
   const watchers = new Set<() => void>();
   const notice = {
@@ -66,8 +108,8 @@ function createWalletClients() {
         for (const cb of watchers) cb();
       })
     : undefined;
-  // Installed extensions connect through wagmi discovery. RainbowKit hides the matching
-  // download entry by rdns. Discard preset SDKs and all QR/mobile transports.
+  // Keep the desktop download list extension-only; an absent project ID must
+  // never be passed to a live relay connector.
   const extensions: WalletList[number]['wallets'] = brands.map(([preset, url]) => (options) => {
     const { id, name, rdns, iconUrl, iconBackground, extension } = preset(options);
     const known = providers.find(({ info }) => info.rdns === rdns || info.name === name);
@@ -87,20 +129,44 @@ function createWalletClients() {
         })),
     };
   });
-  const groups: WalletList = [{ groupName: 'More', wallets: extensions }];
-  if (!providers.length && Reflect.get(window, 'ethereum'))
-    groups.unshift({ groupName: 'Installed', wallets: [injectedWallet] });
-  // Presets require a nonempty projectId even for metadata. Their WalletConnect
-  // factory is never registered or called.
-  const connectors = connectorsForWallets(groups, { appName: 'CoinK', projectId: 'extension-metadata-only' });
+  const groups: WalletList = [];
+  if (transport.kind === 'relay') groups.push({ groupName: 'Popular', wallets: relayWallets });
+  else if (transport.kind === 'injected' && providers.length) {
+    // MobileOptions only renders RainbowKit connectors. Register the actual
+    // provider, not an installed:false desktop download placeholder.
+    groups.push({ groupName: 'Installed', wallets: providers.map(({ info, provider }) => () => ({
+      id: info.rdns, name: info.name, iconUrl: info.icon, iconBackground: '#fff', installed: true,
+      createConnector: details => createConnector(config => ({
+        ...(info.rdns === binanceRdns && binance ? binance.connector : injected({
+          target: { id: info.rdns, name: info.name, provider: provider as NonNullable<typeof window.ethereum> },
+        }))(config),
+        ...details,
+      })),
+    })) });
+  } else if (bridges.length) {
+    groups.push({ groupName: 'Installed', wallets: bridges });
+  } else {
+    if (!providers.length && legacy) groups.push({ groupName: 'Installed', wallets: [injectedWallet] });
+    if (transport.kind === 'desktop') groups.push({ groupName: 'More', wallets: extensions });
+  }
+  const relay = transport.kind === 'relay';
+  const connectors = connectorsForWallets(groups, {
+    appName: 'CoinK', appUrl: location.origin, appIcon: location.origin + '/coink.svg',
+    projectId: relay ? transport.projectId : 'extension-metadata-only',
+    walletConnectParameters: relay ? {
+      // Each workspace gets a new namespace. No private account IDs in relay metadata.
+      customStoragePrefix: `coink-${crypto.randomUUID()}`,
+      telemetryEnabled: false,
+    } : undefined,
+  });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
   const config = createConfig({
     chains: [base],
-    connectors: binance ? [binance.connector, ...connectors] : connectors,
+    connectors: binance && transport.kind === 'desktop' ? [binance.connector, ...connectors] : connectors,
     storage: null,
-    multiInjectedProviderDiscovery: true,
+    multiInjectedProviderDiscovery: transport.kind === 'desktop',
     transports: {
       [base.id]: custom(
         {
@@ -115,12 +181,14 @@ function createWalletClients() {
       ),
     },
   });
-  return { config, queryClient, notice, binance };
+  return { config, queryClient, notice, binance, relay };
 }
 // A pending extension response from a previous Coink account must not
 // populate the new account's wallet or balance cache.
-let clients: ReturnType<typeof createWalletClients> | undefined;
+type WalletClients = NonNullable<ReturnType<typeof createWalletClients>>;
+let clients: WalletClients | undefined;
 onStorageScopeChange(() => {
+  if (clients?.relay) void getAccount(clients.config).connector?.disconnect().catch(() => {});
   clients?.binance?.cancel();
   clients?.queryClient.clear();
   clients?.config._internal.mipd?.destroy();
@@ -151,7 +219,7 @@ function Connection({
   onStatus,
   notice,
   binance,
-}: Props & Pick<ReturnType<typeof createWalletClients>, 'notice' | 'binance'>) {
+}: Props & Pick<WalletClients, 'notice' | 'binance'>) {
   const config = useConfig();
   const { address, chainId, connector, isConnected, isConnecting, isReconnecting } = useAccount();
   // RainbowKit owns the connect mutation. A separate useConnect() cannot see its errors.
@@ -241,24 +309,24 @@ function Connection({
   if (!visibleIssue || isConnected) return null;
   const hints = {
     WALLET_WAIT: [
-      '请从 Chrome 扩展菜单打开 Binance Wallet，解锁后检查连接请求。',
-      'Open Binance Wallet in Chrome extensions, unlock it and check the request.',
+      '请打开 Binance Wallet，解锁后检查连接请求。',
+      'Open Binance Wallet, unlock it and check the request.',
     ],
     WALLET_PENDING_CONNECTION: [
-      '钱包已有待处理请求，请先在扩展中确认或取消，再重试。',
-      'Resolve the pending request in the extension before retrying.',
+      '钱包已有待处理请求，请先在钱包中确认或取消，再重试。',
+      'Resolve the pending request in your wallet before retrying.',
     ],
     WALLET_REJECT: ['已取消钱包连接。', 'Connection cancelled. You can retry.'],
     WALLET_TIMEOUT: [
-      '扩展未回应。请先检查扩展中的待处理请求，再重试。',
-      'No reply. Check pending requests in the extension before retrying.',
+      '钱包未回应。请先检查待处理请求，再重试。',
+      'No reply. Check pending requests in your wallet before retrying.',
     ],
     WALLET_NETWORK_READ: [
-      '扩展未返回网络。请解锁钱包，检查扩展对本站的访问权限后重试。',
-      'No network response. Unlock the wallet and check extension site access.',
+      '未获得网络信息。请解锁钱包，检查本站访问权限后重试。',
+      'No network response. Unlock the wallet and check site access.',
     ],
     WALLET_EXTENSION: [
-      '钱包扩展连接失败，请解锁钱包并检查本站权限。',
+      '钱包连接失败，请解锁钱包并检查网络和本站权限。',
       'Connection failed. Unlock the wallet and check site access.',
     ],
   };
@@ -290,7 +358,12 @@ function Connection({
 export default function WalletConnection(props: Props) {
   const language = useLanguage();
   const scope = useSyncExternalStore(onStorageScopeChange, storageScopeVersion);
-  const { config, queryClient, notice, binance } = (clients ??= createWalletClients());
+  const [dismissed, setDismissed] = useState(0);
+  const current = (clients ??= createWalletClients());
+  if (!current) return props.request === dismissed ? null : (
+    <MobileWalletChooser key={props.request} zh={language === 'zh'} dismiss={() => setDismissed(props.request)} />
+  );
+  const { config, queryClient, notice, binance } = current;
   return (
     <WagmiProvider key={scope} config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>

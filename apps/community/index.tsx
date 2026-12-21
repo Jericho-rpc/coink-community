@@ -30,3 +30,8 @@ export { useNewsUpdates } from '../../packages/news/polling';
 export { Feedback, MarketActions } from './market';
 
 export const workspaceMode = { hosted: false, guide: (_lang: string) => '/guide.html' };
+
+// Local models have no platform balance or hosted ledger.
+export function useResearchAllowance(_visible: boolean, _busy: boolean) {
+  return { blocked: false, notice: (_compact: boolean): ReactNode => null };
+}

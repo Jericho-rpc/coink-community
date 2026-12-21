@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, ChevronDown, Maximize2, Minimize2, Minus, X } from 'lucide-react';
 import { getScopedItem, setScopedItem } from '../../src/storage';
 import { useText } from '../../src/language';
+import './mobile-workspace.css';
 export type Route = 'chart' | 'news' | 'data' | 'ai';
 export const routes = ['chart', 'data', 'news', 'ai'] as const;
 export function pathRoute(): Route {
@@ -120,6 +121,7 @@ export function DeskLink({
       <a
         href={'/' + id}
         aria-label={label}
+        aria-current={desk.route === id ? 'page' : undefined}
         onClick={(e) => {
           if (e.ctrlKey || e.metaKey || e.shiftKey) return;
           e.preventDefault();

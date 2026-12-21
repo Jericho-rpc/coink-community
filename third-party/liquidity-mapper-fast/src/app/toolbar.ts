@@ -181,6 +181,7 @@ export class Toolbar {
   #coinNotice = el('div', { class: 'notice info', role: 'status', hidden: true });
   #market = el('select', { class: 'market', ariaLabel: t('Market'), tip: t("Market: whose candles, footprint and open interest the chart shows. The heatmap always combines every enabled venue's book, whatever is chosen here.") });
   #timeframes = el('div', { class: 'seg' });
+  #interval = el('select', { class: 'tb-interval', ariaLabel: language() === 'zh' ? '选择周期' : 'Timeframe' });
   #layer = el('select', { ariaLabel: t('Layer'), tip: t('Layer drawn on the map. Liquidity is the order-book heatmap; stop-loss and take-profit layers are upcoming (they need data a static page cannot hold a key for).') });
   #toggles = el('div', { class: 'seg toggles' });
   #chips = el('div', { class: 'chips' });
@@ -388,7 +389,7 @@ export class Toolbar {
   #open: { panel: Panel; redraw: () => void } | null = null;
   #language = el('button', { class: 'language-btn', ariaLabel: t('Language'), tip: t('Language: the page uses the language of your browser unless you choose another here') }, el('span', { textContent: language().toUpperCase() }));
   #status = el('span', { class: 'status', tip: t('Connection to the data source: live when frames are arriving.') });
-  #brand = el('span', { class: 'brand', textContent: 'Coink' });
+  #brand = el('span', { class: 'brand', textContent: 'CoinK' });
   #venuesButton: HTMLElement | null = null;
   /** The Venues button's word, and on the full bar how many of the venues with a book are switched on. */
   #venuesLabel = el('span', { textContent: t('Markets') });
@@ -525,7 +526,17 @@ export class Toolbar {
         if (chosen) this.store.set(chartChoicePatch(chosen, this.store.state.show)); else if (id === EXTREME_TAGS_ITEM) this.store.set({ extremeTags: !this.store.state.extremeTags }); else if (id === CANDLE_COLOURS_ITEM) this.#openCandleColours();
       } }, 'left', { title: t('Chart type') });
     };
-    for (const tf of Object.keys(TIMEFRAMES)) this.#timeframes.append(el('button', { textContent: tf, tip: t('{timeframe} candles. The footprint, the bar stats and the open-interest bars follow this too.', { timeframe: TIMEFRAME_NAMES[tf] ?? tf }), onclick: () => this.store.set({ timeframe: tf }) }));
+    for (const tf of Object.keys(TIMEFRAMES)) {
+      this.#interval.append(new Option(tf, tf));
+      const button = el('button', {
+        textContent: tf,
+        tip: t('{timeframe} candles. The footprint, the bar stats and the open-interest bars follow this too.', { timeframe: TIMEFRAME_NAMES[tf] ?? tf }),
+        onclick: () => this.store.set({ timeframe: tf }),
+      });
+      button.dataset.tf = tf;
+      this.#timeframes.append(button);
+    }
+    this.#interval.onchange = () => this.store.set({ timeframe: this.#interval.value });
     this.#timeframes.append(this.#chartType);
     for (const [id, label] of LAYERS) {
       const available = AVAILABLE_LAYERS.includes(id), option = new Option(available ? label : `${label} · ${UPCOMING}`, id);
@@ -964,7 +975,7 @@ export class Toolbar {
       const sp = this.#splits!;
       const unhosted = host ? [] : [this.#tab, this.#zone, this.#units, ...display, this.#status];
       const save = el('button', {type:'button', textContent:language()==='zh'?'备份':'Backup', onclick:()=>this.openBackup(save)});
-      const tools = deck('tools', 'Coink', [save], [this.#shot, ...unhosted]);
+      const tools = deck('tools', 'CoinK', [save], [this.#shot, ...unhosted]);
       tools.append(this.#collapse);
       this.#deckBreaks = []; this.#fitted = null; this.#fittedOrder = '';
       this.#decks = [
@@ -1002,7 +1013,7 @@ export class Toolbar {
         // fold arrow's place (Karl, 2026-12-07: "maybe replacing the collapse button with the plus button"; nine keys did not fit, and the
         // arrow was already cut off on the Tape tab), and folding the bar is a tile of Settings there (mobile.css `.has-plus`).
         el('div', { class: 'tb-row tb-main' }, this.#brand, this.#coin, this.#spacer, this.#tapeView, this.#status, ...(window.name.startsWith('coink-map:') ? [] : [this.#flip]), this.#more, this.#collapse),
-        el('div', { class: 'tb-row tb-time' }, this.#timeframes, this.#recenter)),
+        el('div', { class: 'tb-row tb-time' }, this.#interval, this.#timeframes, this.#recenter)),
       this.#expand, this.#coinNotice, this.#invite.root, this.#update.root);
   }
 
@@ -1206,7 +1217,13 @@ export class Toolbar {
     setValue(this.#market, state.marketId);
     this.#menus?.update('market', this.#market.selectedOptions[0]?.text ?? '');
     this.#menus?.update('time', state.timeframe, state.show.candles&&state.chartType==='line');
-    [...this.#timeframes.children].forEach(b => { if (b !== this.#chartType) b.classList.toggle('on', b.textContent === state.timeframe); });
+    setValue(this.#interval, state.timeframe);
+    for (const button of this.#timeframes.children) {
+      if (button === this.#chartType) continue;
+      const active = button.textContent === state.timeframe;
+      button.classList.toggle('on', active);
+      if (button.ariaPressed !== String(active)) button.ariaPressed = String(active);
+    }
     // Lit while the price is drawn, as the timeframe in use is; its drawing is the type's, kept while the price is hidden.
     const priceShown = state.show.candles, look = `${state.chartType}|${priceShown}`;
     if (this.#chartType.dataset.look !== look) {

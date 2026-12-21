@@ -65,11 +65,31 @@ html[data-bar="compact"] .toolbar button.install-bar:active .install-led rect { 
 @keyframes install-led-drop { 0%, 14%, 100% { opacity: .78; } 3% { opacity: 1; } }
 @keyframes install-led-hover { 0%, 42%, 100% { opacity: .68; } 12% { opacity: 1; } }
 html[data-bar="compact"] .toolbar .market { order: 1; flex: 1 1 auto; min-width: 100px; max-width: 320px; font-size: 16px; font-weight: 600; text-overflow: ellipsis; padding-right: 4px; }
-html[data-bar="compact"] .tb-time .seg { order: 2; flex: 0 1 340px; min-width: 240px; }
-html[data-bar="compact"] .tb-time .seg button { flex: 1 1 0; min-width: 0; padding: 0; border-radius: 0; }
-html[data-bar="compact"] .tb-time .seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+/* The picker always contains every interval. Only offer additional shortcuts where the
+   actual remaining width (also in a split view or a rotated iframe) allows full keys. */
+html[data-bar="compact"] .tb-time .tb-interval {
+  order: 1; flex: none; width: 74px; min-height: 44px; padding: 0 6px;
+  font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+html[data-bar="compact"] .tb-time .seg {
+  order: 2; flex: 0 1 340px; min-width: 44px; container: intervals / inline-size;
+  border-radius: var(--radius); overflow: hidden;
+}
+html[data-bar="compact"] .tb-time .seg button {
+  flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 0; border-radius: 0;
+  font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  justify-content: center; align-items: center;
+}
+html[data-bar="compact"] .tb-time .seg button.chart-type { flex: 0 0 44px; }
+.tb-time .seg button[data-tf] { display: none; }
+@container intervals (min-width: 88px) { .tb-time .seg button[data-tf="1h"] { display: inline-flex; } }
+@container intervals (min-width: 132px) { .tb-time .seg button[data-tf="15m"] { display: inline-flex; } }
+@container intervals (min-width: 176px) { .tb-time .seg button[data-tf="5m"] { display: inline-flex; } }
+@container intervals (min-width: 220px) { .tb-time .seg button[data-tf="4h"] { display: inline-flex; } }
+@container intervals (min-width: 264px) { .tb-time .seg button[data-tf="1d"] { display: inline-flex; } }
+@container intervals (min-width: 308px) { .tb-time .seg button[data-tf="1m"] { display: inline-flex; } }
 html[data-bar="compact"] .tb-time .seg button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
-html[data-bar="compact"] .tb-time > button { order: 3; }
+html[data-bar="compact"] .tb-time > button { order: 3; min-height: 44px; }
 html[data-bar="compact"] .toolbar .spacer { order: 4; flex: 1 1 0; min-width: 0; }
 /* A flex box, not a grid: the hidden words are an item of their own, and a grid gave them a row that lifted the dot off the centre. */
 html[data-bar="compact"] .toolbar .status { order: 5; flex: none; font-size: 0; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 38px; }
@@ -143,7 +163,7 @@ html[data-bar="compact"] .tb-time > button::before { content: ""; width: 20px; h
   html[data-layout="phone"][data-bar="compact"] .tb-main { min-height: 46px; }
   html[data-layout="phone"][data-bar="compact"] .tb-time { min-height: 44px; padding-bottom: 6px; }
   html[data-layout="phone"][data-bar="compact"] .toolbar .market { flex: 0 1 auto; max-width: 100%; }
-  html[data-layout="phone"][data-bar="compact"] .tb-time .seg { flex: 1 1 0; min-width: 0; }
+  html[data-layout="phone"][data-bar="compact"] .tb-time .seg { flex: 1 1 0; }
   html[data-layout="phone"][data-bar="compact"] .toolbar .notice { left: 10px; right: 10px; }
 }
 /* The tour's invitation on a phone waits above the tab bar, not over the Liq tab's buttons right under the top bar (the toolbar does not stack it:
@@ -178,7 +198,9 @@ html[data-layout="phone-landscape"] .toolbar .notice.tour-invite { position: fix
   html[data-layout="phone-landscape"][data-bar="compact"] .toolbar .status { width: 22px; }
   html[data-layout="phone-landscape"][data-bar="compact"] .toolbar .plus-btn { width: 48px; }
 }
-@media (max-width: 620px) { html[data-layout="phone-landscape"][data-bar="compact"] .tb-time .seg { min-width: 200px; } }
+html[data-layout^="phone"] #coink-terminal { grid-template-columns: minmax(0, 1fr); }
+html[data-layout^="phone"] #coink-terminal #app { min-width: 0; }
+html[data-layout^="phone"] #coink-credit { min-width: 0; height: auto; flex-wrap: wrap; row-gap: 2px; }
 
 /* ---- the Settings sheet and every floating panel become bottom sheets ------------------------------------------------------------- */
 .sheet-scrim { position: fixed; inset: 0; z-index: 54; background: rgba(8, 10, 14, 0); transition: background .22s ease-out; }
