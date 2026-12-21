@@ -366,6 +366,16 @@
   padding: 4px;
   min-width: 30px;
 }
+/* The shared .m17 select rule in desk.css outranks the compact footer control above and stretched it to a 450px bordered box. */
+@media (min-width: 769px) {
+  #root .app.app17 .m17 .listing2 footer select {
+    width: auto;
+    max-width: 95px;
+    border: 0;
+    background: transparent;
+    font-size: 12px;
+  }
+}
 #root .app17 .inspector2 {
   border-left: var(--line);
   background: var(--ui-top);

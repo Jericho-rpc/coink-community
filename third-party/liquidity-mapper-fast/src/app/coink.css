@@ -124,3 +124,6 @@ html[data-palette=obsidian] .panel { background:#151517; border:1px solid #36363
 #coink-terminal .ck-menus .ck-open.deck-panels button[data-pane].on:before{background:var(--up,#38ce95)}
 @media(max-width:1100px){#coink-terminal .ck-periods [data-tf]:is([data-tf='2h'],[data-tf='30s'],[data-tf='3m'],[data-tf='30m']){display:none}}
 @media(max-width:900px){#coink-terminal .ck-periods [data-tf]:not([data-tf=''],[aria-pressed=true]){display:none}#coink-terminal .toolbar.ck-menus.cockpit:not(.collapsed)>.ck-trigger{padding-inline:5px}}
+/* Folded pane tabs. Chinese labels keep upright glyphs reading top to bottom (the 180deg turn meant for Latin text left every character upside down), and a 1.35 line box gives glyph ink room (line-height 1 clipped 2px of each column). */
+.edge-tab span { line-height: 1.35; }
+:lang(zh) .flow-col .edge-tab span { transform: none; }
