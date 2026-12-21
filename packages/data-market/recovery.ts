@@ -29,12 +29,27 @@ export function prepareRecovery(db: SyncDatabase) {
     CREATE TABLE IF NOT EXISTS coink_delivery_wait(id TEXT PRIMARY KEY, checked INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS coink_resolution(id TEXT PRIMARY KEY, outcome TEXT NOT NULL, reference TEXT NOT NULL, resolved INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS coink_payment_checks(id TEXT PRIMARY KEY, issue TEXT, reason TEXT, checked INTEGER, retry INTEGER, attempts INTEGER DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS coink_order_recent ON coink_orders(owner,created);
     CREATE INDEX IF NOT EXISTS coink_order_lookup ON coink_orders(owner,fingerprint,state);`);
 }
 export type Context = {id:string; route:string; params:string; payer:string; authorization:string; expires:number; resultUrl?:string; result?:string; amount:string; tx?:string; state:string; nonce:string};
 export const blocked = (db:SyncDatabase, owner:string, fingerprint:string, now:number) =>
   db.prepare(`SELECT id FROM coink_orders WHERE owner=? AND fingerprint=? AND
    (state IN ('pending','paid_no_data') OR (state='confirmed' AND created>?)) LIMIT 1`).get(owner,fingerprint,now-600000);
+// A gateway rejection and a settlement are independent. Keep the hold even
+// after an unused authorization expires; never change the original order.
+export function providerHold(db:SyncDatabase, owner:string, route:string, now:number) {
+  const windowMs=60*60*1000;
+  const row=db.prepare(`SELECT o.id,o.created,o.state,p.issue FROM coink_orders o
+    JOIN coink_order_context c ON c.id=o.id LEFT JOIN coink_payment_checks p ON p.id=o.id
+    WHERE o.owner=? AND o.created>? AND c.route=?
+      AND (o.state='confirmed' OR p.issue IN ('provider_http_401','provider_http_403'))
+    ORDER BY o.created DESC, o.id DESC LIMIT 1`).get(owner,now-windowMs,route);
+  if(!row||row.state==='confirmed')return;
+  return {code:'provider_access_denied',orderId:String(row.id),issue:String(row.issue),
+    holdUntil:Number(row.created)+windowMs,
+    error:'供应商拒绝访问，该接口暂停新付款。请查看原订单，等待供应商恢复。 / Provider denied access. New payments paused. Check the original order.'};
+}
 export function reserveOrder(db:SyncDatabase, owner:string, fingerprint:string, now:number, order:Omit<Context,'state'>) {
   return databaseTransaction(db,()=>{
     if(blocked(db,owner,fingerprint,now))return false;

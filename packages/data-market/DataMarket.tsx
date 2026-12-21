@@ -558,8 +558,12 @@ export default function DataMarket({
     } catch (e) {
       patch(id, {
         orderId:e instanceof ApiError&&typeof e.data?.orderId==='string'?e.data.orderId:submitted?quote?.id:undefined,
-        unknown: submitted && !(e instanceof ApiError && [400,403,409].includes(e.status)) || e instanceof ApiError && e.data?.code==='existing_order',
-        message: e instanceof ApiError && (e.status<500||e.data?.code==='paid_no_data') ? e.message : submitted
+        unknown: submitted && !(e instanceof ApiError && [400,403,409].includes(e.status)) || e instanceof ApiError && ['existing_order','provider_access_denied'].includes(e.data?.code),
+        message: e instanceof ApiError && e.data?.code==='provider_access_denied'
+          ? t('供应商拒绝访问。新付款暂停至 ','Provider denied access. New payments paused until ')+new Date(e.data.holdUntil).toLocaleString()+t('。请查看原订单，等待供应商确认恢复。','. Check the order and wait for provider confirmation.')
+          : e instanceof ApiError && ['provider_http_401','provider_http_403'].includes(e.data?.issue)
+          ? t('供应商拒绝访问，请勿重复签名。','Provider denied access. Do not sign again. ')+(e.data.code==='paid_no_data'?t('已确认付款，请查看原订单。','Payment confirmed. Check the order.'):t('系统正在核对扣款状态。','Checking payment status.'))
+          : e instanceof ApiError && (e.status<500||e.data?.code==='paid_no_data') ? e.message : submitted
           ? t('付款待核对，请先查看我的查询', 'Check payment history before retrying')
           : walletIssue(e)==='WALLET_REJECT' ? t('已取消签名，未付款','Signature cancelled. No payment.') : String((e as Error).message),
       });

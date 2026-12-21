@@ -9,7 +9,7 @@ import express from 'express';
 import { padHex, toHex, toEventSelector } from 'viem';
 import { checkBase } from '../reconcile-base.ts';
 import { dataMarket } from '../data-market.ts';
-import { reserveOrder, blocked } from '../recovery.ts';
+import { reserveOrder, blocked, providerHold } from '../recovery.ts';
 import { usdc } from '../../../shared/data-market.ts';
 import { quoteTarget } from '../../../shared/providers17.ts';
 
@@ -72,4 +72,54 @@ test('scheduler retries persisted pending orders without signing and only unlock
   await start().reconcileDue();
   assert.equal(blocked(db,'owner','query',Date.now()),undefined);
   assert.equal(db.prepare('SELECT state FROM coink_orders').get()?.state,'expired');
+});
+
+test('provider denial: block stale quotes and new attempts even after unused expiry, scoped by owner and endpoint',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'market-denial-'));
+  const app=express();
+  app.use(express.json());
+  const market=dataMarket(app,join(dir,'workspace.json'),()=>true);
+  market.mount(()=>'test');
+  const server=app.listen(0,'127.0.0.1');
+  const db=new DatabaseSync(join(dir,'news.sqlite'));
+  t.after(()=>{globalThis.fetch=original;server.close();db.close();rmSync(dir,{recursive:true,force:true})});
+  await new Promise<void>(resolve=>server.once('listening',resolve));
+  const addr=server.address();
+  assert(addr&&typeof addr==='object');
+  const port=addr.port;
+  let requests=0;
+  globalThis.fetch=async(url,init)=>{
+    requests++;
+    if(new Headers(init?.headers).has('payment-signature'))return new Response('not for display',{status:401});
+    return Response.json({x402Version:2,resource:{url:String(url)},accepts:[{scheme:'exact',network:'eip155:8453',
+      asset:usdc,amount:order.amount,payTo:to,maxTimeoutSeconds:60,extra:{name:'USD Coin',version:'2'}}]},{status:402});
+  };
+  async function post(path:string,body:unknown,status:number){
+    const r=await original('http://127.0.0.1:'+port+'/api/data-market/'+path,{
+      method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    assert.equal(r.status,status);
+    return r.json() as Promise<any>;
+  }
+  const input={path:order.route,params:{}};
+  const first=await post('quote',input,200),stale=await post('quote',input,200);
+  const proof=(id:string,nonce:string)=>({id,signature:'0x'+'00'.repeat(65),authorization:{from:payer,to,
+    value:order.amount,nonce,validAfter:'0',validBefore:String(Math.floor(Date.now()/1000)+30)}});
+  const failure=await post('pay',proof(first.id,authorization),502);
+  assert.equal(failure.issue,'provider_http_401');
+  assert.equal(failure.code,'payment_unknown');
+  assert.equal((await post('quote',input,409)).code,'existing_order');
+  assert.equal((await post('pay',proof(stale.id,tx),409)).orderId,first.id);
+  const saved=db.prepare('SELECT owner,created,state FROM coink_orders').get()!;
+  assert.equal(saved.state,'pending');
+  db.exec("UPDATE coink_orders SET state='expired'");
+  const hold=await post('quote',input,409);
+  assert.equal(hold.code,'provider_access_denied');
+  assert.equal(hold.orderId,first.id);
+  assert.equal(requests,3);
+  const owner=String(saved.owner),now=Number(saved.created);
+  assert.equal(providerHold(db,'other',order.route,now),undefined);
+  assert.equal(providerHold(db,owner,'other',now),undefined);
+  assert.equal(providerHold(db,owner,order.route,now+3600000),undefined);
+  db.exec("UPDATE coink_payment_checks SET issue='provider_http_403'");
+  assert.equal(providerHold(db,owner,order.route,now)?.issue,'provider_http_403');
 });

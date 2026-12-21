@@ -40,6 +40,8 @@ export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:O
     response_unusable:t('暂未取得可用数据。','No usable data received.'),
   } as Record<string,string>)[reason??'']??(reason?.startsWith('provider_http_')?t('供应商返回 HTTP ','Provider HTTP ')+reason.slice(14):'');
   const pending=o.state==='pending';
+  const denied=o.issue==='provider_http_401'||o.issue==='provider_http_403';
+  const expiredText=t('原付款授权已过期且未使用，本次没有扣款。','The original authorization expired unused. No charge.');
   useEffect(()=>{if(!pending)setNote('')},[pending]);
   async function check(action:'retrieve'|'redeliver'|'received'|'refund_reported'='retrieve',reference=''){
     if(lock.current)return;
@@ -54,7 +56,7 @@ export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:O
       else if(r.processing)setNote(t('供应商仍在处理中，请稍后补取，无需再次付款。','Still processing. Retrieve later without a new payment.'));
       else if(r.manual)setNote(t('请凭订单号和交易记录联系原供应商补发，不要再次付款。','Contact the provider with the order and transaction IDs. Do not pay again.'));
       else if(r.state==='pending')setNote('');
-      else if(r.state==='expired')setNote(t('原授权已过期且未使用，可以重新报价。','Expired and unused. You can request another quote.'));
+      else if(r.state==='expired')setNote(expiredText);
       else if(r.state==='paid_no_data')setNote(t('已确认付款，请补取结果。','Payment confirmed. Retrieve the result.'));
       await refresh(r.state);
     }catch(e){setNote((e as Error).message)}finally{setBusy(false);lock.current=false}
@@ -68,12 +70,14 @@ export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:O
     {o.tx&&<p><a href={'https://basescan.org/tx/'+o.tx} target="_blank" rel="noreferrer">{t('查看 Base 交易','Base transaction')} · {o.tx}</a></p>}
     {o.state==='paid_no_data'&&o.waitingSince&&<p>{t('供应商上次反馈：处理中。请稍后核对原单。','Last provider status: processing. Check this order later.')}</p>}
     {o.resolved&&<p>{new Date(o.resolved).toLocaleString()} · {o.reference}</p>}
+    {denied&&<p role="status">{statusText(o.issue)}{t('：供应商拒绝访问，未取得数据。请勿重复签名，等待供应商确认恢复。',': Provider denied access. No data received. Do not sign again until service is restored.')}
+      {route?.source==='CoinAnk'&&t(' 此按次付费接口无需填写个人 API Key。',' This pay-per-request endpoint does not require a personal API key.')}</p>}
     {pending&&<div role="status">
-      <p>{statusText(o.issue)} {statusText(o.reason)||t('暂未确认是否扣款。','Payment not yet verified.')}</p>
+      <p>{!denied&&statusText(o.issue)} {statusText(o.reason)||t('暂未确认是否扣款。','Payment not yet verified.')}</p>
       <p>{o.route&&o.reason!=='legacy'&&t('系统会自动核对。','Automatic checks are enabled. ')}{t('无需再次签名或付款。','Do not sign or pay again.')}</p>
       {o.lastCheck&&<small>{t('上次核对：','Last checked: ')}{new Date(o.lastCheck).toLocaleString()}</small>}
     </div>}
-    {o.state==='expired'&&<p>{t('原授权已过期且未使用，可重新报价。','Authorization expired unused. You can request a new quote.')}</p>}
+    {o.state==='expired'&&<p>{expiredText}</p>}
     {o.state==='paid_no_data'&&!o.recoverable&&!o.saved&&!o.cachedUntil&&<p>{t('已确认付款，供应商未提供补取链接。请凭交易记录联系供应商补发，不要重复购买。','Payment confirmed. No retrieval link. Contact the provider with your receipt; do not pay again.')}</p>}
     {pending&&<label>{t('交易哈希（如有）','Transaction hash (if available)')} <input autoComplete="off" value={tx} onChange={e=>setTx(e.target.value)} placeholder="0x…"/></label>}
     {o.state==='confirmed'&&<StorageNote {...o}/>}

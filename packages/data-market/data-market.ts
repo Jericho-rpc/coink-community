@@ -2,7 +2,7 @@ import {checkBase} from './reconcile-base.ts';
 import { history, historyQuery } from './history.ts';
 import { acknowledgeDelivery } from './recovery.ts';
 import { projectMarketData, type Coverage } from './coverage.ts';
-import {localOwner,prepareRecovery,reserveOrder,blocked,resultLocation,processing,usable,type Context} from './recovery.ts';
+import {localOwner,prepareRecovery,reserveOrder,blocked,providerHold,resultLocation,processing,usable,type Context} from './recovery.ts';
 import type { Application, Request } from 'express';
 import { randomUUID, createHash, randomBytes } from 'node:crypto';
 import { join, dirname } from 'node:path';
@@ -413,11 +413,20 @@ export function dataMarket(
       rows: JSON.parse(entry.data), coverage:entry.coverage,
     };
   }
+  class ProviderHoldError extends Error {
+    constructor(readonly hold:NonNullable<ReturnType<typeof providerHold>>) { super(hold.error) }
+  }
+  function checkProvider(who:string,route:string){
+    const hold=db(d=>providerHold(d,who,route,Date.now()));
+    if(hold)throw new ProviderHoldError(hold);
+  }
   async function verifiedQuote(req:Request,scope:string,path:string,params:Record<string,string>){
       let issue = 'route';
       try {
         if (!permitted(req, path)) throw Error();
-        const row = capability(req, path, ownerId(scope)),
+        const who=ownerId(scope);
+        checkProvider(who,path);
+        const row = capability(req, path, who),
           { url, payee } = quoteTarget(path, params);
         const body = undefined;
         const { h, required } = await query(
@@ -470,9 +479,13 @@ export function dataMarket(
           save: row.save,
           expires: Date.now() + Math.min(600, requirements.maxTimeoutSeconds) * 1000,
         };
-        if (q.enabled) quotes.set(q.id, { q, owner: ownerId(scope), route: path, key: hash(url), params:JSON.stringify(params) });
+        checkProvider(who,path);
+        if (q.enabled) quotes.set(q.id, { q, owner: who, route: path, key: hash(url), params:JSON.stringify(params) });
         return q;
-      }catch{throw Error('No verified quote: '+issue)}
+      }catch(error){
+        if(error instanceof ProviderHoldError)throw error;
+        throw Error('No verified quote: '+issue);
+      }
   }
   const recent = new Map<string,{until:number; json:unknown}>();
   function markWaiting(id:string){
@@ -715,7 +728,10 @@ export function dataMarket(
         const existing=db(d=>blocked(d,ownerId(owner()),fingerprint,Date.now()));
         if(existing)return void res.status(409).json({code:'existing_order',orderId:existing.id,error:'已有订单，请先在我的查询中核对 / Check existing order in History'});
       }
-      try{res.json(await verifiedQuote(req,owner(),path,params))}catch{res.status(503).json({error:'未取得可核验的 Base USDC 报价，未付款 / No verified quote. No payment.'})}
+      try{res.json(await verifiedQuote(req,owner(),path,params))}catch(error){
+        if(error instanceof ProviderHoldError)return void res.status(409).json(error.hold);
+        res.status(503).json({error:'未取得可核验的 Base USDC 报价，未付款 / No verified quote. No payment.'});
+      }
     });
     app.post('/api/data-market/pay', async (req, res) => {
       if (!buyer(req)) return void res.sendStatus(403);
@@ -744,6 +760,12 @@ export function dataMarket(
       assertRequestAccess();
       const expires=Number(a.payload.authorization?.validBefore);
       if(!expires)return void res.sendStatus(400);
+      // Another tab may have submitted a signed request since this quote was issued.
+      const hold=db(d=>providerHold(d,who,order.route,now));
+      if(hold){
+        app.locals.onMarketOutcome?.(id,'not_sent');
+        return void res.status(409).json(hold);
+      }
       const accepted = db(d=>reserveOrder(d,who,key,now,{id,route:order.route,params:order.params,
         payer:a.from,authorization:a.nonce,expires,amount:r.amount,nonce:hash(a.nonce)}));
       if (!accepted) {
