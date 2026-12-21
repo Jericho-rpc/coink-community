@@ -15,9 +15,9 @@ export function history(d: SyncDatabase, owner: string, query: z.infer<typeof hi
     'SELECT route,at,status,params FROM coink_query_log LEFT JOIN coink_query_params USING(owner,route,at) WHERE owner=? AND at>=? AND at<? ORDER BY at DESC,route,coink_query_log.rowid DESC LIMIT ? OFFSET ?'
   ).all(owner,from,to,limit+1,offset);
   const orders = d.prepare(`SELECT o.id,o.state,o.amount,o.created,o.tx,c.route,c.params,c.resultUrl IS NOT NULL AS recoverable,
-    c.result IS NOT NULL AS saved,r.reference,r.resolved,w.checked AS waitingSince
+    c.result IS NOT NULL AS saved,r.reference,r.resolved,w.checked AS waitingSince,p.issue,p.reason,p.checked AS lastCheck,p.retry AS retryAt
     FROM coink_orders o LEFT JOIN coink_order_context c ON c.id=o.id
-    LEFT JOIN coink_delivery_wait w ON w.id=o.id LEFT JOIN coink_resolution r ON r.id=o.id WHERE o.owner=? AND o.created>=? AND o.created<?
+    LEFT JOIN coink_payment_checks p ON p.id=o.id LEFT JOIN coink_delivery_wait w ON w.id=o.id LEFT JOIN coink_resolution r ON r.id=o.id WHERE o.owner=? AND o.created>=? AND o.created<?
     AND (? IS NULL OR o.id=?) AND (? IS NULL OR o.state=?)
     ORDER BY o.state IN ('pending','paid_no_data') DESC,o.created DESC,o.id DESC LIMIT ? OFFSET ?`
   ).all(owner,from,to,orderId??null,orderId??null,state??null,state??null,limit+1,offset);

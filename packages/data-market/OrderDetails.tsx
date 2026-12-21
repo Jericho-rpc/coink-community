@@ -6,7 +6,7 @@ import type {DataOffer} from '../../shared/providers17';
 import type {Coverage} from './coverage';
 import './orders.css';
 
-export type Order={created:number; id:string; amount:string; state:string; tx?:string; route?:string; params?:string; recoverable?:number; saved?:number; cachedUntil?:number; recipient?:string; waitingSince?:number; reference?:string; resolved?:number};
+export type Order={issue?:string;reason?:string;lastCheck?:number;retryAt?:number;created:number; id:string; amount:string; state:string; tx?:string; route?:string; params?:string; recoverable?:number; saved?:number; cachedUntil?:number; recipient?:string; waitingSince?:number; reference?:string; resolved?:number};
 export function Sample({value:c}:{value?:Coverage}){
   const t=useText();
   if(!c)return null;
@@ -26,7 +26,20 @@ export function StorageNote({saved,cachedUntil,recoverable}:{saved?:boolean|numb
 export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:Order;route?:DataOffer;label:string;render:(data:unknown)=>ReactNode;refresh:(state:string)=>Promise<void>;focus?:boolean}) {
   const t=useText(),lock=useRef(false);
   const [tx,setTx]=useState(''), [busy,setBusy]=useState(false),[note,setNote]=useState(''),[result,setResult]=useState<unknown>(),[coverage,setCoverage]=useState<Coverage>();
+  const statusText=(reason?:string)=>({
+    finalizing:t('等待 Base 最终确认，暂时无法判断是否扣款。','Waiting for Base finality. Payment is uncertain.'),
+    rpc_unavailable:t('链上节点暂时无法提供足够的核对结果。','Not enough Base nodes responded.'),
+    conflict:t('链上核对结果不一致，已保留订单。','Conflicting chain evidence. Order retained.'),
+    legacy:t('旧订单缺少授权信息，请使用交易哈希核对。','Check this legacy order with its transaction hash.'),
+    unmatched:t('尚未匹配到本单的完整转账凭证。','No matching transfer receipt yet.'),
+    provider_timeout:t('供应商响应超时。','The provider timed out.'),
+    missing_receipt:t('供应商未返回结算回执。','No settlement receipt from provider.'),
+    invalid_receipt:t('供应商回执未通过核验。','The settlement receipt could not be verified.'),
+    request_interrupted:t('未能确认请求结果。','The request outcome is unknown.'),
+    response_unusable:t('暂未取得可用数据。','No usable data received.'),
+  } as Record<string,string>)[reason??'']??(reason?.startsWith('provider_http_')?t('供应商返回 HTTP ','Provider HTTP ')+reason.slice(14):'');
   const pending=o.state==='pending';
+  useEffect(()=>{if(!pending)setNote('')},[pending]);
   async function check(action:'retrieve'|'redeliver'|'received'|'refund_reported'='retrieve',reference=''){
     if(lock.current)return;
     const closing=action==='received'||action==='refund_reported';
@@ -39,7 +52,7 @@ export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:O
       if(r.json){setResult(r.json);setCoverage(r.coverage);if(redeliver)setNote(r.delivered?t('已交付原应用','Delivered to original app'):t('未交付应用，请检查许可、授权或数据范围。','App delivery unavailable. Check permissions and data.'))}
       else if(r.processing)setNote(t('供应商仍在处理中，请稍后补取，无需再次付款。','Still processing. Retrieve later without a new payment.'));
       else if(r.manual)setNote(t('请凭订单号和交易记录联系原供应商补发，不要再次付款。','Contact the provider with the order and transaction IDs. Do not pay again.'));
-      else if(r.state==='pending')setNote(t('尚未确认。等待 Base 最终确认，或填写钱包中的交易哈希再核对。','Awaiting Base finality. Check later or supply your transaction hash.'));
+      else if(r.state==='pending')setNote('');
       else if(r.state==='expired')setNote(t('原授权已过期且未使用，可以重新报价。','Expired and unused. You can request another quote.'));
       else if(r.state==='paid_no_data')setNote(t('已确认付款，请补取结果。','Payment confirmed. Retrieve the result.'));
       await refresh(r.state);
@@ -54,6 +67,13 @@ export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:O
     {o.tx&&<p><a href={'https://basescan.org/tx/'+o.tx} target="_blank" rel="noreferrer">{t('查看 Base 交易','Base transaction')} · {o.tx}</a></p>}
     {o.state==='paid_no_data'&&o.waitingSince&&<p>{t('供应商上次反馈：处理中。请稍后核对原单。','Last provider status: processing. Check this order later.')}</p>}
     {o.resolved&&<p>{new Date(o.resolved).toLocaleString()} · {o.reference}</p>}
+    {pending&&<div role="status">
+      <p>{statusText(o.issue)} {statusText(o.reason)||t('暂未确认是否扣款。','Payment not yet verified.')}</p>
+      <p>{o.route&&o.reason!=='legacy'&&t('系统会自动核对。','Automatic checks are enabled. ')}{t('无需再次签名或付款。','Do not sign or pay again.')}</p>
+      {o.lastCheck&&<small>{t('上次核对：','Last checked: ')}{new Date(o.lastCheck).toLocaleString()}</small>}
+    </div>}
+    {o.state==='expired'&&<p>{t('原授权已过期且未使用，可重新报价。','Authorization expired unused. You can request a new quote.')}</p>}
+    {o.state==='paid_no_data'&&!o.recoverable&&!o.saved&&!o.cachedUntil&&<p>{t('已确认付款，供应商未提供补取链接。请凭交易记录联系供应商补发，不要重复购买。','Payment confirmed. No retrieval link. Contact the provider with your receipt; do not pay again.')}</p>}
     {pending&&<label>{t('交易哈希（如有）','Transaction hash (if available)')} <input autoComplete="off" value={tx} onChange={e=>setTx(e.target.value)} placeholder="0x…"/></label>}
     {o.state==='confirmed'&&<StorageNote {...o}/>}
     {['pending','paid_no_data','confirmed'].includes(o.state)&&<div className="market-actions"><button disabled={busy||pending&&!!tx.trim()&&!/^0x[0-9a-f]{64}$/i.test(tx.trim())} onClick={()=>void check()}>{busy?t('核对中…','Checking…'):pending?t('核对原订单','Check order'):t('查看或补取结果','Retrieve result')}</button>

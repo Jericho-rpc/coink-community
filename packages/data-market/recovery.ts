@@ -1,7 +1,7 @@
 import type { SyncDatabase } from '../../server/platform-storage.ts';
 import { databaseTransaction } from '../../server/platform-storage.ts';
 import { randomUUID, createHash } from 'node:crypto';
-import { usdc } from '../../shared/data-market.ts';
+import { checkBase } from './reconcile-base.ts';
 import { quoteTarget } from '../../shared/providers17.ts';
 
 // The original owner also binds encrypted API credentials. Keep that identity, not its path.
@@ -28,6 +28,7 @@ export function prepareRecovery(db: SyncDatabase) {
     authorization TEXT NOT NULL, expires INTEGER NOT NULL, resultUrl TEXT, result TEXT);
     CREATE TABLE IF NOT EXISTS coink_delivery_wait(id TEXT PRIMARY KEY, checked INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS coink_resolution(id TEXT PRIMARY KEY, outcome TEXT NOT NULL, reference TEXT NOT NULL, resolved INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS coink_payment_checks(id TEXT PRIMARY KEY, issue TEXT, reason TEXT, checked INTEGER, retry INTEGER, attempts INTEGER DEFAULT 0);
     CREATE INDEX IF NOT EXISTS coink_order_lookup ON coink_orders(owner,fingerprint,state);`);
 }
 export type Context = {id:string; route:string; params:string; payer:string; authorization:string; expires:number; resultUrl?:string; result?:string; amount:string; tx?:string; state:string; nonce:string};
@@ -64,28 +65,10 @@ export function usable(json:any) {
   const metadata=new Set(['status','ok','code','success','message','requestId','id','timestamp']);
   return Array.isArray(json)||Object.keys(json).some(k=>!metadata.has(k)&&json[k]!=null);
 }
-// A timeout alone is never a negative receipt. Check the finalized USDC authorization on Base.
-export async function reconcile(order:Context, tx?:`0x${string}`) {
-  const {createPublicClient,http,parseAbi,parseEventLogs}=await import('viem');
-  const client=createPublicClient({transport:http('https://mainnet.base.org',{timeout:8000,retryCount:0})});
-  const abi=parseAbi(['function authorizationState(address authorizer, bytes32 nonce) view returns (bool)',
-    'event AuthorizationUsed(address indexed authorizer, bytes32 indexed nonce)',
-    'event Transfer(address indexed from, address indexed to, uint256 value)']);
-  if(await client.getChainId()!==8453)throw Error('Wrong network');
-  const block=await client.getBlock({blockTag:'finalized'});
-  if(tx){
-    const receipt=await client.getTransactionReceipt({hash:tx});
-    if(receipt.status!=='success'||receipt.blockNumber>block.number)return;
-    const logs=parseEventLogs({abi,logs:receipt.logs.filter(l=>l.address.toLowerCase()===usdc)});
-    const auth=logs.find(l=>l.eventName==='AuthorizationUsed'&&createHash('sha256').update(l.args.nonce.toLowerCase()).digest('hex')===order.nonce);
-    if(!auth||auth.eventName!=='AuthorizationUsed'||(order.payer && auth.args.authorizer.toLowerCase()!==order.payer.toLowerCase()))return;
-    const recipient=order.route?quoteTarget(order.route,JSON.parse(order.params)).payee:undefined;
-    if(!logs.some(l=>l.eventName==='Transfer'&&l.args.from===auth.args.authorizer&&(!recipient||recipient===l.args.to.toLowerCase())&&l.args.value===BigInt(order.amount)))return;
-    return 'paid_no_data';
-  }
-  if(!order.authorization || !order.payer || !order.expires || block.timestamp<=BigInt(order.expires))return;
-  const spent=await client.readContract({address:usdc,abi,functionName:'authorizationState',args:[order.payer as `0x${string}`,order.authorization as `0x${string}`],blockNumber:block.number});
-  if(spent===false)return 'expired';
+// Preserve the original helper for existing offline and embedded callers.
+export async function reconcile(order:Context, tx?:Parameters<typeof checkBase>[1]) {
+  const result=await checkBase(order,tx);
+  return result.state==='pending'?undefined:result.state;
 }
 
 // A buyer acknowledgement is not a payment/refund receipt. Never release an uncertain payment.

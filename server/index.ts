@@ -45,6 +45,11 @@ async function startServer(releaseInstance: () => void) {
       server.once('error', reject);
       server.listen(port, deployment.host, () => { server.off('error', reject); resolveReady(); });
     });
+    const pollOrders=setInterval(()=>{
+      void app.locals.reconcileMarketOrders().catch(()=>console.warn('Order reconciliation deferred'));
+    },60000);
+    pollOrders.unref();
+    stops.push(()=>clearInterval(pollOrders));
     const startLocalWorkers = (workspaceStore: Store) => [createLocalRuntime(workspaceStore, undefined, { memory: (...args) => app.locals.researchMemory(...args) }).start()];
     stops.push(...(edition?.startBackground ? [edition.startBackground(store, startLocalWorkers)] : startLocalWorkers(store)));
     process.stdout.write(`Research server: ${deployment.publicOrigin ?? `http://${deployment.host.includes(':') ? `[${deployment.host}]` : deployment.host}:${port}`}\n`);
