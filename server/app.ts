@@ -237,7 +237,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     attachResearchMcp(app, publicResearch, () => ({ allow() {} }));
   }
   if (edition?.gate) app.use('/api',edition.gate);
-  const wire = new WireService(deploymentEnvironment.COINK_1MS_API_KEY);
+  const wire = new WireService(edition ? deploymentEnvironment.COINK_1MS_API_KEY : undefined);
   const mountEditor = mountWire(app,store.path,deploymentEnvironment,req=>edition ? edition.canEditNews?.(req)===true :
     !publicOrigin && !deployment.trustedProxies.length && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??'') &&
     !req.get('forwarded') && !req.get('x-forwarded-for'),wire);

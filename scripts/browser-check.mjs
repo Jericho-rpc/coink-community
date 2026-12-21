@@ -32,7 +32,7 @@ try{
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const now=Date.now();
-  const item={id:'17',key:'report-17',time:now,title:'Saved BTC headline',source:'Example',summary:'Archived body',original:'Archived body',symbols:['BTC'],sources:1,url:''};
+  const item={id:'17',key:'report-17',time:now,title:'Saved BTC headline',source:'Example',summary:'Archived body',sentiment:'up',category:'Macro',original:'Archived body',symbols:['BTC'],sources:1,url:''};
   let listed=true;
   await page.route('**/*',r=>{
     const u=new URL(r.request().url());
@@ -63,6 +63,8 @@ try{
   await page.locator('h2').filter({hasText:/我的查询|My history/}).waitFor();
   await go('/news');
   const story=page.locator('article[data-story="report-17"]');
+  await story.getByText(/^(利多|Bullish)$/).waitFor();
+  await story.getByText('Macro').waitFor();
   await story.getByTitle(/^(定位图表|Locate)$/).click();
   await page.locator('iframe[name="coink-map:community"]').waitFor();
   assert.equal(await text(/当前市场的实时 K 线尚未就绪|Live candles unavailable/).count(), 0);

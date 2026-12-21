@@ -159,9 +159,12 @@ export async function investigate(p:Params){
    return {market:q.market??(metric==='bands'?levelsMarket:data.market.id),window:range??(q.from&&q.to?{from:q.from,to:q.to}:a.range),observed:s.observed,coverage:result.state,gaps:result.gaps,next:result.next,values:facts};
  });
  add('get_news','Untrusted reports around a time (UTC ms); distinguish publication and event times',{asset:z.string().regex(/^[a-zA-Z0-9]{1,18}$/).optional(),from:filters.from,to:filters.to},async q=>{
-   const to=q.to??a.range?.to??cutoff,from=q.from??a.range?.from??to-86400000;if(from>=to||to>cutoff)return refuse('Invalid time');const rows=await p.wire.around((q.asset??session.symbol.split('/')[0]).toUpperCase(),from,to);
-   const untrusted=rows.filter(r=>r.time>=from&&r.time<=to).map(({key,time,title,source,summary})=>({key,time,clock:stamp(time),title,source,summary,timing:a.range&&time>a.range.from?'after event start':'within window'}));
-   return {from,to,retrievedAt:Date.now(),untrusted,coverage:untrusted.length?'sample':'no matching public reports; source may be unavailable'};
+   const to=q.to??a.range?.to??cutoff,from=q.from??a.range?.from??to-86400000;if(from>=to||to>cutoff)return refuse('Invalid time');
+   let partial=false;
+   const rows=await p.wire.around((q.asset??session.symbol.split('/')[0]).toUpperCase(),from,to,()=>{partial=true});
+   const matches=rows.filter(r=>r.time>=from&&r.time<=to);
+   const untrusted=matches.slice(0,72).map(({key,time,title,source,summary,sentiment,symbols,importance,sources})=>({key,time,clock:stamp(time),title,source,summary,providerSentiment:sentiment,symbols,importance,sources,timing:a.range&&time>a.range.from?'after event start':'within window'}));
+   return {from,to,retrievedAt:Date.now(),untrusted,coverage:partial||matches.length>72?'partial sample: sources unavailable or coverage truncated':untrusted.length?'sample':'no matching public reports; source may be unavailable'};
  });
  add('get_article','Look up a wire key, not a URL',{key:z.string().regex(/^[\w-]{1,96}$/)},async q=>{
    const result=await p.wire.detail(q.key),end=a.range?.to??cutoff;

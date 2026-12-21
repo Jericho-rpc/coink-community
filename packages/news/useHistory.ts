@@ -8,11 +8,11 @@ const empty = (url: string): Search => ({url, pages: [], cursor: '', busy: true,
 
 // Keep previous pages when a later request fails, the user reads a story or the
 // tab goes offline. New keywords / sort order get a separate result set.
-export function useHistory(url: string, active: boolean) {
-  const [search, set] = useState(() => empty(url));
+export function useHistory(url: string, active: boolean, seed?: {next?:string}) {
+  const [search, set] = useState(() => ({...empty(url),busy:!seed}));
   const state = search.url === url ? search : empty(url);
   const {busy, cursor, pages, failed} = state;
-  useEffect(() => { set(empty(url)); }, [url]);
+  useEffect(() => { set({...empty(url),busy:!seed}); }, [url, !!seed]);
   useEffect(() => {
     if (!active || !url || !busy) return;
     const controller = new AbortController();
@@ -45,7 +45,7 @@ export function useHistory(url: string, active: boolean) {
   }, [active, failed]);
 
   const last = pages.at(-1)?.result;
-  const next = last?.next;
+  const next = last ? last.next : seed?.next;
   const stories = new Map<string,Story>();
   for (const page of pages) for (const s of page.result.data) if (!stories.has(s.key)) stories.set(s.key, s);
   return {

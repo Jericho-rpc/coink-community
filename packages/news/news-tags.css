@@ -1,0 +1,8 @@
+.n17 .news-facts { display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:6px 0 8px;color:var(--muted);font-size:12px }
+.n17 .news-facts [data-tone] { font-weight:600 }
+.n17 .news-facts [data-tone=up] { color:var(--green) }
+.n17 .news-facts [data-tone=down] { color:var(--red,var(--text-danger)) }
+#root .n17 .news-facts button, #root .n17 .news-older button { color:var(--desk-accent);font-size:12px;padding:3px 6px;min-height:26px;background:var(--ui-select);border:none;border-radius:5px;font-variant-numeric:tabular-nums }
+#root .n17 .news-facts button:hover, #root .n17 .news-older button:hover { color:var(--ink) }
+.n17 .news-older { padding:12px 0 24px;text-align:center }
+@media (pointer:coarse) { #root .n17 :is(.news-facts,.news-older) button { min-height:44px } }

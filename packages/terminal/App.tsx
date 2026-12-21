@@ -817,6 +817,7 @@ export default function App() {
     toast(`${label} · ${stamp}`);
   };
   // A direct news link can open before the chart has mounted or received candles.
+  const newsPair = useRef<string | undefined>(undefined);
   const [newsTime, setNewsTime] = useState<number>();
   useEffect(() => {
     if (newsTime === undefined) return;
@@ -831,6 +832,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [newsTime, desk.route]);
   useEffect(() => {
+    if (newsPair.current && (frame?.base + '' + frame?.quote !== newsPair.current || frame?.venue !== 'binance')) return;
     if (newsTime === undefined || desk.route !== 'chart' || !activeMap || !frame?.connected ||
         !frame.rows.length || frame.instrument !== frame.id || frame.seriesInterval !== frame.interval) return;
     setNewsTime(undefined);
@@ -1250,7 +1252,9 @@ export default function App() {
                 <Feeds17
                   active={desk.active('news')}
                   analyze={analyze}
-                  locate={(time) => {
+                  locate={(time,pair) => {
+                    newsPair.current=pair;
+                    if(pair) requestChart(pair,['1M','1w'].includes(interval)?'1h':interval,{source:'binance',type:'perpetual'},true);
                     desk.navigate('chart');
                     setNewsTime(time);
                   }}
@@ -1563,7 +1567,7 @@ export default function App() {
         {modal?.kind === 'help' && (
           <Modal title={t('关于 CoinK', 'About CoinK')} onClose={() => setModal(null)}>
             <div className="help-content">
-              <h3>CoinK 1.10.0</h3>
+              <h3>CoinK 1.10.2</h3>
               <a href={t('/policies.html', '/policies.html#en')} target="_blank" rel="noreferrer">
                 {t('隐私政策与声明', 'Privacy & terms')}
               </a>

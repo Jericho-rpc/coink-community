@@ -12,7 +12,7 @@ for(const minutes of [59,60,61]) test(`pre-event coverage continues at ${minutes
 });
 test('event coverage signals unfinished paging',async()=>{
   let calls=0, partial=false;
-  const wire=new WireService('',async()=>Response.json({data:[story(++calls,100)],next_cursor:String(calls)}),()=>start);
+  const wire=new WireService('',async input=>String(input).includes('api.eqn.news') ? Response.json({items:[]}) : Response.json({data:[story(++calls,100)],next_cursor:String(calls)}),()=>start);
   await wire.around('BTC',start,start+1,()=>{partial=true});
   assert.equal(calls,3);assert.equal(partial,true);
 });

@@ -1,4 +1,4 @@
-import { compareStories, type HistoryResult, type WireSort, wireKey, type EventDetail, type Story, type WireFeed, type WireResult } from '../../shared/wire.ts';
+import { sameEquationStory, compareStories, type HistoryResult, type WireSort, wireKey, type EventDetail, type Story, type WireFeed, type WireResult } from '../../shared/wire.ts';
 
 const news = 'https://api.1ms.news/v1/';
 const equation = 'https://api.eqn.news/public/v1/news';
@@ -43,6 +43,11 @@ function story(value: unknown, eq: boolean): Story | undefined {
     originalEn: eq ? text(row(item.body).en) || undefined : undefined,
     url: (eq && link(item.source_url)) || link(item.url),
     symbols: Array.isArray(symbols) ? [...new Set(symbols.map(v=>text(v,40)).filter(Boolean))].slice(0,16) : [],
+    ...(!eq && {
+      sentiment: item.ai !== false && (item.sentiment === 'up' || item.sentiment === 'down' || item.sentiment === 'neutral') ? item.sentiment : undefined,
+      category: text(item.category, 48), truncated: item.original_truncated === true,
+      eventTitle: text(event.title, 360), whatsNew: text(event.whats_new, 600),
+    }),
     importance: typeof item.importance === 'number' ? item.importance : undefined,
   };
 }
@@ -102,6 +107,84 @@ async function readJson(response:Response) {
 
 /** Per-app bounded cache. Only list/search may use a key; anonymous details have a separate quota. */
 export class WireService {
+  // Short live window, not a durable archive. Keep report versions separate for historical cutoffs.
+  private active=false;
+  connected(on:boolean){this.active=on}
+  private recent = new Map<string, Story>();
+  ingest(rows: Story[]) {
+    for (const s of rows) {
+      if (s.key.startsWith('eq-')) for (const [key,old] of this.recent) {
+        if (key.startsWith('push-') && sameEquationStory(old,s)) this.recent.delete(key);
+      }
+      const key = s.key.startsWith('report-') || s.key.startsWith('event-') ? 'one:'+s.id : s.key;
+      this.recent.set(key,s);
+    }
+    while (this.recent.size>512) this.recent.delete(this.recent.keys().next().value!);
+  }
+  revise(key:string, sources?:number, title?:string) {
+    for (const [id,s] of this.recent) if(s.key===key) this.recent.set(id,{...s,sources:sources??s.sources,eventTitle:title||s.eventTitle});
+    this.cache.delete(news+'events/'+key.slice(6));
+  }
+  private combine(feed:WireFeed, rows:Story[], sort:WireSort, size:number) {
+    const now=this.clock(), out=new Map<string,Story>();
+    for(const item of [...rows,...this.recent.values()]) {
+      if((feed==='equation') !== /^(eq|push)-/.test(item.key))continue;
+      if(feed==='important' && ((item.importance??0)<2 || item.time<now-86400000 || item.time>now))continue;
+      const prev=out.get(item.key);
+      if(!prev || item.time>=prev.time)out.set(item.key,item);
+    }
+    return [...out.values()].sort(compareStories(feed==='important'?sort:'time')).slice(0,size);
+  }
+  async page(feed:WireFeed,sort:WireSort,before?:string):Promise<HistoryResult> {
+    const eq=feed==='equation', important=feed==='important';
+    const ranked=important && sort==='importance' && !before;
+    const url=new URL(eq?equation:news+'news');
+    const count=ranked?100:limit;
+    url.searchParams.set('limit',String(count));
+    if(important) { url.searchParams.set('hours','24');url.searchParams.set('importance','2'); }
+    if(ranked) url.searchParams.set('sort','sources');
+    if(before && before!=='rank:more') {
+      if(eq) url.searchParams.set('before',before);
+      else if(!important && /^older:[1-9][0-9]{0,15}$/.test(before))url.searchParams.set('before_id',before.slice(6));
+      else if(before.startsWith('time:'))url.searchParams.set('cursor',before.slice(5));
+      else throw new WireUnavailable(0,400);
+    }
+    const {data:page,...meta}=await this.request(url,!eq,json=>{
+      const raw=row(json), rows=newsList(json,feed,this.clock(),sort,count);
+      const cursor=text(raw.next_cursor,512);
+      const boundary=numberId(raw.next_before_id) || rows.map(s=>s.id).sort((a,b)=>Number(a)-Number(b))[0];
+      const next=eq ? cursor : ranked ? (rows.length===100?'rank:more':'') :
+        cursor && !url.searchParams.has('before_id') ? 'time:'+cursor :
+        !important && boundary && (!before?.startsWith('older:') || raw.has_more===true) ? 'older:'+boundary : '';
+      return {rows,next:next||undefined};
+    });
+    const data=before?page.rows:this.combine(feed,page.rows,sort,count);
+    return {...meta,next:page.next,data:important?data.filter(s=>s.time>=this.clock()-86400000):data};
+  }
+  private equationHead='';
+  async equationChanges() {
+    const rows:Story[]=[];
+    let cursor='',done=false;
+    for(let i=0;i<8;i++){
+      const url=new URL(equation);url.searchParams.set('limit','50');
+      if(cursor)url.searchParams.set('before',cursor);
+      const result=await this.request(url,false,json=>({items:reports(row(json).items,true),next:text(row(json).next_cursor,512)}));
+      if(result.stale)throw new WireUnavailable();
+      const {items,next}=result.data;
+      for(const s of items){
+        if(s.key===this.equationHead){done=true;break}
+        rows.push(s);
+      }
+      if(!this.equationHead || done || !next || cursor===next)break;
+      cursor=next;
+    }
+    if(rows.length)this.equationHead=rows[0].key;
+    return rows;
+  }
+  async catchUp(id:string) {
+    const url=new URL(news+'news'); url.searchParams.set('since_id',id);url.searchParams.set('limit','200');
+    return this.request(url,true,json=>reports(row(json).data),true);
+  }
   private cache = new Map<string,Entry>();
   private inflight = new Map<string,Promise<WireResult<unknown>>>();
   private retryAt = new Map<string,number>();
@@ -136,14 +219,8 @@ export class WireService {
       const page = await this.search(feed, query, sort);
       return {checked:page.checked, stale:page.stale, data:page.data.slice(0,limit)};
     }
-    const url = new URL(feed==='equation' ? equation : news + 'news');
-    url.searchParams.set('limit',String(feed==='important'&&sort==='importance'?100:limit));
-    if (feed==='important') url.search += '&hours=24&importance=2'+(sort==='importance'?'&sort=sources':'');
-    const result=await this.request(url, feed!=='equation', json=>newsList(json,feed,this.clock(),sort,feed==='important'?100:limit));
-    // The rolling window advances during cache hits, upstream 304s and outages.
-    if(feed!=='important')return result;
-    const cutoff=this.clock()-86_400_000;
-    return {...result,data:result.data.filter(item=>item.time>=cutoff).sort(compareStories(sort)).slice(0,limit)};
+    const result=await this.page(feed,sort);
+    return {data:result.data.slice(0,limit),checked:result.checked,stale:result.stale};
   }
   detail(key:string) {
     if (!wireKey.test(key)) throw new WireUnavailable(0,400);
@@ -164,7 +241,7 @@ export class WireService {
       const url=new URL(news+'news');
       url.searchParams.set('symbol',asset);url.searchParams.set('limit',String(limit));url.searchParams.set('hours',String(hours));
       if(cursor)url.searchParams.set('cursor',cursor);
-      const result=await this.request(url,false,json=>({rows:reports(row(json).data).slice(0,limit),next:text(row(json).next_cursor,512)})).catch(()=>undefined);
+      const result=await this.request(url,true,json=>({rows:reports(row(json).data).slice(0,limit),next:text(row(json).next_cursor,512)}),!this.active && page===0).catch(()=>undefined);
       if(!result||result.stale){incomplete?.();break;}
       const {rows,next}=result.data;
       items.push(...rows.filter(r=>r.time>=from-86400000&&r.time<=to+3600000));
@@ -172,11 +249,26 @@ export class WireService {
       if(!rows.length||cursor===next||page===2){incomplete?.();break;}
       cursor=next;
     }
-    return items;
+    // Include Equation as well as reports that arrived after the last REST cache fill.
+    const eq=new URL(equation); eq.searchParams.set('coin',asset);eq.searchParams.set('limit','50');
+    const extra=await this.request(eq,false,json=>reports(row(json).items,true),true).catch(()=>undefined);
+    if(!extra || extra.stale)incomplete?.();
+    else {
+      if(extra.data.length===50 && extra.data.at(-1)!.time>from)incomplete?.();
+      items.push(...extra.data);
+    }
+    const unique=new Map<string,Story>();
+    for(const s of [...items,...this.recent.values()]) {
+      if(s.time<from-86400000 || s.time>to+3600000)continue;
+      if(!items.includes(s) && !s.symbols.some(v=>[asset,asset+'USDT'].includes(v.toUpperCase())))continue;
+      if(s.key.startsWith('push-') && items.some(x=>sameEquationStory(s,x)))continue;
+      unique.set(s.key+':'+s.id,s);
+    }
+    return [...unique.values()].sort(compareStories('time'));
   }
-  private async request<T>(url:URL, keyed:boolean, parse:(input:unknown)=>T):Promise<WireResult<T>> {
+  private async request<T>(url:URL, keyed:boolean, parse:(input:unknown)=>T, refresh=false):Promise<WireResult<T>> {
     const key = url.href, cached = this.cache.get(key), now = this.clock();
-    if (cached && now-cached.checked < 29_000) return {data:cached.data as T,checked:cached.checked,stale:false};
+    if (!refresh && cached && now-cached.checked < 29_000) return {data:cached.data as T,checked:cached.checked,stale:false};
     const pending = this.inflight.get(key);
     if (pending) return pending as Promise<WireResult<T>>;
     const auth = keyed && this.token.trim(), pool = url.host+(auth?':private':':public');

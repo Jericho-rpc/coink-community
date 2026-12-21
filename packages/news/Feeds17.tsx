@@ -1,3 +1,4 @@
+import './news-tags.css';
 import {useNewsUpdates} from '@coink/edition';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, Copy, Crosshair, Pause, Play, Sparkles } from 'lucide-react';
@@ -9,7 +10,7 @@ import { getScopedItem, setScopedItem, scopedStorageKey } from '../../src/storag
 import { loadLibrary, matches, persistMarks, reconcileBookmarks, savedKey, savedStories, type Saved } from './library';
 import {useHistory} from './useHistory';
 const feeds: WireFeed[] = ['latest', 'important', 'equation'];
-type Controls = { active: boolean; analyze: (s: string) => void; locate: (t: number) => void };
+type Controls = { active: boolean; analyze: (s: string) => void; locate: (t: number, pair?:string) => void };
 export default function Feeds17(props: Controls) {
   const t = useText(),
     [query, search] = useState(''),
@@ -195,9 +196,9 @@ function Column({
   const term = only ? '' : query.trim();
   const url = '/news?feed=' + id + (id === 'important' ? '&sort='+sort : '');
   const live = active && !paused && !term && !only;
-  const { value:rest, error, busy } = useWire<Story[]>(live ? url : '', version);
+  const { value:rest, error, busy } = useWire<Story[]>(live ? url+'&history=1' : '', version, 0);
   const {value,state}=useNewsUpdates(id,live,rest,sort,retry);
-  const history = useHistory(term ? url + '&q=' + encodeURIComponent(term) : '', active);
+  const history = useHistory(term ? url + '&q=' + encodeURIComponent(term) : url, active && !only && !paused, term ? undefined : rest || {});
   const [shown, show] = useState(24);
   useEffect(() => {
     show(24);
@@ -211,7 +212,7 @@ function Column({
     if (official.size) adopt([...official.values()]);
   }, [id, value, history.pages, adopt]);
   const checked = paused ? last : value?.checked || last;
-  const delayed = !!checked && (now - checked > 90000 || !!value?.stale);
+  const delayed = !!checked && (state!=='live' && (now - checked > 90000 || !!value?.stale));
   const status = paused ? t('已暂停','Paused') : state==='offline' ? t('离线','Offline') : delayed ? t('数据延迟','Delayed') : state==='recovering' ? t('重新连接','Reconnecting') : '';
   const channel = id==='equation' ? 'Equation News' : '1ms';
   useEffect(() => {
@@ -276,6 +277,7 @@ function Column({
   const candidates = only ? savedStories(id,saved,marks,current) : current;
   const local = candidates.filter(s=>matches(s,query));
   const combined = new Map(local.map(s=>[s.key,s]));
+  if(!term && !only) for(const s of history.stories.values()) if(!combined.has(s.key))combined.set(s.key,s);
   if (term) {
     for (const s of history.stories.values()) combined.set(s.key,s);
     // A search can find the official story before it reaches the live column.
@@ -288,7 +290,7 @@ function Column({
     if (id === 'important') return s.time >= now - 86400000 && (s.importance??0)>=2;
     return !term || s.time >= now - (id === 'equation' ? 30 : 14) * 86400000;
   }).sort(compareStories(sort));
-  const rows = term && id !== 'equation' ? results.slice(0, shown) : results;
+  const rows = !only && id !== 'equation' ? results.slice(0, shown) : results;
   // Older versions kept only IDs. Keep those links accessible after they leave the live feed.
   const legacy = only && !query.trim() ? Object.keys(marks).filter(key=>marks[key]&1 && !saved[key] && !combined.has(key) &&
     (key.startsWith('eq-') ? id==='equation' : id==='latest')) : [];
@@ -334,7 +336,10 @@ function Column({
           !only && (term ? history.busy : busy && !paused) ? <div className="wire-loading" role="status" aria-label={t('正在读取','Loading')}/> : <p>{!term && error?t('暂时无法读取快讯','Feed unavailable'):only?t('暂无匹配的收藏','No saved stories'):t('暂无匹配快讯', 'No stories')}</p>
         )}
         {rows.map((s) => {
-          const { title, body, alternate } = storyText(s, en),
+          const display = storyText(s, en), one = id!=='equation',
+            title=one ? s.eventTitle || s.title : display.title,
+            body=one ? s.summary || s.original : display.body,
+            alternate=one ? [...new Set([s.original,s.whatsNew,s.title].filter((v):v is string=>!!v && v!==body && v!==title))] : display.alternate,
             link = s.key.startsWith("push-") ? s.url||s.title : new URL(storyPath(s.key), location.origin).href;
           return (
             <article key={s.key} data-story={s.key} data-read={!!(marks[s.key] & 2)}>
@@ -353,15 +358,20 @@ function Column({
                 {s.importance != null && (
                   <span>
                     {' '}
-                    · {t('重要度', 'Importance')} {s.importance}
+                    · {one ? [t('一般','General'),t('一般','General'),t('重要','Important'),t('重大','Major')][s.importance] : s.importance}
                   </span>
                 )}
               </small>
               <h3>{title}</h3>
-              {body && <p>{body}</p>}
+              {one && (s.sentiment || s.symbols.length>0 || s.category) && <div className="news-facts">
+                {s.sentiment && <span data-tone={s.sentiment} title={t('1ms AI 情绪判断','1ms AI sentiment')}>{s.sentiment==='up'?t('利多','Bullish'):s.sentiment==='down'?t('利空','Bearish'):t('中性','Neutral')}</span>}
+                {s.symbols.map(pair=>/^[A-Z0-9]{1,18}USDT$/.test(pair) ? <button key={pair} type="button" title={t('定位永续合约','Show perpetual')} onClick={()=>locate(s.time,pair)}>{pair}</button> : <span key={pair}>{pair}</span>)}
+                {s.category && <span>{s.category}</span>}
+              </div>}
+              {body && body!==title && <p>{body}</p>}
               {!!alternate.length && (
                 <details>
-                  <summary>{t('其他版本与摘要', 'Other versions & summaries')}</summary>
+                  <summary>{one ? s.truncated?t('原文节选 · 完整内容请打开原文','Excerpt · open source for full text'):t('原文与进展','Original & updates') : t('其他版本与摘要', 'Other versions & summaries')}</summary>
                   {alternate.map((v) => (
                     <p key={v}>{v}</p>
                   ))}
@@ -369,7 +379,7 @@ function Column({
               )}
               <div className="line17">
                 <button className="reports3" disabled={s.key.startsWith("push-")} onClick={(e) => readStory(s.key, e.currentTarget)}>
-                  {t('详情', 'Details')}
+                  {one && s.sources>1?t('展开报道','Reports'):t('详情', 'Details')}
                 </button>
                 {s.url && /^https?:\/\//i.test(s.url) && (
                   <a href={s.url} target="_blank" rel="noopener noreferrer">
@@ -414,6 +424,11 @@ function Column({
             </article>
           );
         })}
+        {!term && !only && !paused && <div className="news-older">
+          {rows.length<results.length ? <button onClick={()=>show(n=>n+24)}>{t('显示更多','Show more')}</button> :
+           history.busy ? <small role="status">{t('正在加载…','Loading…')}</small> :
+           history.failed || history.next ? <button onClick={()=>{show(n=>n+24);history.load()}}>{history.failed?t('加载失败 · 重试','Retry'):t('加载更早快讯','Load older stories')}</button> : rows.length>0 && <small>{id==='important'?t('已到 24 小时边界','End of 24h window'):t('没有更早的可用记录','No earlier stories available')}</small>}
+        </div>}
         {term && <p role="status">
           {rows.length > 0 && <small>{t(`已显示 ${rows.length} 条`, `Showing ${rows.length}`)} </small>}
           {history.capped && <small>{t('1ms 搜索只返回最新 100 条匹配，请细化关键词。','1ms search returns only the latest 100 matches. Narrow your search.')} </small>}

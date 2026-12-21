@@ -4,9 +4,10 @@ export const wireKey = /^(?:event|report|eq)-[1-9]\d{0,15}$/;
 export type Story = {
   key: string; id: string; title: string; en?: string; time: number; summary: string; summaryEn?: string;
   original: string; originalEn?: string; source: string; url: string; symbols: string[]; sources: number; importance?: number;
+  sentiment?: 'up'|'down'|'neutral'; category?: string; truncated?: boolean; eventTitle?: string; whatsNew?: string;
 };
 export type EventDetail = { key: string; title: string; first: number; firstSource: string; reports: Story[] };
-export type WireResult<T> = { data: T; checked: number; stale: boolean; archived?: boolean };
+export type WireResult<T> = { data: T; checked: number; stale: boolean; archived?: boolean; next?: string };
 export type HistoryResult = WireResult<Story[]> & { next?: string; capped?: boolean };
 
 // Equation's live messages lack the REST story number. Include the whole headline

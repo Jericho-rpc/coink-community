@@ -54,8 +54,9 @@ export function mountWire(app:Application, workspace:string, config:WireConfig, 
     const sort = z.enum(['importance','time']).default('importance').parse(req.query.sort);
     const query = z.string().trim().max(80).optional().parse(req.query.q);
     // Existing callers still receive the original 24-item response shape.
-    if (query && req.query.history === '1') {
-      const before = z.string().trim().min(1).max(512).optional().parse(req.query.before);
+    if (req.query.history === '1') {
+      const before = z.string().trim().min(1).max(540).optional().parse(req.query.before);
+      if (!query) return respond(res,()=>service.page(feed,sort,before));
       if (before && feed !== 'equation') return void res.status(400).json({error:'Cursor unavailable'});
       return respond(res,()=>service.search(feed,query,sort,before));
     }
