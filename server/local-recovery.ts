@@ -13,7 +13,8 @@ import { API_CONTRACT_VERSION } from '../shared/api-contract.ts';
 import { migrationReport, type MigrationReport } from '../shared/backup-plan.ts';
 import productPackage from '../package.json' with { type: 'json' };
 import { parseBackgroundCursors } from './background-budget.ts';
-import { modelGovernanceStateSchema } from './model-governance.ts';
+import { workspacePreferencesSchema } from '../shared/workspace-preferences.ts';
+import { modelGovernanceStateSchema, receiptHistorySchema } from './model-governance.ts';
 import { modelCapabilitiesStateSchema } from './model-capabilities.ts';
 
 // Offline Node tooling only. Never imported by the HTTP app or Cloudflare Worker.
@@ -23,7 +24,7 @@ const MAX_FILES = 4096, MAX_FILE_BYTES = 8 * 1024 ** 3, MAX_TOTAL_BYTES = 64 * 1
 const JSON_CHECK_BYTES = 24 * 1024 * 1024;
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const dataPathPattern = new RegExp(`^(news\\.sqlite|local-models\\.json|btc-history/((history|long-short|depth-v2)\\.sqlite|(provider-quota|coins|v2-feed-venues|v2-venues)\\.json)|workspace\\.json|memory\\.json|background-cursors\\.json|model-usage\\.json|model-capabilities\\.json|order-flow\\.sqlite|commercial/accounts\\.sqlite|tenants/${uuid}/(workspace|memory|background-cursors)\\.json)$`);
+const dataPathPattern = new RegExp(`^(news\\.sqlite|local-models\\.json|btc-history/((history|long-short|depth-v2)\\.sqlite|(provider-quota|coins|v2-feed-venues|v2-venues)\\.json)|workspace\\.json(?:\\.preferences\\.json)?|memory\\.json|background-cursors\\.json|model-usage(?:-history-(?:[0-5][0-9]|6[0-3]))?\\.json|model-capabilities\\.json|order-flow\\.sqlite|commercial/accounts\\.sqlite|tenants/${uuid}/(workspace(?:\\.json\\.preferences)?|memory|background-cursors)\\.json)$`);
 const fail = (message: string): never => { throw new Error(message); };
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const aad = (id: string, index: number, path: string) => Buffer.from(`${FORMAT}|${id}|${index}|${path}`);
@@ -140,6 +141,8 @@ async function validateFile(path: string, relativePath: string): Promise<Manifes
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('JSON资料必须为对象');
   const object = value as Record<string, unknown>;
   if (relativePath.endsWith('background-cursors.json')) { parseBackgroundCursors(object); return 'background-cursors-schema'; }
+  if (relativePath.endsWith('workspace.json.preferences.json')) { workspacePreferencesSchema.parse(object); return 'json-object-and-identities'; }
+  if (relativePath.startsWith('model-usage-history-')) { receiptHistorySchema.parse(object); return 'model-usage-schema'; }
   if (relativePath === 'model-usage.json') { modelGovernanceStateSchema.parse(object); return 'model-usage-schema'; }
   if (relativePath === 'model-capabilities.json') { modelCapabilitiesStateSchema.parse(object); return 'model-capabilities-schema'; }
   for (const name of ['plans', 'alerts', 'positions', 'journal', 'sessions', 'strategies', 'strategyEvents', 'automations', 'automationRuns', 'notifications', 'reports', 'entries', 'entryRequests', 'analysisRequests', 'researchRequests', 'strategyRequests', 'recordRequests', 'automationRequests', 'importBatches']) {

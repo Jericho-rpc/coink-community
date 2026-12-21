@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CoinK Community · 使用指南 / Guide</title>
 <style>html{color-scheme:light dark;font:16px/1.8 system-ui,'Microsoft YaHei UI',sans-serif}body{max-width:880px;margin:auto;padding:32px 5% 96px;overflow-wrap:anywhere}h2{margin-top:2em;border-top:1px solid #8886;padding-top:1em}pre,code{font:14px/1.6 monospace;background:#8882;border-radius:4px}pre{padding:16px;overflow:auto}a{color:light-dark(#06694c,#55deb5)}nav{display:flex;gap:16px;flex-wrap:wrap}</style>
 <nav><a href="/chart">CoinK · 看盘</a><a href="/data">数据市场</a><a href="/news">新闻</a><a href="/ai">AI</a><a href="#orders">订单</a><a href="#backup">备份</a><a href="#en">English</a></nav>
-<h1>社区版使用指南 · 1.9.2</h1>
+<h1>社区版使用指南 · 1.10.0</h1>
 <p>安装 Node.js 24.14 或更新版本，在项目根目录依次运行 <code>npm ci</code>、<code>npm run build</code>、<code>npm start</code>。打开终端显示的本机地址。无需官网账户。保留启动窗口，Ctrl+C 停机。浏览器资料按地址、端口和浏览器用户区分。</p>
 <h2>看盘、提醒与历史</h2><p>选择交易所、品种和周期，核对现货或永续。行情由浏览器直连；报价不更新时检查交易所连通性和数据时间。浏览器回测使用已有 K 线，结果不代表实盘表现。价格提醒按市场保存一个，刷新或切回恢复，仅在当前看盘页可见且有新成交时检查；不补报离线穿价，触发后清除。</p>
 <p>可选的 BTC 七天录制：另开终端执行 <code>node scripts/history-recorder.mjs</code>，或双击 Coink-History.cmd。看盘 → 历史记录 → 打开服务器记录。自启动时刻开始记录，有缺口的区间不会凭空补齐。<a href="https://github.com/coinksi/coink-community/blob/main/docs/history-recorder.md">安装、SSH 与停机说明</a>。</p>

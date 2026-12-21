@@ -25,7 +25,7 @@ import { saveAutomationRequest, reserveAutomationRun, type AutomationInput, type
 import './DeepWorkspace.css';
 
 type Tab = 'jobs' | 'history' | 'inbox';
-type Runtime = { running: boolean; notice?: string };
+type Runtime = { running: boolean; notice?: string; recoveryPending?: boolean; storageRetries?: {id:string; name:string; at:number}[] };
 type JobInput = AutomationInput;
 const taskLabels = {
   zh:{actionNames:{market_report:'行情研究报告',strategy_check:'个人策略检查',reminder:'工作区提醒'},
@@ -226,6 +226,8 @@ export default function AutomationCenter({ toast, initialTab = 'jobs', onUnreadC
     </div>}
     {error && <div className="error-banner" role="alert">{error}<button onClick={() => void load()}>{t("重试","Retry")}</button></div>}
     {recoveryNotice && <p className="warning-text" role="status">{recoveryNotice}</p>}
+    {runtime?.recoveryPending && <p role="alert">{t('工作区空间不足，自动任务待恢复。请先导出并清理历史记录。','Workspace full. Export and trim history to resume scheduled jobs.')}</p>}
+    {runtime?.storageRetries?.map(row => <p role="status" key={row.id}>{row.name} · {t('工作区空间不足，请先清理历史。最早重试时间：','Storage full. Trim history. Next retry after: ')}{date(row.at)}</p>)}
     <AutomationRecoveryPanel creates={recovery.creates} runs={recovery.runs} damaged={recovery.damaged} notice={recovery.notice} jobs={jobs} busy={!!busy||editorBusy} onReload={recovery.reload} onCreate={row=>void recoverCreate(row)} onRun={row=>void runJob({id:row.jobId,revision:'metadataMissing' in row?1:row.revision},row)} onForgetCreate={forgetCreate} onForgetRun={forgetRun} onDiscard={recovery.discard}/>
     {initialTab!=='inbox'&&<div className="deep-tabs" role="tablist" aria-label={t('任务','Tasks')}><button role="tab" aria-selected={tab === 'jobs'} className={tab === 'jobs' ? 'selected' : ''} onClick={() => setTab('jobs')}>{t('定时任务','Scheduled')} · {jobs.length}</button><button role="tab" aria-selected={tab === 'history'} className={tab === 'history' ? 'selected' : ''} onClick={() => setTab('history')}>{t('执行历史','Run history')}</button></div>}
     {!loading&&!tasksTrusted&&(tab==='jobs'||tab==='history'&&!historyJob)&&<p className="warning-text" role="status">{tasksLoaded?t('任务读取失败，以下保留上次列表。重新读取成功前暂停任务修改和新执行。',"Could not load tasks. Refresh before changing or running them."):t('任务尚未读取成功，请点击上方重试。',"Tasks unavailable. Retry above.")}</p>}

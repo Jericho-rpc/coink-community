@@ -6,7 +6,7 @@ const lock=JSON.parse(read('package-lock.json'));
 assert.equal(lock.version,version);
 assert.equal(lock.packages[''].version,version);
 for(const [file,pattern] of [
-  ['README.md',/alt="v([\d.]+)"/],['README.zh-CN.md',/>v([\d.]+) ·/],
+  ['NOTICE',/^CoinK Community ([\d.]+)/],['README.md',/alt="v([\d.]+)"/],['README.zh-CN.md',/>v([\d.]+) ·/],
   ['CHANGELOG.md',/^## ([\d.]+)/m],['public/guide.html',/<h1>[^<]* · ([\d.]+)</],
   ['packages/terminal/App.tsx',/<h3>CoinK ([\d.]+)</],['packages/data-market/data-market.ts',/version:'([\d.]+)', routes/]
 ])assert.equal(read(file).match(pattern)?.[1],version,file);

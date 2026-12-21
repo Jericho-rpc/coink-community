@@ -12,7 +12,7 @@ import type { AutomationJob, AutomationRun, AutomationRequest, AutomationSchedul
 import {addNotification} from './notifications.ts';
 import { INTERVALS, SYMBOLS, getMarket, serverMarketDisabled } from './market.ts';
 import { intervalSeconds } from './engine.ts';
-import { isStoreWriteBlocked, type Store } from './store.ts';
+import { isStoreWriteBlocked, WorkspaceStorageLimitError, type Store } from './store.ts';
 import { validateAutomationSchedule as scheduleSchema, nextAutomationRun as nextRun, previewAutomationPlan } from './automation-schedule.ts';
 import { RuntimeError } from './runtime-error.ts';
 import { withWorkspace, workspaceId } from './workspace-context.ts';
@@ -186,6 +186,43 @@ function makeRuntime(store: Store, get: typeof getMarket, options: { intervalMs?
   let timer: NodeJS.Timeout | null = null, ticking = false, stopped = false, generation = 0, inFlightJobs = 0;
   const running = { ...runtime, running: false, marketChecksEnabled, notice: marketChecksEnabled ? runtime.notice : '服务端行情已停用。行情报告和策略监测暂停，定时文字提醒仍可运行。' };
   const activeRuns = new Map<string, AbortController>();
+  const retryAt = new Map<string, number>();
+  const status = () => ({ ...running, recoveryPending, storageRetries: [...retryAt].flatMap(([id,at]) => {
+    const job = store.data.automations.find(j => j.id === id && j.enabled);
+    return job ? [{ id, name: job.name, at }] : [];
+  }) });
+  function finishReminder(job: AutomationJob, run: AutomationRun, request?: AutomationRequest) {
+    // Nothing leaves the process. Publish the occurrence, result, request receipt
+    // and local notification together, never a separately committed running row.
+    const at = now(), after = { ...job, lastRunAt: at, updatedAt: at };
+    consumeOnceSchedule(after);
+    after.nextRunAt = after.enabled ? nextRun(after.schedule, at, at) : null;
+    const policy = automationMissedPolicy(job.missedPolicy);
+    const window = policy.mode === 'skip' ? AUTOMATION_TIMELY_SECONDS : policy.maxLatenessSeconds;
+    const late = run.scheduledFor === undefined ? 0 : at - run.scheduledFor;
+    run.completedAt = at;
+    if (late > window) {
+      run.status = 'skipped';
+      run.error = '计划延迟 ' + late + ' 秒，超过 ' + window + ' 秒窗口，本次已跳过。' + automationMissedNotice(policy);
+    } else {
+      run.status = 'succeeded';
+      run.output = clean(job.prompt,4000);
+    }
+    const data = store.data;
+    const notice = {
+      id: ids(), createdAt: at, read: false, kind: 'automation' as const, jobId: job.id, runId: run.id,
+      title: (run.error ? '任务跳过：' : '任务完成：') + job.name,
+      body: run.error ?? (run.output.length > 1000 ? run.output.slice(0,1000) + '\n\n内容较长，查看详情可读取完整结果。' : run.output),
+    };
+    store.commitReminder({
+      automations: data.automations.map(j => j === job ? after : j),
+      automationRuns: [run,...data.automationRuns].filter((row,i) => i < AUTOMATION_RUN_LIMIT || row.status === 'running'),
+      notifications: [notice,...data.notifications].slice(0,2000),
+      ...(request ? { automationRequests: [request,...(data.automationRequests ?? [])] } : {}),
+    });
+    retryAt.delete(job.id);
+    return run;
+  }
   function cancelRun(runId: string) {
     const run = store.data.automationRuns.find(row => row.id === runId);
     if (!run) throw new RuntimeError(404, 'automation_run_missing', '执行记录不存在或已超出保留范围。');
@@ -216,6 +253,7 @@ function makeRuntime(store: Store, get: typeof getMarket, options: { intervalMs?
     requireCurrent(); locks.add(lock); inFlightJobs++;
     try {
       run = { id: request?.resourceId ?? ids(), jobId: job.id, jobName: job.name, trigger, ...(scheduledFor ? { scheduledFor } : {}), status: 'running', createdAt: now(), startedAt: now(), completedAt: null, output: '', jobSnapshot: structuredClone(job) };
+      if (job.action === 'reminder') return finishReminder(job, run, request);
       activeRuns.set(`${store.path}:${run.id}`, controller);
       // Receipts outlive display history so an old request can never execute again.
       if (request) (store.data.automationRequests ??= []).unshift(request);
@@ -232,7 +270,6 @@ function makeRuntime(store: Store, get: typeof getMarket, options: { intervalMs?
           run.status = 'skipped'; run.completedAt = now(); run.error = `计划已延迟 ${now() - scheduledFor} 秒，超过本任务的 ${maxLateness} 秒窗口，本次已跳过。${automationMissedNotice(policy)}`;
           addNotification(store, {kind:'automation',title:`任务跳过：${job.name}`,body:run.error,jobId:job.id,runId:run.id});
         }
-        else if (job.action === 'reminder') run.output = clean(job.prompt, 4000);
         else if (job.action === 'strategy_check') {
           const strategy = store.data.strategies.find(s => s.id === job.strategyId);
           if (!strategy || strategy.status !== 'active') throw new RuntimeError(409, 'strategy_not_active', '关联策略不存在或未启用，任务不会隐式激活策略。');
@@ -315,6 +352,7 @@ function makeRuntime(store: Store, get: typeof getMarket, options: { intervalMs?
     if(ticking || stopped)return; ticking=true;
     const available = () => !stopped && (budget?.shouldContinue?.() ?? true);
     try {
+      if (recoveryPending) { initialize(true); if (recoveryPending) return; }
       const cursors = budget ? backgroundCursors(store.path) : undefined;
       const active = marketChecksEnabled ? store.data.strategies.filter(strategy => strategy.status === 'active') : [];
       const strategies = budget ? afterBackgroundCursor(active, cursors?.strategies).slice(0, budget.maxStrategies ?? Infinity) : active;
@@ -327,40 +365,52 @@ function makeRuntime(store: Store, get: typeof getMarket, options: { intervalMs?
           if (isStoreWriteBlocked(error) || budget && !(error instanceof RuntimeError && error.status === 409)) throw error;
         }
       }
-      const due = store.data.automations.filter(j => (marketChecksEnabled || j.action === 'reminder') && j.enabled && j.nextRunAt !== null && j.nextRunAt <= now());
+      for (const [id,at] of retryAt) if (at <= now() || !store.data.automations.some(j => j.id === id && j.enabled)) retryAt.delete(id);
+      const due = store.data.automations.filter(j => !retryAt.has(j.id) && (marketChecksEnabled || j.action === 'reminder') && j.enabled && j.nextRunAt !== null && j.nextRunAt <= now());
       const jobs = budget ? afterBackgroundCursor(due, cursors?.jobs).slice(0, budget.maxJobs ?? Infinity) : due;
       for (const job of jobs) {
         if (!available()) return;
         if (budget) advanceBackgroundCursor(store.path, 'jobs', job.id);
         if (store.data.automations.includes(job) && job.enabled && job.nextRunAt !== null && job.nextRunAt <= now() && !locks.has(`${store.path}:${job.id}`)) {
-          const run = await executeJob(job,'schedule',job.nextRunAt);
+          let run: AutomationRun;
+          try { run = await executeJob(job,'schedule',job.nextRunAt); }
+          catch (error) {
+            if (job.action !== 'reminder' || !(error instanceof WorkspaceStorageLimitError)) throw error;
+            retryAt.set(job.id, now() + 30);
+            continue;
+          }
           if (budget && run.status === 'failed') throw new RuntimeError(503, 'background_job_failed', '后台任务未完成，已保存失败记录；本次执行不会自动重试。');
         }
       }
     } finally {ticking=false;}
   }
   function recoverRuns() {
+    let changed = false;
     for (const run of store.data.automationRuns) {
       // Older releases consumed a once-only plan only after completion. Preserve
       // later edits while repairing an occurrence already started by that version.
       const job = store.data.automations.find(job => job.id === run.jobId);
       if (job?.schedule.type === 'once' && job.enabled && (run.jobSnapshot
         ? run.jobSnapshot.revision === job.revision
-        : run.trigger === 'schedule' && run.scheduledFor === job.nextRunAt)) consumeOnceSchedule(job);
+        : run.trigger === 'schedule' && run.scheduledFor === job.nextRunAt)) { consumeOnceSchedule(job); changed = true; }
       if (run.status === 'running' && !locks.has(`${store.path}:${run.jobId}`)) {
         // Repair older releases which advanced recurring schedules only after
         // completion. Preserve a user's later edit and skip the unknown run.
         if (job?.enabled && job.schedule.type !== 'once' && run.trigger === 'schedule' && run.scheduledFor !== undefined
           && run.jobSnapshot?.revision === job.revision && job.nextRunAt !== null && job.nextRunAt <= run.scheduledFor)
           job.nextRunAt = nextRun(job.schedule, now(), job.lastRunAt);
+        changed = true;
         run.status = 'interrupted'; run.completedAt = now(); run.error = '服务重启时任务尚未确认完成，未自动重试本次执行。请核对原结果后再决定是否重新执行。';
         addNotification(store,{kind:'error',title:`任务中断：${run.jobName}`,body:run.error,jobId:run.jobId,runId:run.id});
       }
     }
+    return changed;
   }
   function restoreSchedules() {
+    let changed = false;
     for (const job of store.data.automations) if (job.enabled && (marketChecksEnabled || job.action === 'reminder')) {
       try {
+        const previous = job.nextRunAt;
         automationMissedPolicy(job.missedPolicy);
         // Both hosts preserve the next durable occurrence. Tick applies the same
         // bounded lateness policy, rather than silently discarding it on Node.
@@ -368,24 +418,39 @@ function makeRuntime(store: Store, get: typeof getMarket, options: { intervalMs?
         if (job.schedule.type === 'manual') job.nextRunAt = null;
         else if (job.nextRunAt === null) job.nextRunAt = job.schedule.type === 'once' ? Math.ceil(Date.parse(job.schedule.value) / 1000) : next;
         if (job.nextRunAt !== null && (!Number.isSafeInteger(job.nextRunAt) || job.nextRunAt <= 0)) throw new Error('Invalid occurrence');
+        changed ||= previous !== job.nextRunAt;
       } catch {
+        changed = true;
         job.enabled = false; job.nextRunAt = null;
         addNotification(store,{kind:'error',title:`任务计划已暂停：${job.name}`,body:'原计划无效，请编辑计划后恢复。',jobId:job.id});
       }
     }
+    return changed;
   }
-  return { running, executeJob, cancelRun, tick, get busy() { return ticking || inFlightJobs > 0 || [...(strategyChecks.get(store)?.keys() ?? [])].some(key => key.startsWith(store.path + ':')); }, startExternal() {
+  let recoveryPending = false;
+  function initialize(resetMarket: boolean) {
+    recoveryPending = store.overLimit;
+    if (recoveryPending) return;
+    let changed = recoverRuns();
+    if (resetMarket && marketChecksEnabled) for (const s of store.data.strategies) if (s.status === 'active') {
+      changed ||= s.lastCandle !== null || s.lastSource !== null || s.lastMatched !== false;
+      s.lastCandle = null; s.lastSource = null; s.lastMatched = false;
+    }
+    if (restoreSchedules() || changed || store.needsInitialization) {
+      try { store.save(); }
+      catch (error) {
+        if (!(error instanceof WorkspaceStorageLimitError)) throw error;
+        recoveryPending = true;
+      }
+    }
+  }
+  return { running, status, executeJob, cancelRun, tick, get busy() { return ticking || inFlightJobs > 0 || [...(strategyChecks.get(store)?.keys() ?? [])].some(key => key.startsWith(store.path + ':')); }, startExternal() {
     stopped = false; generation++; running.running = true;
-    recoverRuns();
-    restoreSchedules();
-    // Durable alarms resume persisted schedules and candle baselines after eviction.
-    store.save();
+    initialize(false);
   }, start() {
     if (timer) return () => this.stop(); stopped = false; generation++; running.running = true;
-    recoverRuns();
-    if (marketChecksEnabled) for(const s of store.data.strategies)if(s.status==='active'){s.lastCandle=null;s.lastSource=null;s.lastMatched=false;}
-    restoreSchedules();
-    store.save(); void tick().catch(() => {}); timer = setInterval(() => { void tick().catch(() => {}); }, options.intervalMs ?? 30000); timer.unref();
+    initialize(true);
+    void tick().catch(() => {}); timer = setInterval(() => { void tick().catch(() => {}); }, options.intervalMs ?? 30000); timer.unref();
     return () => this.stop();
   }, stop() { if (timer) clearInterval(timer); timer = null; stopped = true; generation++; running.running = false; for (const controller of activeRuns.values()) controller.abort(new RuntimeError(409, 'automation_changed', '服务已停止，本次结果已取消；外部用量可能已经产生。')); for (const strategy of store.data.strategies) invalidateStrategyCheck(strategy); } };
 }
@@ -396,7 +461,7 @@ export function createLocalRuntime(store: Store, get: typeof getMarket = getMark
   const scoped = <T>(action: () => T) => workspace ? withWorkspace(workspace, action) : withResourceLease(action);
   const stop = () => { scoped(() => worker.stop()); if (liveRuntimes.get(workspacePath) === worker) liveRuntimes.delete(workspacePath); };
   return {
-    running: worker.running,
+    running: worker.running, status: () => scoped(worker.status),
     get busy() { return scoped(() => worker.busy); },
     executeJob: (...args: Parameters<typeof worker.executeJob>) => scoped(() => worker.executeJob(...args)),
     cancelRun: (id: string) => scoped(() => worker.cancelRun(id)),
@@ -590,7 +655,7 @@ export function attachDeepRuntimeRoutes(app: Application, store: Store, get: typ
     if (parsed.action !== 'market_report' && parsed.reportMemoryOptions?.personalDataMode === 'include') throw new RuntimeError(400, 'report_memory_action_unsupported', '提醒和策略检查不支持读取研究记忆；请关闭此选项。');
     const time=now();return{id:prior?.id??ids(),name:parsed.name,action:parsed.action,prompt:parsed.prompt,symbol:parsed.symbol,interval:parsed.interval,...(parsed.action==='strategy_check'?{strategyId:parsed.strategyId}:{}),...(parsed.action==='market_report'?{reportMemoryOptions:memory,...(include?{reportMemoryConfirmedAt:preservedConsent?prior!.reportMemoryConfirmedAt:time}:{})}:{}),schedule,missedPolicy:automationMissedPolicy(parsed.missedPolicy),enabled:parsed.enabled,revision:(prior?.revision??0)+1,nextRunAt:parsed.enabled?nextRun(schedule,time,null):null,lastRunAt:prior?.lastRunAt??null,createdAt:prior?.createdAt??time,updatedAt:time};
   };
-  app.get('/api/automations',(_req,res)=>res.json({jobs:store.data.automations,runs:store.data.automationRuns.filter((run,index)=>index<100||run.status==='running'),runtime:worker().running,
+  app.get('/api/automations',(_req,res)=>res.json({jobs:store.data.automations,runs:store.data.automationRuns.filter((run,index)=>index<100||run.status==='running'),runtime:worker().status(),
     retention:{jobs:store.data.automations.length,jobLimit:AUTOMATION_JOB_LIMIT,runs:store.data.automationRuns.length,runLimit:AUTOMATION_RUN_LIMIT,notifications:store.data.notifications.length,notificationLimit:2000}}));
   app.post('/api/automations/preview',(req,res)=>res.json(previewAutomationPlan(z.object({schedule:z.unknown(),enabled:z.boolean(),missedPolicy:automationMissedPolicySchema.optional()}).strict().parse(req.body))));
   app.get('/api/automations/export',(_req,res)=>res.json({schema:'coink-automation-export-v1',exportedAt:now(),jobs:store.data.automations,runs:store.data.automationRuns,notifications:store.data.notifications,

@@ -242,7 +242,9 @@ export function collectFacts(d:StudyData,language:'zh'|'en',structures:ChartStru
 }
 
 export async function studyNews(d:StudyData,wire:Pick<WireService,'list'|'detail'> & Partial<Pick<WireService,'around'>>){
-  const extra=d.event&&wire.around?wire.around(d.market.base,d.from,d.to).catch(()=>[]):[];
+  let truncated=false;
+  const incomplete=()=>{truncated=true};
+  const extra=d.event&&wire.around?wire.around(d.market.base,d.from,d.to,incomplete).catch(()=>{incomplete();return []}):[];
   const [result,nearby]=await Promise.all([Promise.allSettled([wire.list('latest'),wire.list('important'),wire.list('equation')]),extra]);
   const articles=new Map<string,Story>();let feeds=0;
   const include=(row:Story)=>{
@@ -262,7 +264,7 @@ export async function studyNews(d:StudyData,wire:Pick<WireService,'list'|'detail
     const first=detail.data.reports.filter(x=>x.time>=d.from-86400000&&x.time<=r.time).sort((a,b)=>a.time-b.time)[0];
     if(first)articles.set(r.key,{...first,key:r.key});
   }));
-  return {feeds,items:closest.map(r=>articles.get(r.key)!).sort((a,b)=>a.time-b.time)};
+  return {feeds,truncated,items:closest.map(r=>articles.get(r.key)!).sort((a,b)=>a.time-b.time)};
 }
 
 export function appendStudyNews(facts:Fact[],d:StudyData,zh:boolean,news?:Awaited<ReturnType<typeof studyNews>>){
@@ -272,6 +274,7 @@ export function appendStudyNews(facts:Fact[],d:StudyData,zh:boolean,news?:Awaite
     extra({group:'news',fetchedAt:Date.now(),label:item.source.slice(0,150),value:((zh?item.title:item.en||item.title)+' · '+(zh?item.summary:item.summaryEn||item.summary)).slice(0,550),
       tone:'flat',coverage:'partial',story:item.key,from:item.time,to:item.time+1,relation});
   }
+  if(news?.truncated)extra({group:'news',label:zh?'事件报道':'Event timeline',value:zh?'事前 24 小时报道未完整覆盖（上游或翻页限制）':'Incomplete 24h pre-event coverage (feed or page limit)',coverage:'partial',tone:'unknown',from:d.from,to:d.to});
   if(!news?.items.length||news.feeds<3)extra({group:'news',label:zh?'资讯覆盖':'News coverage',value:`${news?.feeds??0}/3 · ${zh?'可用列表，未检索到不等于没有消息':'available feeds; no match is inconclusive'}`,coverage:'missing',tone:'unknown',from:d.from,to:d.to});
 }
 

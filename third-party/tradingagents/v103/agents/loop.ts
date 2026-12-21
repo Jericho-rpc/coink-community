@@ -190,7 +190,7 @@ export async function runAgent(
   let window = spec.contextWindow;
   let contextRetried = false;
   // A model that needs every turn's reasoning back keeps it when a result is set aside.
-  const keeping = { keepReasoning: deps.client.keepsReasoning === "conversation" };
+  const keeping = { historyLength: history.length, keepReasoning: deps.client.keepsReasoning === "conversation" };
   let elisionNoted = false;
   // At a cap, research ends and bookkeeping does not: the final steps run only the calls of tools that
   // still run there, until one writes the answer; the last of them may not call tools.
@@ -215,7 +215,7 @@ export async function runAgent(
       const final = cap !== undefined;
       const lastFinal = final && finalSteps === MODEL.finalSteps - 1;
       if (window !== undefined) {
-        const tools = deps.registry.specs(spec.tools);
+        const tools = lastFinal ? [] : deps.registry.specs(spec.tools);
         const output = outputLimit(spec, final, window) ?? MODEL.defaultOutputTokens;
         // The window holds the request and its output; a model may take in less than that leaves.
         const bound = spec.inputLimit !== undefined ? Math.min(window, spec.inputLimit + output) : window;
@@ -238,7 +238,7 @@ export async function runAgent(
       }
       // The wrap-up instruction is for this request only; the saved conversation does not keep it.
       const request = final ? [...messages, { role: "user" as const, text: WRAP_UP }] : messages;
-      const chars = requestChars(spec.system, request, deps.registry.specs(spec.tools));
+      const chars = requestChars(spec.system, request, lastFinal ? [] : deps.registry.specs(spec.tools));
       const limit = outputLimit(spec, final, window);
       // A final answer a time limit forced is written without thinking, where the model allows it.
       const hurried = final && cap === "time" ? spec.hurriedSampling : undefined;

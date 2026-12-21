@@ -1,5 +1,12 @@
 # CoinK Community
 
+## 1.10.0 · 2026-12-21
+
+- Restore access to oversized local workspaces, isolate reminder write failures and store preference changes separately. Back up the new sidecars alongside existing data.
+- Reconcile interrupted reservations before dispatch, normalize usage receipts and limit receipt history rewrites.
+- Keep research tools discoverable on demand, size requests by model context and flag unsupported prices and citations. No change to the set of analysis methods.
+- Refresh the rolling 24-hour news ranking from cached candidates, search the full event window within the page budget and flag partial coverage. Consolidate legacy UI entries and check NOTICE at release.
+
 ## 1.9.2 · 2026-12-21
 
 Use canonical terminal and market modules. Add startup checks, Windows bootstrap, container instructions and asset reporting. Includes the 1.9.1 order recovery, migration, evidence, alert and news changes.

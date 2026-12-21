@@ -121,6 +121,10 @@ export function AgentAnswer({
           {a.tools.map((t,i)=><details key={i} className="rd-query"><summary>{i+1}. {toolLabel(t.name,zh,t.params,marketTimeZoneLabel)} · {t.source??a.market} · {t.reused?(zh?'复用':'Reused'):t.state==='ok'?(zh?'完成':'Done'):t.state==='refused'?(zh?'拒绝':'Refused'):(zh?'未完成':'Incomplete')} · {t.ms} ms</summary><small>{t.at&&new Date(t.at).toLocaleString()}</small><pre>{t.params}</pre><pre>{t.result??(t.state==='ok'?a.evidence.filter(x=>x.name===t.name)[a.tools.slice(0,i).filter(x=>x.name===t.name&&x.state==='ok').length]?.data:'')}</pre></details>)}
         </details>
       )}
+      {a.verification==='unverified'&&<p className="agent-warn" role="status">
+        {zh?'部分数字或引用未通过核对，请查看下方资料。':'Some figures or references could not be verified. Check the sources below.'}
+      </p>}
+      {a.verification==='quote-matched'&&<small>{zh?'已核对引用的现价':'Cited last price checked'}</small>}
       <div className="study-answer markdown sd-prose">
         <Markdown sourceLinksOnly citations={citations} onCitation={reveal}>
           {content}

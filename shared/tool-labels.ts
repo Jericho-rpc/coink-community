@@ -1,4 +1,5 @@
 const toolTitles: Record<string, string> = {
+  select_tools: '选择研究工具',
   list_data_sources: '数据源目录',
   query_data_source: '授权套餐数据',
   request_paid_data: '按次数据报价申请',

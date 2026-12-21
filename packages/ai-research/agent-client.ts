@@ -23,9 +23,12 @@ function messagesOf(messages:Message[],encrypted:Map<string,Record<string,unknow
  });
 }
 class HttpFailure extends Error { constructor(readonly status:number){super(`模型接口返回 HTTP ${status}`)} }
+class ContextFailure extends Error {
+ constructor(){super('模型上下文过长，请缩短问题或另开会话 / Context too long. Shorten the question or start another chat.')}
+}
 export function agentClient(settings:Settings,record:AgentRecord,guard:()=>void):ModelClient{
  const replay=new Map<string,Record<string,unknown>[]>();
- let plain=false,retries=0;
+ let plain=false,retries=0,rejectedBytes=0;
  return {model:record.model,keepsReasoning:'turn',async *stream(request:ModelRequest,signal= new AbortController().signal):AsyncGenerator<ModelChunk>{
    const role=activeStudyRole()!;
    const cfg=resolveModelSettings(settings),base=endpointUrl(cfg.baseUrl),protocol=modelProtocol(base,cfg.model);
@@ -42,12 +45,21 @@ export function agentClient(settings:Settings,record:AgentRecord,guard:()=>void)
      const raw=modelRequestBody(protocol,cfg.model,messages,limit,tools,undefined,role.effort);
      Reflect.deleteProperty(raw,'response_format');Reflect.deleteProperty(raw,'parallel_tool_calls');
      const body=JSON.stringify({...raw,stream:true,...(new URL(base).hostname==='api.openai.com'?{prompt_cache_key:'ck:'+record.sessionId,...(protocol==='responses'&&(raw as any).reasoning?{reasoning:{...(raw as any).reasoning,summary:'auto'}}:{})}:{}),...(protocol==='responses'?{max_output_tokens:limit,include:['reasoning.encrypted_content']}:{stream_options:{include_usage:true}})});
+     // Re-check the actual serialized request, including provider-specific replay items.
+     if(rejectedBytes && Buffer.byteLength(body)>=rejectedBytes)throw new ContextFailure();
+     const recovering=!!rejectedBytes;
+     rejectedBytes=0;
      return governedModelCall({protocol,body,maxOutputTokens:limit,signal},async lease=>{
        guard();const live=resolveModelSettings(settings);
        if(live.baseUrl!==cfg.baseUrl||live.model!==cfg.model||live.model!==record.model||process.env.COINK_AI_ENABLED==='0')throw new Error('模型配置变化或已暂停');
        const key=modelApiKey(live);record.calls++;
        const response=await fetch(modelRequestUrl(base,protocol),{method:'POST',body,signal:lease.signal??signal,redirect:'manual',headers:{'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})}});
        if(!response.ok){record.input=record.output=null;delete record.cost;delete record.flashCeiling;lease.finish('http-error',undefined,response.status);const err=await responseText(response,32000).catch(()=>'');
+         if([400,413,422].includes(response.status)&&/context[_ -](?:length[_ -]exceeded|window[_ -]exceeded|limit[_ -]exceeded)|maximum context length|context (?:window|length).{0,60}(?:exceed|too (?:large|long))|input_too_long|too many input tokens/i.test(err)){
+           if(!recovering)rejectedBytes=Buffer.byteLength(body);
+           replay.clear();
+           throw new ContextFailure();
+         }
          if(tools.length&&[400,422].includes(response.status)&&/(?:tools?|function.call(?:ing)?).{0,80}(?:unsupported|not supported|not allowed|unavailable)|(?:unsupported|does not support).{0,80}(?:tools?|function.call)/i.test(err))throw new HttpFailure(422);
          throw new HttpFailure(response.status===422?400:response.status);
        }
@@ -86,6 +98,7 @@ export function agentClient(settings:Settings,record:AgentRecord,guard:()=>void)
      }}
      yield {type:'finish',reason:truncated?'length':calls.length?'tool-calls':'stop',usage:{inputTokens:u.inputTokens??0,outputTokens:u.outputTokens??0}};
    }catch(e){if(signal.aborted)return;
+     if(e instanceof ContextFailure){yield {type:'error',error:{kind:'context',retryable:false,message:e.message}};return}
      const http=e instanceof HttpFailure?e.status:0;
      yield {type:'error',error:{kind:http===429?'rate_limited':http===401||http===403?'auth':'provider',retryable:[429,503].includes(http)&&retries++<2,message:e instanceof HttpFailure||e instanceof RuntimeError?e.message:'模型响应未完整返回，未自动重复扣费 / Model response interrupted'}};
    }

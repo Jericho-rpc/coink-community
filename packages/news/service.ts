@@ -139,11 +139,11 @@ export class WireService {
     const url = new URL(feed==='equation' ? equation : news + 'news');
     url.searchParams.set('limit',String(feed==='important'&&sort==='importance'?100:limit));
     if (feed==='important') url.search += '&hours=24&importance=2'+(sort==='importance'?'&sort=sources':'');
-    const result=await this.request(url, feed!=='equation', json=>newsList(json,feed,this.clock(),sort));
+    const result=await this.request(url, feed!=='equation', json=>newsList(json,feed,this.clock(),sort,feed==='important'?100:limit));
     // The rolling window advances during cache hits, upstream 304s and outages.
     if(feed!=='important')return result;
     const cutoff=this.clock()-86_400_000;
-    return {...result,data:result.data.filter(item=>item.time>=cutoff)};
+    return {...result,data:result.data.filter(item=>item.time>=cutoff).sort(compareStories(sort)).slice(0,limit)};
   }
   detail(key:string) {
     if (!wireKey.test(key)) throw new WireUnavailable(0,400);
@@ -153,10 +153,11 @@ export class WireService {
   }
   // The upstream timeline only supports backward pagination, not an arbitrary end time.
   // Never send the question, account context or an administrator search key here.
-  async around(asset:string,from:number,to:number){
+  async around(asset:string,from:number,to:number, incomplete?:()=>void){
     if(!/^[A-Z0-9]{1,20}$/.test(asset)||!Number.isSafeInteger(from)||from>=to)return [];
     const hours=Math.min(336,Math.ceil((this.clock()-from)/3600000)+24);
-    if(hours<1||from<this.clock()-336*3600000)return [];
+    if(hours<1||from<this.clock()-336*3600000){incomplete?.();return [];}
+    if(from-86400000<this.clock()-336*3600000)incomplete?.();
     const items:Story[]=[];
     let cursor='';
     for(let page=0;page<3;page++){
@@ -164,10 +165,11 @@ export class WireService {
       url.searchParams.set('symbol',asset);url.searchParams.set('limit',String(limit));url.searchParams.set('hours',String(hours));
       if(cursor)url.searchParams.set('cursor',cursor);
       const result=await this.request(url,false,json=>({rows:reports(row(json).data).slice(0,limit),next:text(row(json).next_cursor,512)})).catch(()=>undefined);
-      if(!result||result.stale)break;
+      if(!result||result.stale){incomplete?.();break;}
       const {rows,next}=result.data;
       items.push(...rows.filter(r=>r.time>=from-86400000&&r.time<=to+3600000));
-      if(!rows.length||rows.at(-1)!.time<=from-3600000||!next||cursor===next)break;
+      if(!next||rows.length && rows.at(-1)!.time<=from-86400000)break;
+      if(!rows.length||cursor===next||page===2){incomplete?.();break;}
       cursor=next;
     }
     return items;

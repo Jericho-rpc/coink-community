@@ -1563,7 +1563,7 @@ export default function App() {
         {modal?.kind === 'help' && (
           <Modal title={t('关于 CoinK', 'About CoinK')} onClose={() => setModal(null)}>
             <div className="help-content">
-              <h3>CoinK 1.9.2</h3>
+              <h3>CoinK 1.10.0</h3>
               <a href={t('/policies.html', '/policies.html#en')} target="_blank" rel="noreferrer">
                 {t('隐私政策与声明', 'Privacy & terms')}
               </a>

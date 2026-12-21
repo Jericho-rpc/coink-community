@@ -10,6 +10,9 @@ export type ModelRouting={
   choices:()=>ModelRoute[];
   limits:()=>{daily:number;monthly:number};
   start:(receipt:ModelCallReceipt,route:ModelRoute)=>void;
+  // Only a prepared hold is reversible. Once dispatched, failures need reconciliation.
+  dispatch?:(receipt:ModelCallReceipt)=>void;
+  cancelPrepared?:(receipt:ModelCallReceipt,releaseQuota:()=>void)=>void;
   finish:(receipt:ModelCallReceipt,cached?:number,written?:number)=>void;
 };
 const routing=new AsyncLocalStorage<ModelRouting>();

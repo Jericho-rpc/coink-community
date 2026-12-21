@@ -128,7 +128,7 @@ const settingsSchema = z.object({ provider: z.enum(['local', 'openai-compatible'
 const configurationRevision = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1);
 const checkSettingsRevision = (store: Store, body: unknown) => {
   const expected = z.object({expectedRevision: configurationRevision}).parse(body).expectedRevision;
-  if(expected !== (store.data.settings.revision ?? 0)) throw new RuntimeError(409, 'settings_changed', '设置已在其他窗口更新，未覆盖新配置。请保留草稿，重新打开后核对。');
+  if(expected !== (store.settingsSnapshot().revision ?? 0)) throw new RuntimeError(409, 'settings_changed', '设置已在其他窗口更新，未覆盖新配置。请保留草稿，重新打开后核对。');
   return expected;
 };
 const analyzeSchema = z.object({ symbol, interval: z.enum(INTERVALS).default('1h'), method, intent: z.enum(['general', 'strategy', 'position']).optional(), gann: gannConfigSchema.optional(), message: z.string().max(20000).default(''), sessionId: z.string().uuid().optional(), requestId: z.string().uuid().optional(), delivery: z.enum(['json', 'events']).default('json'), chartSnapshot: chartSnapshotSchema.optional(), context: z.unknown().optional(), attachment: attachmentSchema.optional(), memoryOptions: z.object({ personalDataMode: z.enum(['include', 'exclude-all']).default('include'), reconfirmHistoricalConstraints: z.boolean().default(false), notesEnabled: z.boolean().default(true), excludeEntryIds: z.array(z.string().uuid()).max(100).default([]) }).strict().optional() });
@@ -265,7 +265,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
   app.get('/api/settings', (_req, res) => res.json(store.publicSettings()));
   function mergedSettings(payload: z.infer<typeof settingsSchema>): Settings {
     const { clearApiKey, apiKey, ...fields } = payload;
-    const previous = store.data.settings;
+    const previous = store.settingsSnapshot();
     const result = { ...previous, ...fields, apiKey: '' };
     if((payload.accountBalance!==undefined&&payload.accountBalance!==previous.accountBalance)||(payload.riskPercent!==undefined&&payload.riskPercent!==previous.riskPercent))result.budgetConfirmed=payload.budgetConfirmed===true;
     else if(payload.budgetConfirmed!==undefined)result.budgetConfirmed=payload.budgetConfirmed;
@@ -276,7 +276,7 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     if (result.provider !== 'local') assertModelDestination(result.baseUrl, Boolean(edition));
     return result;
   }
-  app.put('/api/settings', (req, res) => { const revision = checkSettingsRevision(store, req.body), input = settingsSchema.parse(req.body); store.data.settings = {...mergedSettings(input), revision: revision + 1}; store.save(); res.json(store.publicSettings()); });
+  app.put('/api/settings', (req, res) => { const revision = checkSettingsRevision(store, req.body), input = settingsSchema.parse(req.body); store.saveSettings({...mergedSettings(input), revision: revision + 1}); res.json(store.publicSettings()); });
   app.post('/api/settings/test', async (req, res) => {
     checkSettingsRevision(store, req.body);
     const settings = mergedSettings(settingsSchema.parse(req.body));

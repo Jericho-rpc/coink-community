@@ -73,7 +73,7 @@ function setAside(result: Result): Result {
  * too: it was signed over the history before it, which has changed. Returns the characters saved, 0 when
  * there is nothing left to elide.
  */
-export function elideOldest(messages: Message[], { keepReasoning = false } = {}): number {
+export function elideOldest(messages: Message[], { keepReasoning = false, historyLength = 0 } = {}): number {
   const lastTool = messages.findLastIndex((message) => message.role === "tool");
   for (const [index, message] of messages.entries()) {
     if (message.role !== "tool" || index === lastTool) continue;
@@ -90,6 +90,21 @@ export function elideOldest(messages: Message[], { keepReasoning = false } = {})
     }
     return JSON.stringify(result.output).length - JSON.stringify(note).length;
   }
+  // CoinK supplies completed plain user/assistant pairs as history. Shrink only
+  // the transient copy, preserving indices, the live question and tool pairs.
+  for (let i = 0; i + 1 < historyLength; i += 2) {
+    const question = messages[i], answer = messages[i + 1];
+    if (question?.role !== 'user' || answer?.role !== 'assistant' || answer.parts.some(p=>p.type!=='text')) continue;
+    const before = JSON.stringify([question, answer]).length;
+    const pair: Message[] = [
+      { role:'user', text:'[earlier turn omitted]' },
+      { role:'assistant', parts:[{type:'text',text:'[use recall_research]'}] },
+    ];
+    const saved = before - JSON.stringify(pair).length;
+    if (saved < 1) continue;
+    messages.splice(i, 2, ...pair);
+    return saved;
+  }
   return 0;
 }
 
@@ -104,7 +119,7 @@ export function fitToWindow(
   tools: readonly ToolSpec[],
   maxOutputTokens: number,
   last?: Measured,
-  options: { keepReasoning?: boolean } = {},
+  options: { keepReasoning?: boolean; historyLength?: number } = {},
 ): number | undefined {
   let elided = 0;
   while (estimateTokens(requestChars(system, messages, tools), maxOutputTokens, last) > window) {

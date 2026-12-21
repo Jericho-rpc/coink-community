@@ -3,7 +3,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { z } from 'zod';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from './platform-storage.ts';
+import { receiptHistory } from './model-receipt-history.ts';
+import { rmSync, mkdirSync, readFileSync, renameSync, writeFileSync } from './platform-storage.ts';
 import { workspaceId } from './workspace-context.ts';
 import { RuntimeError } from './runtime-error.ts';
 
@@ -70,16 +71,26 @@ const usageSchema = z.object({ inputTokens: nonnegative.nullable(), outputTokens
 const receiptSchema = z.object({ id: z.string().uuid(), runId: z.string().uuid(), tenant: z.string().regex(/^[a-f0-9]{64}$/), operation: z.enum(['analysis','report','strategy','connection-test','memory-candidates']), protocol: z.enum(['responses','chat-completions']), startedAt: nonnegative, finishedAt: nonnegative.optional(), queueMs: nonnegative, durationMs: nonnegative, inputBytes: nonnegative, maxOutputTokens: nonnegative, outcome: z.enum(['started','completed','http-error','invalid-response','cancelled-unknown','timeout-unknown','network-unknown']), httpStatus: z.number().int().min(100).max(599).optional(), usage: usageSchema }).strict();
 const stateSchema = z.object({ version: z.literal(1), site: counterSchema, tenants: z.record(z.string().regex(/^[a-f0-9]{64}$/),counterSchema), receipts: z.array(receiptSchema.extend({studyRole:z.string().max(20).optional(),studyModel:z.string().max(200).optional()})).max(500) }).strict();
 export const modelGovernanceStateSchema = stateSchema;
+const savedReceipt=stateSchema.shape.receipts.element;
+export const receiptHistorySchema=receiptHistory('model-usage.json',savedReceipt).schema;
 type State = z.infer<typeof stateSchema>;
 const unavailableUsage = (): ModelTokenUsage => ({ inputTokens: null, outputTokens: null, totalTokens: null, source: 'unavailable' });
 const abortAdmissionError = (signal?: AbortSignal) => signal?.reason?.name === 'TimeoutError'
   ? new RuntimeError(504,'model_request_timeout','模型等待达到时长上限，未发送新的外部调用。')
   : new RuntimeError(499,'model_request_cancelled','模型请求已停止，未发送新的外部调用。');
+export function completeTokenUsage(u: ModelTokenUsage) {
+  if (u.source!=='provider-reported' || u.inputTokens===null || u.outputTokens===null) return false;
+  const sum=u.inputTokens+u.outputTokens;
+  return Number.isSafeInteger(sum) && sum>0 && (u.totalTokens===null || u.totalTokens===sum);
+}
 export function modelTokenUsage(payload: unknown, protocol: 'responses' | 'chat-completions'): ModelTokenUsage {
   if (!payload || typeof payload !== 'object') return unavailableUsage();
   const usage = (payload as {usage?: unknown}).usage; if (!usage || typeof usage !== 'object') return unavailableUsage();
   const number = (key: string) => { const value = (usage as Record<string,unknown>)[key]; return Number.isSafeInteger(value) && Number(value) >= 0 ? Number(value) : null; };
-  const inputTokens=number(protocol==='responses'?'input_tokens':'prompt_tokens'), outputTokens=number(protocol==='responses'?'output_tokens':'completion_tokens'), totalTokens=number('total_tokens');
+  const inputTokens=number(protocol==='responses'?'input_tokens':'prompt_tokens'), outputTokens=number(protocol==='responses'?'output_tokens':'completion_tokens'), sum=inputTokens!==null&&outputTokens!==null?inputTokens+outputTokens:null;
+  const reported=number('total_tokens');
+  if (reported===null && (usage as Record<string,unknown>).total_tokens!=null) return unavailableUsage();
+  const totalTokens=reported??(Number.isSafeInteger(sum)?sum:null);
   const result:ModelTokenUsage=inputTokens === null && outputTokens === null && totalTokens === null ? unavailableUsage() : { inputTokens, outputTokens, totalTokens, source: 'provider-reported' };
   const detail=(usage as {prompt_tokens_details?:{cached_tokens?:number};input_tokens_details?:{cached_tokens?:number}});
   const cached=detail.prompt_tokens_details?.cached_tokens??detail.input_tokens_details?.cached_tokens??number('prompt_cache_hit_tokens');
@@ -104,17 +115,41 @@ export function createModelGovernance(options: { path?: string; limits?: Partial
   const now=options.now??Date.now, enabled=options.enabled??(()=>process.env.COINK_AI_ENABLED!=='0');
   let state: State | undefined, active=0, lastTenant='';const activeByTenant=new Map<string,number>(), queue: Pending[]=[];
   const checkEnabled=()=>{if(!enabled())throw new RuntimeError(503,'model_paused','Coink AI 已暂停新模型调用；历史记录与普通取数仍可使用。');};
+  const history=receiptHistory(path,savedReceipt), activeReceipts=new Set<string>();
   const read=()=>{
     if(state)return state;
-    try { const raw=readFileSync(path,'utf8');if(raw.length>8*1024*1024)throw Error();state=stateSchema.parse(JSON.parse(raw));if(Object.keys(state.tenants).length>limits.maxTenants)throw Error(); }
+    try { const raw=readFileSync(path,'utf8');if(raw.length>8*1024*1024)throw Error();const saved=stateSchema.parse(JSON.parse(raw));if(Object.keys(saved.tenants).length>limits.maxTenants)throw Error();
+      history.restore(saved.receipts,limits.retainedReceipts);state=saved; }
     catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')state={version:1,site:emptyCounter(now()),tenants:{},receipts:[]};else throw new RuntimeError(503,'model_governance_unavailable','模型用量记录不可读，已暂停外部调用；未覆盖原记录。');}
     return state;
   };
   const persist=()=>{
-    const data=read(), temp=`${path}.${process.pid}.tmp`;
-    try {const raw=JSON.stringify(data);if(raw.length>8*1024*1024)throw Error();mkdirSync(dirname(path),{recursive:true});writeFileSync(temp,raw,{encoding:'utf8',mode:0o600,flush:true});renameSync(temp,path);}
+    const data=read();
+    function write(target:string,raw:string) {
+      if (raw.length>8*1024*1024) throw Error();
+      const temp=target+'.'+process.pid+'.tmp';
+      try {writeFileSync(temp,raw,{encoding:'utf8',mode:0o600,flush:true});renameSync(temp,target);}
+      catch(error){try{rmSync(temp,{force:true})}catch{}throw error;}
+    }
+    try {
+      mkdirSync(dirname(path),{recursive:true});
+      const receipts=history.seal(data.receipts,activeReceipts,write);
+      write(path,JSON.stringify({...data,receipts}));
+    }
     catch { state=undefined;throw new RuntimeError(503,'model_governance_unavailable','模型用量记录保存失败，已暂停后续外部调用；已发出的调用结果及用量可能需要核对。'); }
   };
+  function releaseUnsent(id:string,owner:string){
+    const data=read(),index=data.receipts.findIndex(r=>r.id===id && r.tenant===tenantKey(owner) && r.outcome==='started');
+    if(index<0)return;
+    const [r]=data.receipts.splice(index,1), period=emptyCounter(r.startedAt);
+    for(const counter of [data.site,data.tenants[r.tenant]]){
+      if(!counter)continue;
+      if(counter.day===period.day){counter.dailyCalls--;counter.dailyOutputTokens-=r.maxOutputTokens;}
+      if(counter.month===period.month){counter.monthlyCalls--;counter.monthlyOutputTokens-=r.maxOutputTokens;}
+      if(Math.min(counter.dailyCalls,counter.monthlyCalls,counter.dailyOutputTokens,counter.monthlyOutputTokens)<0){state=undefined;throw Error('Invalid reserved model counters');}
+    }
+    persist();
+  }
   const reserve=(key:string,tokens:number,personal:boolean,custom?:{daily:number;monthly:number})=>{
     const data=read(), at=now();data.site=refreshCounter(data.site,at);
     for(const [id,counter]of Object.entries(data.tenants))if(counter.month!==data.site.month)delete data.tenants[id];
@@ -128,7 +163,7 @@ export function createModelGovernance(options: { path?: string; limits?: Partial
   // requests once, never reopening ambiguous or legacy reservations.
   const settle=(key:string,personal:boolean,r:ModelCallReceipt)=>{
     const u=r.usage;
-    if(r.outcome!=='completed'||u.source!=='provider-reported'||u.inputTokens===null||u.inputTokens<=0||u.outputTokens===null||u.outputTokens<=0||u.outputTokens>=r.maxOutputTokens||u.totalTokens!==u.inputTokens+u.outputTokens)return;
+    if(r.outcome!=='completed'||!completeTokenUsage(u)||u.outputTokens===null||u.outputTokens>=r.maxOutputTokens)return;
     const unused=r.maxOutputTokens-u.outputTokens,period=emptyCounter(r.startedAt),data=read();
     for(const counter of [data.tenants[key],personal?data.tenants[tenantKey('byok:aggregate')]:data.site]){
       if(!counter)continue;
@@ -190,7 +225,7 @@ export function createModelGovernance(options: { path?: string; limits?: Partial
       const site=refreshCounter(personal?data.tenants[tenantKey('byok:aggregate')]??emptyCounter(at):data.site,at);
       return Math.max(0,Math.min(limits.dailyOutputTokens-site.dailyOutputTokens,limits.monthlyOutputTokens-site.monthlyOutputTokens,limits.tenantDailyOutputTokens-own.dailyOutputTokens,limits.tenantMonthlyOutputTokens-own.monthlyOutputTokens));
     },
-    limits,agentCallCap:options.limits?.maxRunCalls??13,
+    releaseUnsent,limits,agentCallCap:options.limits?.maxRunCalls??13,
     async call<T>(input:{runId:string;tenant:string;operation:ModelOperation;protocol:'responses'|'chat-completions';inputBytes:number;maxOutputTokens:number;signal?:AbortSignal;deadline?:number},action:(lease:ModelCallLease)=>Promise<T>):Promise<T>{
       const queuedAt=now();if(input.inputBytes>limits.maxInputBytes)throw new RuntimeError(413,'model_context_limit','模型请求正文超过容量上限，未截断内容或发送外部请求；请精简附件或问题。');
       const release=await acquire(input.tenant,input.signal);let receipt:ModelCallReceipt|undefined;
@@ -207,12 +242,24 @@ export function createModelGovernance(options: { path?: string; limits?: Partial
         if(ctx&&route){
           try{ctx.start(receipt,route);}catch(e){state=undefined;throw e;}
         }
-        const data=read();data.receipts.unshift(receipt);data.receipts.length=Math.min(data.receipts.length,limits.retainedReceipts);persist();
+        activeReceipts.add(receipt.id);
+        try {
+          const data=read();data.receipts.unshift(receipt);data.receipts.length=Math.min(data.receipts.length,limits.retainedReceipts);persist();
+          ctx?.dispatch?.(receipt);
+        } catch(error) {
+          ctx?.cancelPrepared?.(receipt,()=>releaseUnsent(receipt!.id,ctx.userId));
+          throw error;
+        }
         const lease:ModelCallLease={receipt,signal:input.signal,finish:(outcome,usage,httpStatus)=>{receipt!.outcome=outcome;if(usage)receipt!.usage=usage;if(httpStatus!==undefined)receipt!.httpStatus=httpStatus;}};
         try {const value=await action(lease);if(receipt.outcome==='started')receipt.outcome='completed';return value;}
         catch(error){if(receipt.outcome==='started')receipt.outcome=input.signal?.aborted?(input.signal.reason?.name==='TimeoutError'?'timeout-unknown':'cancelled-unknown'):'network-unknown';throw error;}
-        finally{receipt.finishedAt=now();receipt.durationMs=Math.max(0,Math.floor(receipt.finishedAt-receipt.startedAt));try{settle(meterKey,!!route?.personal,receipt);persist();}finally{ctx?.finish(receipt,cacheHits.get(receipt.usage),cacheWrites.get(receipt.usage));}}
-      }finally{release();}
+        finally{receipt.finishedAt=now();receipt.durationMs=Math.max(0,Math.floor(receipt.finishedAt-receipt.startedAt));try{
+          // A concurrent writer may have invalidated the cached state while we awaited the provider.
+          const rows=read().receipts,index=rows.findIndex(r=>r.id===receipt!.id);
+          if(index!==-1)rows[index]=receipt;
+          settle(meterKey,!!route?.personal,receipt);persist();
+        }finally{ctx?.finish(receipt,cacheHits.get(receipt.usage),cacheWrites.get(receipt.usage));}}
+      }finally{if(receipt)activeReceipts.delete(receipt.id);release();}
     },
     snapshot(key=tenant()){
       const data=read(),at=now(),own=refreshCounter(data.tenants[key]??emptyCounter(at),at);
@@ -223,6 +270,7 @@ export function createModelGovernance(options: { path?: string; limits?: Partial
 
 let shared: ReturnType<typeof createModelGovernance> | undefined;
 const controller=()=>shared??=createModelGovernance();
+export const releaseUndispatchedQuota=(id:string,owner:string)=>controller().releaseUnsent(id,owner);
 export const modelCapacitySnapshot=()=>controller().snapshot();
 export const reconcilePersonalUsage=(id:string,rows:ReadonlyArray<Record<string,unknown>>)=>controller().reconcilePersonal(id,rows);
 export const accountCapacity=(id:string,personal=false)=>controller().snapshot(personal?tenantKey('byok:'+tenantKey(id)):tenantKey(id));
@@ -274,9 +322,8 @@ export async function governedModelCall<T>(input:{protocol:'responses'|'chat-com
     // Only share inside this study. Site and tenant reservations stay unchanged.
     // A failed stream, missing usage or inconsistent totals keep the full charge.
     const u=lease.receipt.usage;
-    if(study&&lease.receipt.outcome==='completed'&&u.source==='provider-reported'&&
-      u.inputTokens!==null&&u.inputTokens>0&&u.outputTokens!==null&&u.outputTokens>0&&
-      u.inputTokens+u.outputTokens===u.totalTokens&&u.outputTokens<=input.maxOutputTokens){
+    if(study&&lease.receipt.outcome==='completed'&&completeTokenUsage(u)&&
+      u.inputTokens!==null&&u.outputTokens!==null&&u.outputTokens<=input.maxOutputTokens){
       run.outputTokens-=input.maxOutputTokens-u.outputTokens;
       if(price)run.reservedCny=Math.max(0,(run.reservedCny??0)-reserve)+(u.inputTokens*inputRate+u.outputTokens*price.output)/1e6;
     }

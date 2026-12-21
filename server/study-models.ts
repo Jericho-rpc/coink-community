@@ -58,3 +58,23 @@ export function studyOverride(){
   if(!found||!apiKey||found.model!==activeStudyRole()?.model)throw new RuntimeError(503,'study_model_unavailable','所选角色模型不可用 / Selected model unavailable');
   return {model:found.model,baseUrl:found.baseUrl.replace(/\/+$/,''),provider:'openai-compatible' as const,apiKey};
 }
+
+// Operator-only model metadata. Keep the provider's declared window separate from
+// usage quotas: the lower of the configured and application output limits wins.
+export function studyLimits(model: string, id?: string) {
+  const caps = z.object({
+    contextWindow: z.number().int().min(8192).max(2_000_000),
+    maxOutputTokens: z.number().int().min(256).max(2_000_000).optional(),
+    inputLimit: z.number().int().min(2048).max(2_000_000).optional(),
+  }).strict();
+  try {
+    const rows = JSON.parse(process.env.COINK_STUDY_LIMITS || '{}');
+    const key = id && Object.hasOwn(rows, 'id:'+id) ? 'id:'+id : model;
+    const limits = caps.parse(Object.hasOwn(rows,key) ? rows[key] : {contextWindow:128000});
+    const ceiling = Math.min(Math.floor(limits.contextWindow/4),limits.maxOutputTokens??16384);
+    return {contextWindow:limits.contextWindow, inputLimit:limits.inputLimit,
+      maxOutputTokens:Math.min(8192,ceiling),finalOutputTokens:Math.min(16384,ceiling)};
+  } catch {
+    throw new RuntimeError(503,'study_limits_invalid','研究模型窗口配置无效 / Invalid study limits');
+  }
+}
