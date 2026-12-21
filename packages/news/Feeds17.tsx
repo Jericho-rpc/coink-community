@@ -9,6 +9,7 @@ import { useText, useLanguage } from '../../src/language';
 import { getScopedItem, setScopedItem, scopedStorageKey } from '../../src/storage';
 import { loadLibrary, matches, persistMarks, reconcileBookmarks, savedKey, savedStories, type Saved } from './library';
 import {useHistory} from './useHistory';
+import XMonitor from './XMonitor';
 const feeds: WireFeed[] = ['latest', 'important', 'equation'];
 type Controls = { active: boolean; analyze: (s: string) => void; locate: (t: number, pair?:string) => void };
 export default function Feeds17(props: Controls) {
@@ -21,7 +22,7 @@ export default function Feeds17(props: Controls) {
     [version, retry] = useState(0),
     [tab, choose] = useState(0),
     [single, one] = useState(false);
-  const names = [t('实时快讯', 'Latest'), t('重要快讯', 'Important'), t('方程式新闻', 'Equation News')];
+  const names = [t('实时快讯', 'Latest'), t('重要快讯', 'Important'), t('方程式新闻', 'Equation News'), t('推特监控', 'X Monitor')];
   const trigger = useRef<HTMLButtonElement | null>(null);
   const reader = useRef<HTMLDivElement>(null);
   const back = useCallback(() => {
@@ -100,7 +101,7 @@ export default function Feeds17(props: Controls) {
           {t('收藏', 'Saved')}
         </button>
         <button className="d17-wide" onClick={() => one(!single)}>
-          {single ? t('三列', 'Three columns') : t('单列', 'Single column')}
+          {single ? t('多列', 'Multi-column') : t('单列', 'Single column')}
         </button>
         {storageError && <small role="alert">{t('无法保存，请检查浏览器存储空间','Could not save. Check browser storage.')}</small>}
       </div>
@@ -127,6 +128,15 @@ export default function Feeds17(props: Controls) {
             label={names[i]}
           />
         ))}
+        <XMonitor
+          active={props.active && !story}
+          visible={tab === feeds.length}
+          label={names[feeds.length]}
+          analyze={props.analyze}
+          locate={props.locate}
+          query={query}
+          only={only}
+        />
       </div>
       {story && props.active && (
         <div className="reader3" ref={reader}>

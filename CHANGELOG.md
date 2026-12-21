@@ -1,5 +1,9 @@
 # CoinK Community
 
+## Unreleased
+
+- Add an optional X Monitor column to News. Follow public X accounts (none by default), see each account's last post time and the latest request speed, refreshed every 30 seconds through the local server. See docs/x-monitor-compliance.md.
+
 ## 1.10.2 · 2026-12-22
 
 - Add on-demand feed history, event summaries, provider sentiment and perpetual chart links.

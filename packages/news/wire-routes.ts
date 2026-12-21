@@ -6,6 +6,7 @@ import { databaseTransaction, mkdirSync, openDatabase, type SyncDatabase } from 
 import { assertRequestAccess } from '../../server/request-access.ts';
 import { citedKeys, wireKey, type EventDetail, type WireResult } from '../../shared/wire.ts';
 import { WireService, WireUnavailable } from '../../server/wire.ts';
+import { mountX } from './x-routes.ts';
 
 export interface WireConfig {
   COINK_1MS_API_KEY?: string;
@@ -49,6 +50,7 @@ export function mountWire(app:Application, workspace:string, config:WireConfig, 
       return {data:JSON.parse(String(saved.snapshot)),checked:Number(saved.checked),stale:true,archived:true};
     }
   };
+  mountX(app);
   app.get('/api/news',(req,res)=>{
     const feed = z.enum(['latest','important','equation']).default('latest').parse(req.query.feed);
     const sort = z.enum(['importance','time']).default('importance').parse(req.query.sort);

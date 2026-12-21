@@ -1,0 +1,130 @@
+/* X monitor column. Reuses the news grid's structure and theme tokens; nothing here introduces new colours or fonts. */
+.n17grid .x17 > header { position: relative; }   /* the picker drops down from the header */
+.n17grid .x17 > header strong:before { background: #4aa3df; }
+
+/* Fastest recent endpoint round trip, next to the title */
+.n17grid .x17 .x17-speed { --c: var(--dim); display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.n17grid .x17 .x17-speed:before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.n17grid .x17 .x17-speed[data-tone='good'] { --c: var(--green); }
+.n17grid .x17 .x17-speed[data-tone='warn'] { --c: #d99a2b; }
+.n17grid .x17 .x17-speed[data-tone='bad'] { --c: var(--red); }
+
+/* Account picker */
+.n17grid .x17 .x17-menu { gap: 5px; padding-inline: 8px; }
+.n17grid .x17 .x17-menu span { font-size: 12.5px; min-width: 1ch; font-weight: 600; }
+.n17grid .x17 .x17-menu[aria-expanded='true'] { background: var(--ui-select); color: var(--desk-accent); }
+.n17grid .x17 .x17-menu svg:last-child { transition: transform .14s; }
+.n17grid .x17 .x17-menu[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
+.n17grid .x17 .x17-panel {
+  position: absolute; z-index: 6; top: 100%; left: 0; right: 0;
+  max-height: min(72dvh, 520px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  background: var(--paper); border: 1px solid var(--desk-line); border-top: 0;
+  border-radius: 0 0 10px 10px; box-shadow: 0 16px 40px #0005;
+  display: grid; gap: 4px; padding: 10px;
+}
+.n17grid .x17 .x17-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.n17grid .x17 .x17-panel li { display: flex; align-items: stretch; gap: 2px; }
+.n17grid .x17 .x17-row {
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 10px;
+  padding: 8px 10px; text-align: left; border-radius: 8px; min-height: 48px; color: var(--ink); background: transparent;
+}
+.n17grid .x17 .x17-row:hover { background: var(--desk-hover); }
+.n17grid .x17 .x17-row[aria-pressed='true'] { background: var(--ui-select); box-shadow: inset 2px 0 0 var(--desk-accent); }
+.n17grid .x17 .x17-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.n17grid .x17 .x17-who b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n17grid .x17 .x17-who small { font-size: 12px; color: var(--desk-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n17grid .x17 .x17-drop { padding: 6px; min-width: 32px; color: var(--desk-muted); border-radius: 8px; background: transparent; }
+.n17grid .x17 .x17-drop:hover { color: var(--text-danger); background: var(--desk-hover); }
+.n17grid .x17 .x17-reply {
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 2px; margin-top: 2px;
+  border-top: 1px solid var(--desk-line); font-size: 13px; color: var(--desk-muted); cursor: pointer;
+}
+.n17grid .x17 .x17-reply input { width: 16px; height: 16px; accent-color: var(--green); }
+.n17grid .x17 .x17-av {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; object-fit: cover;
+  display: inline-grid; place-items: center; background: var(--ui-select); color: var(--desk-accent);
+  font-size: 12px; font-weight: 700;
+}
+.n17grid .x17 .x17-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; background: var(--dim); }
+.n17grid .x17 .x17-dot[data-tone='ok'] { background: var(--green); }
+.n17grid .x17 .x17-dot[data-tone='retry'] { background: #e8a337; }
+.n17grid .x17 .x17-dot[data-tone='off'] { background: var(--red); }
+
+/* The grid forces every header button to flex:none (desk.css); the picker lives inside the header, so restore its rows. */
+#root .app.app17 .n17 .n17grid .x17 .x17-panel .x17-row { flex: 1 1 0; }
+#root .app.app17 .n17 .n17grid .x17 .x17-panel :is(.x17-drop, .x17-add button) { flex: none; }
+
+/* Add form (picker and first-run state) */
+.n17grid .x17 .x17-add { display: grid; gap: 4px; }
+.n17grid .x17 .x17-add > div { display: flex; gap: 6px; }
+.n17grid .x17 .x17-add input { flex: 1; min-width: 0; padding: 0 10px; }
+.n17grid .x17 .x17-add button { background: var(--ink); color: var(--paper); padding: 6px 12px; flex: none; }
+.n17grid .x17 .x17-add button:disabled { opacity: .45; cursor: default; }
+.n17grid .x17 .x17-add small { color: var(--text-danger); }
+.n17grid .x17 .x17-empty { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 44px 24px; color: var(--desk-muted); }
+.n17grid .x17 .x17-empty b { color: var(--ink); font-size: 15px; }
+.n17grid .x17 .x17-empty small { max-width: 34ch; }
+.n17grid .x17 .x17-empty .x17-add { width: min(100%, 340px); margin-top: 6px; text-align: left; }
+
+/* Posts */
+.n17grid .x17 .x17-tag {
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 4px;
+  background: var(--ui-select); color: var(--desk-accent); font-size: 11.5px; line-height: 18px;
+}
+.n17grid .x17 .x17-lat {
+  display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; flex: none;
+  font-size: 11.5px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--c) 72%, var(--ink));
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 38%, transparent);
+}
+.n17grid .x17 .x17-lat[data-tone='good'] { --c: var(--green); }
+.n17grid .x17 .x17-lat[data-tone='warn'] { --c: #d99a2b; }
+.n17grid .x17 .x17-lat[data-tone='bad'] { --c: var(--red); }
+/* The grid colours every span inside an article's <small> as a warning tag (terminal.css, v18.css); win that back. */
+#root .app17 .n17grid .x17 article > small .x17-tag { margin-left: 6px; }
+#root .app17 .n17grid .x17 article > small .x17-tag { color: var(--desk-accent); }
+#root .app17 .n17grid .x17 article > small.x17-stats span { color: var(--desk-muted); }
+.n17grid .x17 .x17-quote {
+  display: grid; gap: 2px; margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--desk-line);
+  border-radius: 0 8px 8px 0; background: var(--desk-hover); color: var(--desk-muted); font-size: 13px; line-height: 1.6;
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.n17grid .x17 .x17-quote b { color: var(--ink); font-size: 13px; }
+.n17grid .x17 .x17-quote:hover { border-left-color: var(--desk-accent); }
+.n17grid .x17 .x17-media { display: grid; gap: 6px; margin: 8px 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.n17grid .x17 .x17-media[data-count='1'] { grid-template-columns: minmax(0, 1fr); }
+.n17grid .x17 .x17-media a {
+  position: relative; display: block; overflow: hidden; border-radius: 10px; border: 1px solid var(--desk-line);
+  aspect-ratio: 16 / 10; background: var(--tile);
+}
+.n17grid .x17 .x17-media[data-count='1'] a { aspect-ratio: auto; max-height: 280px; }
+.n17grid .x17 .x17-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.n17grid .x17 .x17-media a > span {
+  position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: #0003;
+}
+.n17grid .x17 .x17-media a > span svg { padding: 10px; width: 40px; height: 40px; border-radius: 50%; background: #000a; box-sizing: border-box; }
+#root .app.app17 .n17grid .x17 small.x17-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12px; }
+.n17grid .x17 .x17-stats span { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Four columns on wide screens, tabs below. Scoped to the grid that holds this column so the
+   three-column layout of any other arrangement is untouched. */
+@container (min-width: 1240px) {
+  #root .app.app17 .n17:not(.single) .n17grid:has(.x17) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 1239px) {
+  #root .app.app17 .n17:not([data-reading='true']):has(.x17) > .n17tabs { display: flex; gap: 0; justify-content: space-around; }
+  #root .app.app17 .n17 .n17grid:has(.x17) { grid-template-columns: minmax(0, 1fr); }
+  #root .app.app17 .n17 .n17grid:has(.x17) > section:not(.chosen) { display: none; }
+  #root .app.app17 .n17 .n17grid:has(.x17) header strong { display: none; }
+  #root .app.app17 .n17:has(.x17) .d17-wide { display: none; }
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .n17grid .x17 .x17-row, .n17grid .x17 .x17-drop, .n17grid .x17 .x17-reply, .n17grid .x17 .x17-add input, .n17grid .x17 .x17-add button { min-height: 44px; }
+  .n17grid .x17 .x17-drop { min-width: 44px; }
+  .n17grid .x17 .x17-panel { max-height: min(70dvh, 520px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .n17grid .x17 .x17-menu svg:last-child { transition: none; }
+}
