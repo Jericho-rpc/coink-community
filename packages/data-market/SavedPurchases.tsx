@@ -1,3 +1,5 @@
+import type { OriginalPayload } from './interpretation/types';
+import { formatParameters } from './result-insights';
 import {useEffect,useState,type ReactNode} from 'react';
 import {coinkStorage,scopedStorageKey,getScopedItem,setScopedItem,removeScopedItem} from '../../src/storage';
 import {useText} from '../../src/language';
@@ -5,7 +7,7 @@ import type {DataOffer} from '../../shared/providers17';
 
 const prefix='coink:purchase:v2:', legacy='coink:last-purchase';
 const budget=4*1024*1024;
-type Entry={expires:number;value:unknown;route?:string;title?:string;params?:Record<string,string>};
+type Entry={original?:OriginalPayload;expires:number;value:unknown;route?:string;title?:string;params?:Record<string,string>};
 function entries(){
   const items:{key:string;entry:Entry;size:number}[]=[];
   for(const full of coinkStorage.keys()){
@@ -32,7 +34,7 @@ export function savePurchase(id:string,entry:Omit<Entry,'expires'>){
   if(entries().reduce((n,v)=>v.key===key?n:n+v.size,raw.length*2)>budget)throw Error('Result budget exceeded');
   setScopedItem(key,raw);
 }
-export function SavedPurchases({catalog,render}:{catalog:DataOffer[];render:(v:unknown)=>ReactNode}){
+export function SavedPurchases({catalog,render}:{catalog:DataOffer[];render:(v:unknown,route?:string,original?:OriginalPayload)=>ReactNode}){
   const t=useText(),[revision,change]=useState(0),[error,warn]=useState(false);
   const [items,set]=useState<ReturnType<typeof entries>>([]);
   useEffect(()=>{
@@ -44,9 +46,9 @@ export function SavedPurchases({catalog,render}:{catalog:DataOffer[];render:(v:u
     <small>{error?t('浏览器存储不可用','Browser storage unavailable'):t('结果配额剩余（浏览器空间可能更少）','Remaining result budget (browser limits may be lower)')+' '+Math.max(0,(budget-items.reduce((n,v)=>n+v.size,0))/1048576).toFixed(2)+' MiB'}</small>
     {items.map(({entry,key})=><details key={key}>
       <summary>{entry.title??t('旧版保存结果','Legacy result')} · {t('到期 ','Expires ')}{new Date(entry.expires).toLocaleString()}</summary>
-      {entry.params&&<small>{JSON.stringify(entry.params)}</small>}
+      {entry.params&&<small>{formatParameters(entry.params,t)}</small>}
       <button onClick={()=>{if(confirm(t('删除这份本机副本？','Remove this local copy?')))try{removeScopedItem(key);change(v=>v+1)}catch{warn(true)}}}>{t('删除本机副本','Remove copy')}</button>
-      {(!entry.route||catalog.some(v=>v.id===entry.route&&v.save&&v.status!=='paused'))?render(entry.value):t('请检查目录与保存许可','Check current catalog permissions')}
+      {(!entry.route||catalog.some(v=>v.id===entry.route&&v.save&&v.status!=='paused'))?render(entry.value,entry.route,entry.original):t('请检查目录与保存许可','Check current catalog permissions')}
     </details>)}
   </section>;
 }

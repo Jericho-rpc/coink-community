@@ -3,7 +3,12 @@ import pairs from '../../shared/peers172.json';
 import { Placeholder } from '../../src/ui/Loading';
 import { direct, providers, quoteTarget, type DataOffer, type DataResult } from '../../shared/providers17';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SavedPurchases,savePurchase } from './SavedPurchases';
+import { SavedPurchases } from './SavedPurchases';
+import { parsePayload } from './interpretation/parser';
+import { InterpretSelection } from './InterpretSelection';
+import { Result } from './Result';
+import { fieldCaption, formatParameters } from './result-insights';
+import { label as resultLabel, formatValue } from './result-reader';
 import { OrderDetails,Sample,StorageNote,type Order } from './OrderDetails';
 import { api,ApiError } from '../../src/api';
 import { useLanguage, useText } from '../../src/language';
@@ -108,34 +113,12 @@ type State171 = {
   details?: boolean;
 };
 type Receipt = { row: DataOffer; state: State171; result: DataResult };
-function InterpretReceipt({ result, open }: { result: DataResult; open: (body: string) => void }) {
-  const t = useText(),
-    expires = result.at + 600000;
-  const [expired, setExpired] = useState(() => Date.now() >= expires);
-  useEffect(() => {
-    const timer = setTimeout(() => setExpired(true), Math.max(0, expires - Date.now()));
-    return () => clearTimeout(timer);
-  }, [expires]);
-  return (
-    <button
-      disabled={expired}
-      onClick={() => {
-        if (Date.now() >= expires) {
-          setExpired(true);
-          return;
-        }
-        open('');
-        window.dispatchEvent(new CustomEvent('coink:interpret', { detail: result.id }));
-      }}
-    >
-      {expired ? t('解读回执已过期', 'Receipt expired') : t('交给 AI 解读 · 消耗模型额度', 'Analyze · uses quota')}
-    </button>
-  );
-}
 function FieldComparison({ first, second }: { first: Receipt; second: Receipt }) {
   const t = useText();
   function values(result: DataResult) {
-    const data = (result.json as { data?: unknown })?.data ?? result.json;
+    let payload = result.json;
+    try { payload = parsePayload(payload, result.original); } catch { return {}; }
+    const data = (payload as { data?: unknown })?.data ?? payload;
     const row = Array.isArray(data) ? data[0] : data;
     return row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
   }
@@ -161,9 +144,9 @@ function FieldComparison({ first, second }: { first: Receipt; second: Receipt })
         <tbody>
           {keys.map((k) => (
             <tr key={k}>
-              <td>{k}</td>
-              <td>{String(left[k])}</td>
-              <td>{String(right[k])}</td>
+              <td title={k}>{resultLabel(k,t)}</td>
+              <td>{formatValue(k,left[k],t)}</td>
+              <td>{formatValue(k,right[k],t)}</td>
             </tr>
           ))}
         </tbody>
@@ -211,224 +194,6 @@ type Account = {
 };
 type Saved = Record<string, Params>;
 const post = (path: string, body: unknown) => api(path, { method: 'POST', body: JSON.stringify(body) });
-function Result({ value, save, entry }: { value: unknown; save: boolean; entry?:Receipt }) {
-  const t = useText(),
-    [mode, setMode] = useState(0),
-    [status, setStatus] = useState('');
-  const raw = JSON.stringify(value, null, 2),
-    v = (value as { data?: unknown })?.data ?? value;
-  const rows = (Array.isArray(v) ? v : [v]).slice(0, 250).filter((x) => x && typeof x === 'object');
-  const keys = Array.from(new Set(rows.flatMap((row) => Object.keys(row)))).slice(0, 20);
-  const csv = () => {
-    const cell = (v: unknown) => {
-      const x = typeof v === 'object' ? JSON.stringify(v) : String(v ?? '');
-      return '"' + (/^[=+@\-\s]/.test(x) && typeof v === 'string' ? "'" : '') + x.replaceAll('"', '""') + '"';
-    };
-    return [keys, ...rows.map((r) => keys.map((k) => r[k]))].map((line) => line.map(cell).join(',')).join('\r\n');
-  };
-  const [field, select] = useState('');
-  const numbers = keys.filter((k) => rows.length > 1 && rows.every((r) => typeof r[k] === 'number'));
-  const series = rows.map((r) => Number(r[field || numbers[0]])),
-    lo = Math.min(...series),
-    hi = Math.max(...series);
-  return (
-    <div className="dm-result">
-      {Array.isArray(v)&&!v.length&&<p role="status">{t('查询完成，供应商返回 0 条记录。','Query complete. Provider returned zero records.')}</p>}
-      <div className="dm-inline">
-        {[t('表格', 'Table'), t('高级 · JSON', 'Advanced · JSON'), t('曲线', 'Chart')].map((name, i) => (
-          <button
-            key={i}
-            disabled={i === 2 && !numbers.length}
-            aria-pressed={mode === i}
-            onClick={() => setMode(i)}
-          >
-            {name}
-          </button>
-        ))}
-        {save && (
-          <>
-            <button
-              onClick={() =>
-                void navigator.clipboard
-                  .writeText(raw)
-                  .then(() => setStatus(t('已复制', 'Copied')))
-                  .catch(() => setStatus(t('复制失败', 'Copy failed')))
-              }
-            >
-              {t('复制', 'Copy')}
-            </button>
-            <button
-              onClick={() => {
-                try {
-                  if(!entry)return;
-                  savePurchase(entry.result.id,{value,route:entry.row.id,title:entry.row.title,params:entry.state.submitted});
-                  setStatus(t('已保存 24 小时', 'Saved for 24 hours'));
-                } catch {
-                  setStatus(t('空间不足，请下载 JSON，或清理我的查询中的本机副本', 'Download JSON or remove saved copies in History'));
-                }
-              }}
-            >
-              {t('保存到本机', 'Save locally')}
-            </button>
-            {keys.length > 0 && (
-              <a
-                download="coink-preview.csv"
-                href={'data:text/csv;charset=utf-8,' + encodeURIComponent('\uFEFF' + csv())}
-              >
-                {t('导出预览 CSV', 'Preview CSV')}
-              </a>
-            )}
-            <a download="coink.json" href={'data:application/json;charset=utf-8,' + encodeURIComponent(raw)}>
-              {t('下载', 'Download')}
-            </a>
-          </>
-        )}
-        {status}
-      </div>
-      {mode === 0 && keys.length === 0 && <pre>{raw}</pre>}
-      {mode === 0 && keys.length > 0 && (
-        <>
-          <small>{t('预览前 250 行，完整数据见 JSON', 'Up to 250 rows · see JSON for full data')}</small>
-          <table>
-            <thead>
-              <tr>
-                {keys.map((k) => (
-                  <th key={k}>{k}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={i}>
-                  {keys.map((k) => (
-                    <td key={k}>{JSON.stringify(r[k])}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-      {mode === 1 && <pre>{raw}</pre>}
-      {mode === 2 && (
-        <>
-          <select onChange={(e) => select(e.target.value)}>
-            {numbers.map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>{' '}
-          {lo} – {hi}
-          <svg viewBox="0 0 600 180">
-            <polyline
-              stroke="currentColor"
-              fill="none"
-              points={series
-                .map((v, i) => `${(i * 596) / (series.length - 1) + 2},${175 - ((v - lo) * 170) / (hi - lo || 1)}`)
-                .join(' ')}
-            />
-          </svg>
-        </>
-      )}
-    </div>
-  );
-}
-const labels: Record<string, string> = {
-  start: '开始日期',
-  from: '起始时间',
-  to: '截止时间',
-  window: '时间粒度',
-  format: '格式',
-  miner: '矿工',
-  asset: '资产',
-  ticker: '代码',
-  tickers: '代码列表',
-  symbols: '币种列表',
-  address: '地址',
-  chain: '网络',
-  timestamp: '时间戳',
-  period: '周期',
-  source: '来源',
-  base: '基础币',
-  quote: '计价币',
-  type: '类型',
-  side: '方向',
-  sortBy: '排序字段',
-  sortType: '排序方向',
-  pageSize: '每页数量',
-  exchanges: '交易所列表',
-  market: '市场',
-  token: '代币',
-  venue: '市场',
-  startTimeMs: '开始时间',
-  cursor: '游标',
-  end: '结束日期',
-  country: '国家',
-  region: '地区',
-  order: '排序',
-  pair: '交易对',
-  direction: '方向',
-  amount: '数量',
-  keyword: '关键词',
-  days: '天数',
-  contract: '合约',
-  from_exchange: '来源交易所',
-  to_exchange: '目标交易所',
-  from_miner: '来源矿工',
-  to_miner: '目标矿工',
-  asset_class: '资产类别',
-  category: '类别',
-  q: '搜索',
-  granularity: '粒度',
-  unit: '单位',
-  metric: '指标',
-  event_id: '事件编号',
-  BarStart: '起始时间',
-  BarEnd: '结束时间',
-  BarStartRequired: '起始时间',
-  BarInterval: '周期',
-  BarOrder: '排序',
-  prompt: '提示词',
-  max_tokens: '最大输出 Token',
-  input: '输入文本',
-  query: '关键词',
-  contract_address: '合约地址',
-  page: '页码',
-  page_size: '每页数量',
-  project_id: '项目 ID',
-  startTime: '起始时间（毫秒）',
-  limit: '数量上限',
-  'K-Line': 'K 线',
-  Liquidation: '爆仓',
-  Indicators: '指标',
-  'Funding Rate': '资金费率',
-  'Order Book': '订单簿',
-  'Open Interest': '持仓量',
-  'Long/Short': '多空比',
-  'Order Flow': '订单流',
-  'Fund Flow': '资金流',
-  'Market Orders': '市价单',
-  'Large Trades': '大额成交',
-  News: '新闻',
-  Rankings: '排行榜',
-  'Coin Info': '币种',
-  symbol: '交易对',
-  exchange: '交易所',
-  interval: '周期',
-  size: '数量',
-  endTime: '截止时间（毫秒）',
-  productType: '市场类型',
-  baseCoin: '币种',
-  exchangeType: '交易所类型',
-};
-
-function fieldCaption(key: string, keys: string[], zh: boolean) {
-  if (!zh) return key;
-  const translate = (name: string) => labels[name] || labels[name.toLowerCase()] || name;
-  const name = translate(key);
-  const ambiguous = keys.some((other) => other !== key && translate(other) === name);
-  return ambiguous ? `${name} (${key})` : name;
-}
-
 export default function DataMarket({
   assetsRequest,
   walletBalance,
@@ -875,11 +640,12 @@ export default function DataMarket({
           >
             {isPinned ? t('取消固定', 'Unpin') : t('固定对照', 'Pin result')}
           </button>
-          {result.readable && row.ai && <InterpretReceipt result={result} open={onAnalyze} />}
         </div>
+        {result.readable && row.ai && <InterpretSelection result={result} open={onAnalyze}
+          compare={[first,second].find(x=>x?.row.ai && x.result.id!==result.id && x.result.readable)?.result} />}
         {result.storage&&<StorageNote {...result.storage}/>}
-        <Sample value={result.coverage}/>
-        <Result key={result.id} value={result.json} save={row.save} entry={entry} />
+        <Result key={result.id} value={result.json} original={result.original} save={row.save} entry={entry} />
+        <Sample value={result.coverage} licensed={row.ai} />
       </section>
     );
   }
@@ -1096,7 +862,7 @@ export default function DataMarket({
           {pending.history&&<small role="status">{t('正在更新…','Updating…')}</small>}
           {Object.entries(states).map(([id,state])=>state.quote&&state.quote.expires>Date.now()&&<button key={id} onClick={()=>{reset();open();showRow(id)}}>{t('待签名 · ','Awaiting signature · ')}{catalog.find(r=>r.id===id)?.title||id}</button>)}
           {account?.orders.map(o=><OrderDetails key={o.id} order={o} focus={filters.current.get('orderId')===o.id} route={catalog.find(a=>a.id===o.route)} label={stateName(o.state)}
-            render={value=><Result value={value} save={false}/>}
+            render={(value,original)=><Result original={original} value={value} save={false} route={o.route} />}
             refresh={async state=>{
               if(o.route&&['confirmed','expired','received','refund_reported'].includes(state))patch(o.route,{unknown:false,message:''});
               await request('history');
@@ -1116,12 +882,12 @@ export default function DataMarket({
                 {catalog.find((a) => a.id === o.route)?.title || o.route}
               </button>{' '}
               <small>{catalog.find(a=>a.id===o.route)?.source}</small><span>{stateName(o.status)}</span>
-              {o.params&&<small style={{overflowWrap:"anywhere"}}>{o.params}</small>}
+              {o.params&&<small style={{overflowWrap:"anywhere"}}>{formatParameters(o.params,t)}</small>}
             </p>
           ))}
           {account&&!pending.history&&!errors.history&&!account.orders.length&&!account.queries?.length&&<div className="desk-empty">{filters.current.has('orderId')?t('未找到原单，请核对编号或稍后刷新。付款未知时请勿重新签名。','Order not found. Refresh later. Do not sign again while payment is unknown.'):t('没有匹配的记录','No matching history')}</div>}
           {account&&(account.page>1||account.more)&&<div className="market-actions"><button disabled={pending.history||account.page<=1} onClick={()=>turn(account.page-1)}>{t('上一页','Previous')}</button>{account.page}<button disabled={pending.history||!account.more} onClick={()=>turn(account.page+1)}>{t('下一页','Next')}</button></div>}
-          <SavedPurchases catalog={catalog} render={value=><Result value={value} save={false}/>}/>
+          <SavedPurchases catalog={catalog} render={(value,route,original)=><Result original={original} value={value} save={false} route={route} />}/>
         </article>
       ) : compare && pair.length ? (
         <div className="compare2">

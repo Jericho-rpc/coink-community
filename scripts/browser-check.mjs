@@ -33,10 +33,21 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   const now=Date.now();
   const item={id:'17',key:'report-17',time:now,title:'Saved BTC headline',source:'Example',summary:'Archived body',sentiment:'up',category:'Macro',original:'Archived body',symbols:['BTC'],sources:1,url:''};
+  const order={id:'00000000-0000-4000-8000-000000000001',created:now,route:'v17-0',state:'confirmed',amount:'2000',params:'{}',cachedUntil:now+600000};
+  const radar={data:{asOf:1700000000000,items:[
+    {market:{symbol:'AAA'},bias:'bullish',directionScore:4,markPrice:'145.4700',rank:1,oiRank:4,
+      bullishCount:4,bearishCount:0,neutralCount:1,
+      factorDirections:{cgo:'bullish',lfa:'bullish',skw:'neutral',vap:'bullish',wp:'bullish'}},
+    {market:{symbol:'BBB'},bias:'neutral',directionScore:0,rank:2,oiRank:1},
+  ]}};
+  const raw=JSON.stringify(radar).replace('"145.4700"','145.4700');
   let listed=true;
   await page.route('**/*',r=>{
     const u=new URL(r.request().url());
     if(u.origin!==base)return r.abort();
+    if(u.pathname==='/api/data-market/history')return r.fulfill({json:{orders:[order],queries:[],page:1}});
+    if(u.pathname==='/api/data-market/recover')return r.fulfill({json:{state:'confirmed',json:JSON.parse(raw),original:{format:'json',text:raw},
+      coverage:{rows:0,fields:[],omitted:true,truncated:false}}});
     if(u.pathname.startsWith('/api/news')){
       if(!listed && u.pathname.endsWith('/events/report-17'))return r.fulfill({status:503,json:{error:'unavailable'}});
       const result=u.pathname.endsWith('/events/report-17')?{key:item.key,title:item.title,first:now,firstSource:item.source,reports:[item]}:
@@ -61,6 +72,26 @@ try{
   await text(/configure-storage.mjs/).waitFor();
   await marketNav.getByText(/^我的查询$|^History$/).click();
   await page.locator('h2').filter({hasText:/我的查询|My history/}).waitFor();
+  const receipt=page.locator('.market-order').first();
+  await receipt.locator('summary').first().click();
+  await receipt.getByText(/查看或补取结果|Retrieve result/).click();
+  await receipt.getByText(/共 2 条记录|2 records/).first().waitFor();
+  assert.equal(await receipt.locator('tbody tr').count(),2);
+  await receipt.getByText('145.4700',{exact:true}).waitFor();
+  await receipt.getByText(/供应商文档|Provider docs/).first().waitFor();
+  await receipt.locator('th .result-definition').filter({hasText:'directionScore'}).locator('summary').click();
+  await receipt.getByText(/非涨跌概率|not a probability/).first().waitFor();
+  await receipt.locator('tbody tr').first().locator('.result-group').last().click();
+  await receipt.locator('.result-list').getByText('skw',{exact:true}).waitFor();
+  await receipt.getByText(/返回上一级|^Back$/).click();
+  assert.equal(await receipt.getByText(/保存到本机|Save locally/).count(),0);
+  await receipt.getByText(/原文 · JSON|Original · JSON/).click();
+  assert.equal(await receipt.locator('.dm-result > pre').textContent(),raw);
+  await receipt.getByText(/^(数据|Data)$/).click();
+  await page.setViewportSize({width:320,height:740});
+  assert(await receipt.locator('.result-scroll').evaluate(el=>el.clientWidth>0 && el.scrollWidth>el.clientWidth &&
+    el.getBoundingClientRect().right<=innerWidth+1));
+  await page.setViewportSize({width:1440,height:900});
   await go('/news');
   const story=page.locator('article[data-story="report-17"]');
   await story.getByText(/^(利多|Bullish)$/).waitFor();

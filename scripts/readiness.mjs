@@ -57,6 +57,14 @@ await withMarket(moved,async(api,store)=>{
     const history=await api('data-market/history');
     assert.equal(JSON.parse(history.queries[0].params).symbol,'BTCUSDT');
     assert(!JSON.stringify(history).includes(sampleKey));
+    const raw='{"success":true,"data":[{"price":0.0000123400,"volume":0,"id":9007199254740993}]}';
+    globalThis.fetch=async()=>new Response(raw,{headers:{'content-type':'application/json'}});
+    const result=await api('data-market/query',{path:'v17-144',params:{symbol:'ETHUSDT',exchange:'Binance',productType:'SWAP'}});
+    assert.equal(result.original.text,raw);assert(result.readable);
+    const selected=await api('data-market/selection',{id:result.id,fields:['volume'],from:1,to:1,question:'example'});
+    assert.deepEqual(Object.keys(selected),['id']);
+    await api('data-market/selection',{id:result.id,fields:['id']},409);
+    await api('data-market/selection',{id:selected.id},409);
   }finally{globalThis.fetch=realFetch}
   const catalog=await api('settings/catalog',{action:'add',model:'example-two'});
   assert.equal(catalog.items.length,1);assert(!JSON.stringify(catalog).includes(sampleKey));
@@ -98,10 +106,11 @@ await restoreLocalBackup({backupDir,keyFile,targetDir,communityMigration:true});
 await assert.rejects(()=>restoreLocalBackup({backupDir,keyFile,targetDir,communityMigration:true}));
 assert(existsSync(join(targetDir,'btc-history','depth-v2.sqlite')));
 let attempts=0;
+const returned='{"data":[{"volume":2,"price":0.0000123400,"id":9007199254740993}]}';
 globalThis.fetch=async (href,options)=>{
   assert.equal(href,new URL('/orders/result',url).href);assert.equal(options.method,'GET');
   assert(!new Headers(options.headers).has('payment-signature'));attempts++;
-  return attempts===1?new Response('',{status:402}):Response.json({data:[{volume:2}]});
+  return attempts===1?new Response('',{status:402}):new Response(returned,{headers:{'content-type':'application/json'}});
 };
 try{
   await withMarket(targetDir,async api=>{
@@ -109,7 +118,9 @@ try{
     assert((await api('data-market/providers')).credentials.find(x=>x.source==='CoinAnk').consent);
     await api('data-market/recover',{id},503);
     const result=await api('data-market/recover',{id});assert.equal(result.json.data[0].volume,2);
-    assert.equal((await api('data-market/recover',{id})).state,'confirmed');assert.equal(attempts,2);
+    assert.equal(result.original.text,returned);
+    const again=await api('data-market/recover',{id});
+    assert.equal(again.state,'confirmed');assert.equal(again.original.text,returned);assert.equal(attempts,2);
   });
 }finally{globalThis.fetch=realFetch}
 console.log('PASS: legacy migration, scoped access, local catalog, backup/restore and non-paying recovery');

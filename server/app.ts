@@ -380,6 +380,11 @@ export function createApp(store = new Store(), _legacyExchangeDeps: unknown = {}
     // The v1 server rejects this delivery value instead of stripping study and billing an ordinary analysis.
     if(req.body?.delivery==='study-events'&&[2,3].includes(req.body.study?.version))req.body.delivery='events';
     const input = analyzeSchema.extend({ study:studyRequest.optional(),instructionOptions: instructionOptionsSchema.optional(), chartRunId: z.string().min(1).max(200).optional(), chartUndo: chartUndoBindingSchema.optional(),chartCorrection:chartUndoBindingSchema.optional() }).parse(req.body), existingSession = input.sessionId ? store.data.sessions.find(s => s.id === input.sessionId) : undefined;
+    const receiptId=agent?.receipt??input.study?.receipt;
+    if(receiptId){
+      const question=attachMarket.receipt(receiptId,store.path,req)?.question;
+      if(question)input.message=question;
+    }
     const desk=input.chartSnapshot?.desk;
     const study=input.study,studyOnly=!!agent||!!study&&!study.draw;
     if(study?.mode==='deep'||desk?.mode==='model')throw new RuntimeError(409,'multi_agent_pending','多智能体待开发，请使用单模型调查 / Multi-agent research is on hold. Use single-model research.');

@@ -37,3 +37,4 @@ for(const dir of ['terminal','news','data-market','wallet','ai-research','market
 }
 console.log('Verified '+files.length+' tracked files and workspace contracts');
 import './check-boundaries.mjs';
+import './check-market-rules.mjs';

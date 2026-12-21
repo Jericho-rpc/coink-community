@@ -1,3 +1,5 @@
+import type { OriginalPayload } from './interpretation/types';
+import { formatParameters } from './result-insights';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {send} from '../../src/api';
 import {useText} from '../../src/language';
@@ -7,10 +9,13 @@ import type {Coverage} from './coverage';
 import './orders.css';
 
 export type Order={issue?:string;reason?:string;lastCheck?:number;retryAt?:number;created:number; id:string; amount:string; state:string; tx?:string; route?:string; params?:string; recoverable?:number; saved?:number; cachedUntil?:number; recipient?:string; waitingSince?:number; reference?:string; resolved?:number};
-export function Sample({value:c}:{value?:Coverage}){
+export function Sample({value:c, licensed}:{value?:Coverage; licensed?:boolean}){
   const t=useText();
   if(!c)return null;
-  return <details className="market-sample"><summary>{t('AI 可读数据','AI sample')} · {c.rows} {t('行','rows')}
+  if(licensed===false) return <small>{t('此数据源未授权 AI 解读。','AI interpretation is not licensed for this source.')}</small>;
+  if(!c.rows) return <small>{t('本次没有可供 AI 解读的数值样本。实际查询结果见上方。',
+    'No numeric sample for AI. See the provider results above.')}</small>;
+  return <details className="market-sample"><summary>{t('AI 数值样本','Numeric sample for AI')} · {c.rows} {t('行','rows')}
     {c.truncated&&t(' · 已截断',' · truncated')}{c.omitted&&t(' · 部分字段未纳入',' · some fields omitted')}</summary>
     {c.fields.join(' · ')}<p>{c.fromMs&&c.toMs?`${new Date(c.fromMs).toLocaleString()} — ${new Date(c.toMs).toLocaleString()} (${c.timedRows}/${c.rows})`:t('无可核实的时间范围','Time range unknown')}</p>
     {t('仅说明返回样本，不能据此推断整个区间。','Returned sample only. Full interval coverage is not established.')}
@@ -23,9 +28,9 @@ export function StorageNote({saved,cachedUntil,recoverable}:{saved?:boolean|numb
     t('临时缓存至 ','Cached until ')+new Date(cachedUntil).toLocaleTimeString()+t('，服务重启后可能提前失效',' · may expire on restart'):
     recoverable?t('未缓存，可尝试向供应商补取','Not cached. Provider retrieval available.'):t('未缓存且没有补取链接，离开后可能无法再次查看。','No cache or retrieval link. This may be your only view.')}</small>;
 }
-export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:Order;route?:DataOffer;label:string;render:(data:unknown)=>ReactNode;refresh:(state:string)=>Promise<void>;focus?:boolean}) {
+export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:Order;route?:DataOffer;label:string;render:(data:unknown,original?:OriginalPayload)=>ReactNode;refresh:(state:string)=>Promise<void>;focus?:boolean}) {
   const t=useText(),lock=useRef(false);
-  const [tx,setTx]=useState(''), [busy,setBusy]=useState(false),[note,setNote]=useState(''),[result,setResult]=useState<unknown>(),[coverage,setCoverage]=useState<Coverage>();
+  const [tx,setTx]=useState(''), [busy,setBusy]=useState(false),[note,setNote]=useState(''),[result,setResult]=useState<{json:unknown;original?:OriginalPayload}>(),[coverage,setCoverage]=useState<Coverage>();
   const statusText=(reason?:string)=>reason?.startsWith('check_')?
     t('核对暂未完成，系统会重试。诊断：','Check deferred. Diagnostic: ')+reason:({
     finalizing:t('等待 Base 最终确认，暂时无法判断是否扣款。','Waiting for Base finality. Payment is uncertain.'),
@@ -52,7 +57,7 @@ export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:O
     lock.current=true;setBusy(true);setNote('');
     try{
       const r=closing?await send('/data-market/resolve',{id:o.id,outcome:action,reference}):await send('/data-market/recover',{id:o.id,redeliver,...(pending&&tx.trim()?{tx:tx.trim()}:{})});
-      if(r.json){setResult(r.json);setCoverage(r.coverage);if(redeliver)setNote(r.delivered?t('已交付原应用','Delivered to original app'):t('未交付应用，请检查许可、授权或数据范围。','App delivery unavailable. Check permissions and data.'))}
+      if(r.json != null){setResult({json:r.json,original:r.original});setCoverage(r.coverage);if(redeliver)setNote(r.delivered?t('已交付原应用','Delivered to original app'):t('未交付应用，请检查许可、授权或数据范围。','App delivery unavailable. Check permissions and data.'))}
       else if(r.processing)setNote(t('供应商仍在处理中，请稍后补取，无需再次付款。','Still processing. Retrieve later without a new payment.'));
       else if(r.manual)setNote(t('请凭订单号和交易记录联系原供应商补发，不要再次付款。','Contact the provider with the order and transaction IDs. Do not pay again.'));
       else if(r.state==='pending')setNote('');
@@ -66,7 +71,7 @@ export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:O
     <summary><time>{new Date(o.created).toLocaleString()}</time><span>{route?`${route.source} · ${route.title}`:o.id.slice(0,8)} · {label}</span><strong>{o.amount?price402(o.amount)+' USDC':t('待核对','Unverified')}</strong></summary>
     <p>{t('订单编号','Order')} · {o.id}</p>
     {!o.route&&<p>{t('旧版订单没有保存查询参数和授权期限。有交易记录时可凭交易哈希核对。','Legacy order without parameters or expiry. Check with a transaction hash.')}</p>}
-    {o.params&&<p>{t('查询参数','Parameters')} · {o.params}</p>}
+    {o.params&&<p>{t('查询参数','Parameters')} · {formatParameters(o.params,t)}</p>}
     {o.tx&&<p><a href={'https://basescan.org/tx/'+o.tx} target="_blank" rel="noreferrer">{t('查看 Base 交易','Base transaction')} · {o.tx}</a></p>}
     {o.state==='paid_no_data'&&o.waitingSince&&<p>{t('供应商上次反馈：处理中。请稍后核对原单。','Last provider status: processing. Check this order later.')}</p>}
     {o.resolved&&<p>{new Date(o.resolved).toLocaleString()} · {o.reference}</p>}
@@ -90,6 +95,6 @@ export function OrderDetails({order:o,route,label,render,refresh,focus}:{order:O
         <input required name="reference" autoComplete="off" minLength={3} maxLength={100} placeholder={t('供应商工单号或退款交易号','Case ID or refund transaction')}/>
         <button disabled={busy}>{t('确认并结案','Acknowledge and close')}</button>
       </form></details>}
-    {note&&<p role="status">{note}</p>}<Sample value={coverage}/>{result!=null&&render(result)}
+    {note&&<p role="status">{note}</p>}{result!=null&&render(result.json,result.original)}<Sample value={coverage} licensed={route?.ai} />
   </details>;
 }
