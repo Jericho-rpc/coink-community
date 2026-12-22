@@ -3,7 +3,7 @@ import test from 'node:test';
 import express from 'express';
 import { XService, backoff, classify, withReplies, xPost } from '../../packages/news/x-source.ts';
 import { mountX } from '../../packages/news/x-routes.ts';
-import { fastestRtt, formatAgo, formatMs, parseHandles, scanHandles, speedTone } from '../../packages/news/x-wire.ts';
+import { fastestRtt, formatAgo, formatMs, parseHandles, scanHandles, speedTone, successfulRtt, xReadState } from '../../packages/news/x-wire.ts';
 
 type Row = Record<string, any>;
 const start = Date.UTC(2026, 11, 22, 12, 0, 0);
@@ -262,13 +262,25 @@ test('formatting helpers', () => {
   assert.deepEqual([56, 499, 500, 1499, 1500, 3000].map(speedTone), ['good', 'good', 'warn', 'warn', 'bad', 'bad']);
 });
 
-test('the fastest recent round trip ignores stale and missing measurements', () => {
+test('the fastest recent round trip ignores failed, stale and missing measurements', () => {
   const now = start;
-  const a = (rtt: number | null, age: number) => ({ rtt, rttAt: now - age });
+  const a = (rtt: number | null, age: number, ok = true) => ({ rtt, rttAt: now - age, ok });
+  assert.equal(fastestRtt([a(6, 0, false), a(200, 0)], now), 200);
+  assert.equal(fastestRtt([a(6, 0, false)], now), null);
+  assert.equal(successfulRtt(a(6, 0, false), now), null);
   assert.equal(fastestRtt([a(300, 1000), a(56, 2000), a(3000, 0)], now), 56);
   assert.equal(fastestRtt([a(10, 11 * 60_000), a(200, 5000)], now), 200, 'a measurement older than ten minutes is not current');
   assert.equal(fastestRtt([a(null, 0)], now), null);
   assert.equal(fastestRtt([], now), null);
+});
+
+test('empty monitor distinguishes no new posts, pending checks and failures', () => {
+  const up = { ok: true, kind: 'none' } as const;
+  const down = { ok: false, kind: 'limited' } as const;
+  assert.equal(xReadState([up], false), 'ready');
+  assert.equal(xReadState([up, undefined], false), 'pending');
+  assert.equal(xReadState([up, down], false), 'failed');
+  assert.equal(xReadState([up], true), 'failed');
 });
 
 test('the route validates handles and returns the service result', async () => {

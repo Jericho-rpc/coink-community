@@ -5,7 +5,7 @@ import { useWire } from '../../src/ui/terminal/MarketNews';
 import { useLanguage, useText } from '../../src/language';
 import { getScopedItem, setScopedItem } from '../../src/storage';
 import type { WireResult } from '../../shared/wire';
-import { fastestRtt, formatAgo, formatMs, maxAccounts, parseHandles, scanHandles, speedTone, xPollMs, type XAccount, type XPost } from './x-wire';
+import { fastestRtt, formatAgo, formatMs, maxAccounts, parseHandles, scanHandles, speedTone, successfulRtt, xPollMs, xReadState, type XAccount, type XPost } from './x-wire';
 
 const accountsKey = 'news.x.accounts.v1', repliesKey = 'news.x.replies.v1';
 type Controls = {
@@ -149,7 +149,8 @@ export default function XMonitor({ active, visible, label, analyze, locate, quer
     e.preventDefault();
   }
 
-  const fastest = fastestRtt(accounts.flatMap(h => info.get(h) ?? []), now);
+  const fastest = error ? null : fastestRtt(accounts.flatMap(h => info.get(h) ?? []), now);
+  const readState = xReadState((focus ? [focus] : accounts).map(h => info.get(h)), !!error);
   const rows = current.filter(shows);
   const checked = paused ? last : value?.checked || last;
   const delayed = !!checked && (now - checked > 90000 || !!value?.stale);
@@ -176,7 +177,15 @@ export default function XMonitor({ active, visible, label, analyze, locate, quer
     const a = info.get(handle);
     if (!a || a.kind === 'pending') return { tone: 'wait', text: t('等待首次检查', 'Waiting for first check') };
     if (a.unresolvable) return { tone: 'off', text: t('暂时无法解析，稍后自动重试', 'Unavailable, will retry later') };
-    if (!a.ok) return { tone: 'retry', text: t('读取失败，自动重试中', 'Failed, retrying') };
+    if (!a.ok) {
+      const reason = a.kind === 'limited' ? t('数据源限流', 'Source rate limited')
+        : a.kind === 'not_found' ? t('数据源未找到账号或时间线', 'Account or timeline not found')
+        : a.kind === 'timeout' ? t('数据源请求超时', 'Source timed out')
+        : a.kind === 'network' ? t('无法连接数据源', 'Source unreachable')
+        : a.kind === 'format' ? t('数据源响应格式异常', 'Unexpected source response')
+        : t('数据源返回错误', 'Source returned an error');
+      return { tone: 'retry', text: reason + t(' · 等待重试', ' · Waiting to retry') };
+    }
     return { tone: 'ok', text: a.lastPostAt ? t('最近发推 ', 'Last post ') + formatAgo(a.lastPostAt, now, en) : t('暂无推文', 'No posts yet') };
   }
 
@@ -187,7 +196,7 @@ export default function XMonitor({ active, visible, label, analyze, locate, quer
           <strong>{label}</strong>
           {fastest !== null && (
             <small className="x17-speed" data-tone={speedTone(fastest)}
-              title={t('各账号最近一次请求中最快的往返耗时', 'Fastest round trip among the latest requests')}>
+              title={t('最近成功检查中最快的往返耗时', 'Fastest round trip among successful checks')}>
               {t('最快 ', 'Fastest ')}{formatMs(fastest)}
             </small>
           )}
@@ -217,6 +226,7 @@ export default function XMonitor({ active, visible, label, analyze, locate, quer
                 </li>
                 {accounts.map(h => {
                   const a = info.get(h), state = line(h);
+                  const rtt = error ? null : successfulRtt(a, now);
                   return (
                     <li key={h}>
                       <button className="x17-row" aria-pressed={focus === h} onClick={() => setFocus(focus === h ? '' : h)}
@@ -226,10 +236,10 @@ export default function XMonitor({ active, visible, label, analyze, locate, quer
                           <b><i className="x17-dot" data-tone={state.tone} />@{h}</b>
                           <small>{state.text}</small>
                         </span>
-                        {a?.rtt != null && (
-                          <span className="x17-lat" data-tone={speedTone(a.rtt)}
-                            title={t('最近一次请求的往返耗时', 'Round trip of the latest request')}>
-                            {formatMs(a.rtt)}
+                        {rtt !== null && (
+                          <span className="x17-lat" data-tone={speedTone(rtt)}
+                            title={t('最近一次成功检查的往返耗时', 'Round trip of the latest successful check')}>
+                            {formatMs(rtt)}
                           </span>
                         )}
                       </button>
@@ -248,8 +258,10 @@ export default function XMonitor({ active, visible, label, analyze, locate, quer
           </aside>
         )}
       </header>
-      {!paused && online && (delayed || (error && !checked)) ? (
-        <button onClick={() => retry(v => v + 1)}>{t('更新失败，保留旧内容 · 重试', 'Stale · Retry')}</button>
+      {!paused && online && (delayed || readState === 'failed') ? (
+        <button onClick={() => retry(v => v + 1)}>{rows.length
+          ? t('部分动态未能更新，保留已读取内容 · 重试', 'Some posts could not refresh · Retry')
+          : t('更新异常 · 重试', 'Update issue · Retry')}</button>
       ) : pending > 0 ? (
         <button onClick={() => { merge(); ref.current?.scrollTo(0, 0); }}>{pending} {t('条新推文', 'new posts')}</button>
       ) : null}
@@ -264,7 +276,7 @@ export default function XMonitor({ active, visible, label, analyze, locate, quer
         ) : !rows.length ? (
           busy && !paused && !current.length
             ? <div className="wire-loading" role="status" aria-label={t('正在读取', 'Loading')} />
-            : <p>{only ? t('推文暂不支持收藏', 'Saving posts is not supported') : error && !checked ? t('暂时无法读取推文', 'Posts unavailable') : words.length ? t('暂无匹配推文', 'No matching posts') : focus ? t('该账号暂无推文', 'No posts from this account') : t('暂无推文', 'No posts')}</p>
+            : <p>{only ? t('推文暂不支持收藏', 'Saving posts is not supported') : readState === 'failed' ? t('暂时无法确认是否有推文', 'Could not check for posts') : readState === 'pending' ? t('等待首次检查', 'Waiting for first check') : words.length ? t('暂无匹配推文', 'No matching posts') : focus ? t('该账号暂无推文', 'No posts from this account') : t('暂无推文', 'No posts')}</p>
         ) : null}
         {rows.map(p => {
           const link = p.url, quoted = p.quote, text = p.text;

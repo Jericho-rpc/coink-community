@@ -45,10 +45,20 @@ export const parseHandles = (input: string) => scanHandles(input).handles;
 /** Endpoint speed bands: fast under half a second, slow from a second and a half. */
 export const speedTone = (ms: number) => ms < 500 ? 'good' : ms < 1500 ? 'warn' : 'bad';
 export const formatMs = (ms: number) => Math.max(0, Math.round(ms)) + 'ms';
-/** The quickest recent endpoint round trip among the given accounts, or null when none is recent. */
-export function fastestRtt(accounts: Pick<XAccount, 'rtt' | 'rttAt'>[], now: number, within = 600_000): number | null {
-  const times = accounts.filter(a => a.rtt !== null && now - a.rttAt <= within).map(a => a.rtt as number);
+export function successfulRtt(account: Pick<XAccount, 'ok' | 'rtt' | 'rttAt'> | undefined, now: number, within = 600_000): number | null {
+  return account?.ok && account.rtt !== null && now - account.rttAt <= within ? account.rtt : null;
+}
+
+/** Only successful timeline checks contribute to the live speed reading. */
+export function fastestRtt(accounts: Pick<XAccount, 'ok' | 'rtt' | 'rttAt'>[], now: number, within = 600_000): number | null {
+  const times = accounts.map(a => successfulRtt(a, now, within)).filter((ms): ms is number => ms !== null);
   return times.length ? Math.min(...times) : null;
+}
+
+/** An empty list can mean no matches, waiting for a check, or no usable data. */
+export function xReadState(accounts: (Pick<XAccount, 'ok' | 'kind'> | undefined)[], requestFailed: boolean) {
+  if (requestFailed || accounts.some(a => a && !a.ok && a.kind !== 'pending')) return 'failed';
+  return accounts.some(a => !a?.ok) ? 'pending' : 'ready';
 }
 
 export function formatAgo(from: number, now: number, en: boolean) {
