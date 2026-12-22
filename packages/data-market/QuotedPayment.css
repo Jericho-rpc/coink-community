@@ -1,0 +1,71 @@
+.quote-pay {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;text-align:left;color:var(--text-muted);font-size:13px;line-height:1.5}
+.quote-pay .quote-line {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.quote-pay .quote-line strong {font-size:20px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--text-heading)}
+.quote-pay p {margin:0;overflow-wrap:anywhere}
+.quote-pay .sld {margin-top:12px}
+.quote-status {text-align:center;font-size:12px}
+.quote-status:empty {display:none}
+.quote-issue {overflow-wrap:anywhere}
+.quote-issue button {color:var(--text-heading);background:var(--surface-soft);cursor:pointer}
+
+.payment-wave {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 26px;
+  overflow: hidden;
+  background: var(--surface-soft);
+}
+.payment-wave .quote-pay { padding: 24px; }
+.quote-heading { text-align: center; margin-bottom: 12px; }
+.quote-heading h1 { margin: 0 0 6px; color: var(--text-heading); font-size: 21px; font-weight: 570; letter-spacing: -.02em; }
+.payment-wave-receipt {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 7px;
+  min-height: 220px;
+  height: 100%;
+  padding: 18px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.payment-wave-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 13%, var(--surface-soft));
+}
+.payment-wave-receipt strong { color: var(--text-heading); font-size: 16px; }
+.payment-wave-receipt button { margin-top: 4px; }
+
+.payment-dialog {
+  position:fixed;
+  inset:0;
+  margin:auto;
+  width:min(420px, calc(100% - 32px));
+  max-width:none;
+  max-height:calc(100% - 32px);
+  padding:0;
+  border:0;
+  border-radius:26px;
+  background:var(--surface-soft);
+  color:var(--text-heading);
+  box-shadow:0 16px 60px #0005;
+  font: inherit;
+}
+.payment-dialog::backdrop {background:#0008}
+.payment-dialog-card {position:relative;min-width:0}
+.payment-dialog-card > :is(p,.quote-issue) {margin:0;padding:30px 44px 30px 24px}
+.payment-dialog-card .quote-heading {padding-inline:24px}
+.payment-dialog .payment-dialog-close {
+  position:absolute;z-index:3;inset:10px 10px auto auto;
+  display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;
+  border-radius:50%;background:transparent;color:var(--text-muted);cursor:pointer;
+}
+.payment-dialog .payment-dialog-close:hover {background:var(--surface-active);color:var(--text-heading)}
+.payment-dialog-close:focus-visible,.payment-dialog-trigger:focus-visible {outline:2px solid var(--focus-ring);outline-offset:2px}
+.payment-dialog-trigger {min-height:40px;padding:0 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface-active);color:var(--text-heading);cursor:pointer}
+@media(max-width:360px){.payment-dialog .quote-pay{padding:20px 14px}}

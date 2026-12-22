@@ -11,7 +11,7 @@ import { loadLibrary, matches, persistMarks, reconcileBookmarks, savedKey, saved
 import {useHistory} from './useHistory';
 import XMonitor from './XMonitor';
 const feeds: WireFeed[] = ['latest', 'important', 'equation'];
-type Controls = { active: boolean; analyze: (s: string) => void; locate: (t: number, pair?:string) => void };
+type Controls = { toast: (message:string, kind:'success') => void; active: boolean; analyze: (s: string) => void; locate: (t: number, pair?:string) => void };
 export default function Feeds17(props: Controls) {
   const t = useText(),
     [query, search] = useState(''),
@@ -144,6 +144,7 @@ export default function Feeds17(props: Controls) {
             key={story}
             id={story}
             saved={saved[story]?.story}
+            onLinkCopied={() => props.toast(t('已复制','Copied'),'success')}
             admin={false}
             version={version}
             retry={() => retry((v) => v + 1)}
@@ -168,6 +169,7 @@ function Column({
   label,
   visible,
   analyze,
+  toast,
   locate,
   readStory,
 }: Controls & {
@@ -186,7 +188,6 @@ function Column({
   const t = useText(),
     en = useLanguage() === 'en',
     [paused, pause] = useState(false),
-    [copied, confirmCopy] = useState(''),
     [current, set] = useState<Story[]>([]),
     [pending, count] = useState(0),
     [last, stamp] = useState(0),
@@ -225,11 +226,6 @@ function Column({
   const delayed = !!checked && (state!=='live' && (now - checked > 90000 || !!value?.stale));
   const status = paused ? t('已暂停','Paused') : state==='offline' ? t('离线','Offline') : delayed ? t('数据延迟','Delayed') : state==='recovering' ? t('重新连接','Reconnecting') : '';
   const channel = id==='equation' ? 'Equation News' : '1ms';
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => confirmCopy(''), 1600);
-    return () => clearTimeout(timer);
-  }, [copied]);
   const merge = () => {
     if (!value) return;
     set(value.data);
@@ -409,11 +405,11 @@ function Column({
                   onClick={() =>
                     navigator.clipboard
                       .writeText(link)
-                      .then(() => confirmCopy(s.key))
+                      .then(() => toast(t('已复制','Copied'),'success'))
                       .catch(() => window.prompt('URL', link))
                   }
                 >
-                  {copied === s.key ? <span role="status">{t('已复制', 'Copied')}</span> : <Copy size={15} />}
+                  <Copy size={15} />
                 </button>
                 <button title={t('定位图表', 'Locate')} onClick={() => locate(s.time)}>
                   <Crosshair size={14} />

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Check, Link2, MessageSquareText, RefreshCw, Trash2 } from 'lucide-react';
 import { api, ApiError, send } from '../../src/api';
 import { setLanguage, useLanguage, useText } from '../../src/language';
-import { terminalThemes, useTerminalTheme } from '../../src/terminal-theme';
+import { ThemeToggle } from '../ui/ThemeToggle';
+import { useTerminalTheme } from '../../src/terminal-theme';
 import {
   storyPath,
   wireKey,
@@ -250,6 +251,7 @@ export function EventView({
   back,
   saved,
   locate,
+  onLinkCopied,
 }: {
   id: string;
   admin: boolean;
@@ -258,6 +260,7 @@ export function EventView({
   back: () => void;
   saved?: Story;
   locate?: (time: number) => void;
+  onLinkCopied?: () => void;
 }) {
   const t = useText(),
     en = useLanguage() === 'en';
@@ -283,7 +286,8 @@ export function EventView({
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(link);
-              setCopied(true);
+              if (onLinkCopied) onLinkCopied();
+              else setCopied(true);
             } catch {
               showLink(true);
             }
@@ -615,13 +619,7 @@ export default function PublicNews() {
         <a href="/">
           <Brand size={26}/>
         </a>
-        <select value={theme} aria-label={t('主题', 'Theme')} onChange={(e) => select(e.target.value)}>
-          {terminalThemes.map((o) => (
-            <option key={o.value} value={o.value}>
-              {t(o.zh, o.label)}
-            </option>
-          ))}
-        </select>
+        <ThemeToggle theme={theme} select={select}/>
         <button onClick={() => setLanguage(lang === 'zh' ? 'en' : 'zh')}>{t('EN', '中文')}</button>
       </header>
       {wireKey.test(id) && !current().has('article') ? (

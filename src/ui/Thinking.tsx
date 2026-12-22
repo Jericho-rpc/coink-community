@@ -1,30 +1,20 @@
-import Particles, { ParticlesProvider } from '@tsparticles/react';
-import { loadSlim } from '@tsparticles/slim';
-import { useId, useMemo, useRef } from 'react';
-export default function Dust() {
-  const id = useId(),
-    ref = useRef<HTMLSpanElement>(null);
-  const options = useMemo(
-    () => ({
-      fullScreen: { enable: false },
-      fpsLimit: 30,
-      particles: {
-        number: { value: 22, density: { enable: false } },
-        color: {
-          value: getComputedStyle(document.documentElement).getPropertyValue('--ui-accent').trim() || '#49d7a0',
-        },
-        opacity: { value: { min: 0.3, max: 1 } },
-        size: { value: { min: 0.7, max: 1.6 } },
-        move: { enable: true, speed: 0.55 },
-      },
-    }),
-    [],
-  );
-  return (
-    <span aria-hidden="true" className="ck-particles" ref={ref}>
-      <ParticlesProvider init={loadSlim}>
-        <Particles id={'dust' + id.replace(/\W/g, '')} options={options} />
-      </ParticlesProvider>
-    </span>
-  );
+import { ThinkingOrb } from 'thinking-orbs';
+import { useReducedMotion } from 'motion/react';
+import { useEffect, useState } from 'react';
+import { useText } from '../language';
+import './Thinking.css';
+
+export default function Thinking() {
+  const t = useText();
+  const reduced = useReducedMotion();
+  const [hidden, setHidden] = useState(document.hidden);
+  useEffect(() => {
+    const changed = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', changed);
+    return () => document.removeEventListener('visibilitychange', changed);
+  }, []);
+  return <span className="ck-thinking" role="status">
+    <ThinkingOrb aria-hidden="true" state="composing" size={20} style={{width:'1em',height:'1em'}} paused={hidden || !!reduced}/>
+    <span>{t('思考中', 'Thinking')}<span aria-hidden="true">....</span></span>
+  </span>;
 }

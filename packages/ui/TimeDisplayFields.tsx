@@ -3,8 +3,7 @@ import type { Item } from '../../src/api';
 import { Field } from '../../src/components/UI';
 import { effectiveTimeZone } from '../../shared/market-time';
 import { Monitor, ShieldCheck } from 'lucide-react';
-import { terminalThemes } from '../../src/terminal-theme';
-import { THEMES,isLightTheme } from '../../third-party/order-flow-screener/lib/theme';
+import { ThemeToggle } from './ThemeToggle';
 import '../../src/components/SettingsForm.css';
 
 export default function TimeDisplayFields({ value, onChange, theme, onTheme }: {
@@ -16,20 +15,7 @@ export default function TimeDisplayFields({ value, onChange, theme, onTheme }: {
   if (!zones.includes(zone)) zones.push(zone);
   return <section className="preference-section">
     <h3><Monitor size={15}/>{tr('界面主题','Theme')}</h3>
-    <div className="desk-themes" role="group" aria-label={tr('界面主题','Theme')}>
-      {terminalThemes.map(opt=>{
-        const c=THEMES[opt.value];
-        return <button type="button" key={opt.value} aria-pressed={opt.value===(theme??value.theme)} onClick={()=>{onTheme(opt.value);onChange('theme',isLightTheme(opt.value)?'light':'dark')}}>
-          <svg aria-hidden="true" viewBox="0 0 120 54" style={{background:c['--bg-base']}}>
-            <path d="M0 0h120v11H0z M0 12h30v42H0z" fill={c['--bg-panel']}/>
-            <path d="M6 5h18M6 21h14M6 28h10" stroke={c['--text-primary']} strokeWidth="2"/>
-            <path d="M6 35h18M38 6h22" stroke={c['--accent']} strokeWidth="2"/>
-            <path d="M38 45l12-11 10 4 15-15 9 6 14-12" fill="none" stroke={c['--buy']} strokeWidth="2"/>
-            <path d="M98 17l7 14 9-4" fill="none" stroke={c['--sell']} strokeWidth="2"/>
-          </svg>{tr(opt.zh,opt.label)}
-        </button>
-      })}
-    </div>
+    <ThemeToggle theme={theme ?? value.theme} select={name => {onTheme(name);onChange('theme',name === 'dark' ? 'dark' : 'light')}}/>
     <div className="form-grid display-fields">
       <Field label={tr('界面语言','Language')}><select value={language} onChange={event=>setLanguage(event.target.value==='zh'?'zh':'en')}><option value="zh">简体中文</option><option value="en">English</option></select></Field>
       <Field label={tr('日期显示语言','Date format')}><select value={value.displayLocale || 'zh-CN'} onChange={event => onChange('displayLocale', event.target.value)}>

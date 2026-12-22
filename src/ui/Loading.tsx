@@ -6,7 +6,7 @@ import Skeleton from 'react-loading-skeleton';
 import 'react-loading-skeleton/dist/skeleton.css';
 import * as Progress from '@radix-ui/react-progress';
 import { Brand } from './Brand';
-const Dust = lazy(() => import('./Thinking'));
+const Orb = lazy(() => import('./Thinking'));
 export function Boot() {
   const reduced = useReducedMotion();
   return (
@@ -37,14 +37,7 @@ export function Pending() {
   return useReducedMotion() ? <span>…</span> : <Ring size="18" color="currentColor" />;
 }
 export function Thinking() {
-  const reduced = useReducedMotion();
-  return reduced ? (
-    <span>•••</span>
-  ) : (
-    <Suspense fallback={<Pending />}>
-      <Dust />
-    </Suspense>
-  );
+  return <Suspense fallback={<Pending />}><Orb /></Suspense>;
 }
 export function Steps({ done, total, label }: { done: number; total: number; label: string }) {
   return total > 0 ? (

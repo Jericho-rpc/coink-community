@@ -3,7 +3,8 @@ import {Toolbar,ToolGroup} from './Toolbar';
 import {Placeholder} from '../../src/ui/Loading';
 import {Brand} from '../../src/ui/Brand';
 import { CitationContext } from '../../src/ui/terminal/Citation';
-import { THEMES } from '../../third-party/order-flow-screener/lib/theme';
+import { ThemeToggle } from '../ui/ThemeToggle';
+import { ToastStack, useToasts } from '../ui/ToastStack';
 import type { WalletSession } from '../../src/feeds/wallet';
 import '../../src/terminal-ui.css';
 import { AccountMenu, SettingsForm, workspaceMode } from '@coink/edition';
@@ -12,7 +13,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   Plus,
   Globe,
-  Sun,
   Wallet,
   Bell,
   BookOpen,
@@ -55,7 +55,7 @@ import { bindStatePolling, createStatePolling, STATE_POLL_MS } from '../../src/s
 import { initialResearchTarget } from '../../src/entry-context';
 import { MARKET_INTERVALS, intervalDurationHint, chartInterval } from '../../shared/market-intervals';
 import { PriceWatch } from '../../src/components/PriceWatch';
-import { terminalThemes, useTerminalTheme } from '../../src/terminal-theme';
+import { useTerminalTheme } from '../../src/terminal-theme';
 import { DeskLink, Surface, useDesk, routes } from '../../src/ui/terminal/Desk17';
 import '../../src/desk17.css';
 const ResearchDesk=loadFeature(async()=>({default:(await import('../../src/ui/terminal/ResearchDesk')).ResearchDesk}),'AI 研究');
@@ -207,28 +207,13 @@ export default function App() {
   });
   const [session, setSessionState] = useState<Item | null>(null);
   const [modal, setModal] = useState<{ kind: string; item?: Item } | null>(null);
-  const [notice, setNotice] = useState('');
+  const { toast, ...notifications } = useToasts();
   const [collapsed, setCollapsed] = useState(true);
   const [mobile, setMobile] = useState(false);
   const [bootError, setBootError] = useState('');
-  const notifyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (view === 'memory') setMemoryOpened(true);
   }, [view]);
-  const toast = useCallback((s: string) => {
-    setNotice(s);
-    if (notifyTimer.current) clearTimeout(notifyTimer.current);
-    notifyTimer.current = setTimeout(() => setNotice(''), 4500);
-  }, []);
-  useEffect(() => {
-    if (modal) setNotice('');
-  }, [modal]);
-  useEffect(
-    () => () => {
-      if (notifyTimer.current) clearTimeout(notifyTimer.current);
-    },
-    [],
-  );
   configureTimeDisplay(
     frame?.zone && view === 'workspace'
       ? {
@@ -436,7 +421,7 @@ export default function App() {
         })
         .catch((cause) => {
           if (!controller.signal.aborted && sessionNavigation.current === version)
-            toast('上次的分析记录未恢复：' + (cause as Error).message);
+            toast('上次的分析记录未恢复：' + (cause as Error).message, 'error');
         })
         .finally(() => {
           if (!controller.signal.aborted) setRestoringSession(false);
@@ -679,7 +664,7 @@ export default function App() {
       setView('workspace');
       setMobile(false);
     } catch (e) {
-      if (version === sessionNavigation.current) toast((e as Error).message);
+      if (version === sessionNavigation.current) toast((e as Error).message, 'error');
     }
   };
   const sessionRemoved = (id: string) => {
@@ -742,7 +727,7 @@ export default function App() {
       setData((value) => ({ ...value, settings: current }));
       setModal({ kind: 'settings', item: target === 'account' ? { ...current, startAccount: true } : target === 'model' ? {...current,startModel:true} : current });
     } catch (error) {
-      toast((error as Error).message);
+      toast((error as Error).message, 'error');
     } finally {
       setSettingsBusy(false);
     }
@@ -774,7 +759,7 @@ export default function App() {
         positions: t('已添加到持仓', 'Position added'),
         journal: t('已添加到复盘', 'Journal entry added'),
       };
-      toast(item.id ? t('修改已保存', 'Changes saved') : (created[kind] ?? t('已保存', 'Saved')));
+      toast(item.id ? t('修改已保存', 'Changes saved') : (created[kind] ?? t('已保存', 'Saved')), 'success');
       void refreshData();
     } finally {
       setRecordSaving(false);
@@ -1139,41 +1124,17 @@ export default function App() {
                 placeholder={t('搜索数据或供应商', 'Search data sources')}
               />
             </form>
-            {(['language', 'theme'] as const).map((id) => (
-              <details key={id} name="desk17" className="preferences171">
-                <summary aria-label={id === 'language' ? t('界面语言', 'Language') : t('界面主题', 'Theme')}>
-                  {id === 'language' ? <Globe size={17} /> : <Sun size={18} />}
-                </summary>
-                <div
-                  className="d17-pop right"
-                  onClick={(e) => (e.currentTarget.closest('details')!.open = false)}
-                >
-                  {id === 'language'
-                    ? (['zh', 'en'] as const).map((l) => (
-                        <button key={l} aria-pressed={lang === l} onClick={() => setLanguage(l)}>
-                          {l === 'zh' ? '简体中文' : 'English'}
-                          {lang === l && <Check size={14} />}
-                        </button>
-                      ))
-                    : terminalThemes.map((o) => (
-                        <button
-                          key={o.value}
-                          aria-pressed={theme === o.value}
-                          onClick={() => selectTheme(o.value)}
-                        >
-                          <i
-                            style={{
-                              background: THEMES[o.value]['--bg-panel'],
-                              borderRight: '10px solid ' + THEMES[o.value]['--accent'],
-                            }}
-                          />
-                          {t(o.zh, o.label)}
-                          {theme === o.value && <Check size={14} />}
-                        </button>
-                      ))}
-                </div>
-              </details>
-            ))}
+            <details name="desk17" className="preferences171">
+              <summary aria-label={t('界面语言', 'Language')}><Globe size={17} /></summary>
+              <div className="d17-pop right" onClick={e => e.currentTarget.closest('details')!.open = false}>
+                {(['zh', 'en'] as const).map(l => (
+                  <button key={l} aria-pressed={lang === l} onClick={() => setLanguage(l)}>
+                    {l === 'zh' ? '简体中文' : 'English'}{lang === l && <Check size={14} />}
+                  </button>
+                ))}
+              </div>
+            </details>
+            <ThemeToggle theme={theme} select={selectTheme}/>
             <button
               className="wallet2"
               aria-live="polite"
@@ -1250,6 +1211,7 @@ export default function App() {
             {desk.seen.includes('news') && (
               <Surface id="news" label={titles.news} desk={desk}>
                 <Feeds17
+                  toast={toast}
                   active={desk.active('news')}
                   analyze={analyze}
                   locate={(time,pair) => {
@@ -1475,15 +1437,7 @@ export default function App() {
                 goAnalyze={openRecordChart}
               />
             ))}
-          {notice && (
-            <div className="toast" role="status">
-              <Check size={16} />
-              <span>{notice}</span>
-              <button className="icon-btn" title={t('关闭通知', 'Dismiss')} onClick={() => setNotice('')}>
-                <X size={14} />
-              </button>
-            </div>
-          )}
+          <ToastStack {...notifications} />
         </main>
         {modal?.kind === 'simulate' && (
           <Modal title={t('浏览器回测', 'Browser backtest')} wide onClose={() => setModal(null)}>
@@ -1497,7 +1451,7 @@ export default function App() {
             onRemoved={(id) => {
               sessionRemoved(id);
               setModal(null);
-              toast('分析记录已删除');
+              toast('分析记录已删除', 'success');
             }}
           />
         )}
@@ -1519,7 +1473,7 @@ export default function App() {
                 setData((current) => ({ ...current, settings: saved }));
                 if (nextTheme) selectTheme(nextTheme);
                 setModal({ kind: 'settings', item: saved });
-                toast(t('设置已保存', 'Settings saved'));
+                toast(t('设置已保存', 'Settings saved'), 'success');
                 void refreshData();
               }}
               toast={toast}
@@ -1567,7 +1521,7 @@ export default function App() {
         {modal?.kind === 'help' && (
           <Modal title={t('关于 CoinK', 'About CoinK')} onClose={() => setModal(null)}>
             <div className="help-content">
-              <h3>CoinK 1.10.2</h3>
+              <h3>CoinK 1.10.3</h3>
               <a href={t('/policies.html', '/policies.html#en')} target="_blank" rel="noreferrer">
                 {t('隐私政策与声明', 'Privacy & terms')}
               </a>

@@ -1,0 +1,12 @@
+.ck-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.65;
+  white-space: nowrap;
+}
+.ck-thinking canvas { display: block; flex: none; }
+.rd-stream .ck-thinking { margin-bottom: 6px; }

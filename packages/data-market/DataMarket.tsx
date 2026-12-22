@@ -3,7 +3,9 @@ import {matchesPlan,planLabel,type Billing} from './provider-plans';
 import { Requests, MarketActions, Feedback } from '@coink/edition';
 import pairs from '../../shared/peers172.json';
 import { Placeholder } from '../../src/ui/Loading';
-import { direct, providers, quoteTarget, type DataOffer, type DataResult } from '../../shared/providers17';
+import {MarketPayment, verify} from './MarketPayment';
+import './EndpointDetails.css';
+import { direct, providers, type DataOffer, type DataResult } from '../../shared/providers17';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SavedPurchases } from './SavedPurchases';
 import { parsePayload } from './interpretation/parser';
@@ -15,7 +17,7 @@ import { OrderDetails,Sample,StorageNote,type Order } from './OrderDetails';
 import { api,ApiError } from '../../src/api';
 import { useLanguage, useText } from '../../src/language';
 import { getScopedItem, setScopedItem, isGuestWorkspace } from '../../src/storage';
-import { check402, price402, type Quote402 } from '../../shared/data-market';
+import { price402, type Quote402 } from '../../shared/data-market';
 import {walletIssue} from '../wallet/browserWallet';
 import { sign, type WalletSession } from '../../src/feeds/wallet';
 import {
@@ -43,7 +45,6 @@ import {
   SlidersHorizontal,
   Search,
   Wallet,
-  Zap,
 } from 'lucide-react';
 import {
   EndpointInfo,
@@ -108,6 +109,7 @@ type State171 = {
   result?: DataResult;
   submitted?: Params;
   paid?: string;
+  purchaseAttempt?: number;
   previous?: boolean;
   unknown?: boolean;
   orderId?:string;
@@ -155,20 +157,6 @@ function FieldComparison({ first, second }: { first: Receipt; second: Receipt })
       </table>
     </details>
   );
-}
-function verify(id: string, params: Record<string, string>, q: Quote402) {
-  const { url, payee } = quoteTarget(id, params),
-    r = q.requirements;
-  if (
-    !check402(r) ||
-    q.url !== url ||
-    r.scheme !== 'exact' ||
-    r.payTo.toLowerCase() !== payee ||
-    !Number.isFinite(q.expires) ||
-    q.expires <= Date.now() ||
-    q.expires > Date.now() + r.maxTimeoutSeconds * 1000 + 5000
-  )
-    throw Error('报价已变更或过期，请重新获取 / Refresh quote');
 }
 function local<T>(key: string, fallback: T): T {
   try {
@@ -288,9 +276,9 @@ export default function DataMarket({
     );
     return () => clearTimeout(timer);
   }, [states]);
-  async function execute(row: DataOffer, pay = false) {
+  async function execute(row: DataOffer, quote?: Quote402) {
     const id = row.id,
-      { params, quote, unknown } = get(id),
+      { params, unknown } = get(id),
       wallet = connected;
     if (locks.current.has(id) || unknown) return;
     if (!connected && row.status === 'quote') {
@@ -302,7 +290,7 @@ export default function DataMarket({
     let submitted = false;
     try {
       const payload = { path: id, params };
-      if (pay) {
+      if (quote) {
         if (!wallet || !quote?.enabled || session.current !== wallet) return;
         verify(id, params, quote);
         const proof = await sign(await wallet.provider(), wallet.address, quote);
@@ -312,11 +300,7 @@ export default function DataMarket({
         submitted = true;
         const result = await post('/data-market/pay', proof);
         patch(id, { result, submitted: params, paid: price402(quote.requirements.amount), previous: false });
-      } else if (row.status === 'quote') {
-        quoteTarget(id, params);
-        const offer: Quote402 = await post('/data-market/quote', payload);
-        verify(id, params, offer);
-        if (wallet === session.current) patch(id, { quote: offer });
+        return true;
       } else if (row.status === 'ready')
         patch(id, { result: await post('/data-market/query', payload), submitted: params, previous: false });
     } catch (e) {
@@ -501,7 +485,6 @@ export default function DataMarket({
   const [side, switchSide] = useState(0);
   const listPosition = useRef(0);
   const inspector = useRef<HTMLDivElement>(null);
-  const quoteBox = useRef<HTMLDivElement>(null);
   const marketNav=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const nav=marketNav.current, item=nav?.querySelector<HTMLElement>('button[aria-pressed=true]');
@@ -554,12 +537,11 @@ export default function DataMarket({
   }, [target, filterKey]);
   const selectedState = selected ? states[selected.id] : undefined;
   useEffect(() => {
-    if (!selectedState?.quote && !selectedState?.result && !selectedState?.message) return;
+    if (!selectedState?.result && !selectedState?.message) return;
     const container = inspector.current;
     if (!container?.getClientRects().length) return;
-    if (selectedState.quote) quoteBox.current?.scrollIntoView({ block: 'nearest' });
-    else if (selectedState.message || selectedState.result) container.scrollTop = container.scrollHeight;
-  }, [selectedState?.quote, selectedState?.result, selectedState?.message]);
+    if (selectedState.message || selectedState.result) container.scrollTop = container.scrollHeight;
+  }, [selectedState?.result, selectedState?.message]);
   const metrics = new Map<string, string>();
   const counts = new Map<string, number>();
   for (const row of catalog) if (byCategory(row) || metric(row) === type) metrics.set(metric(row), label(row));
@@ -1231,11 +1213,7 @@ export default function DataMarket({
                 main = req.length ? req : all.slice(0, 2);
               const action = unknown
                 ? t('核对付款', 'Check payment')
-                : status === 'quote'
-                  ? !connected
-                    ? t('连接钱包', 'Connect wallet')
-                    : t('获取报价', 'Quote')
-                  : status === 'ready'
+                : status === 'ready'
                     ? result
                       ? t('重新查询', 'Retry')
                       : t('查询', 'Query')
@@ -1265,7 +1243,7 @@ export default function DataMarket({
               const caption = responseText(row, zh, row.scope || label(row));
 
               return (
-                <aside key={id} className="inspector2" data-status={status}>
+                <aside key={id} className="inspector2 endpoint-detail" data-status={status}>
                   <header>
                     <b>{t('端点详情', 'Endpoint details')}</b>
                     <button
@@ -1351,17 +1329,14 @@ export default function DataMarket({
                           <dt>{t('计费通道', 'Billing')}</dt>
                           <dd>{channel(row)}</dd>
                         </div>
-                        <div>
-                          <dt>{quote ? t('本次报价', 'Quote') : t('参考价格', 'Price')}</dt>
-                          <dd>{price(row, quote ? price402(quote.requirements.amount) : undefined)}</dd>
-                        </div>
+                        {status !== 'quote' && <div>
+                          <dt>{t('参考价格', 'Price')}</dt>
+                          <dd>{price(row)}</dd>
+                        </div>}
                       </dl>
                       <PlanDetail row={row}/>
-                      {caption !== row.scope && !['v17-148','v17-157'].includes(row.id) && (
-                        <p>{row.scope.replaceAll('&#39;', "'").replaceAll('&amp;', '&')}</p>
-                      )}
                     </section>
-                    <section className="inputs3">
+                    <section className="inputs3" hidden={!all.length}>
                       <h3>
                         {t('查询参数', 'Parameters')}
                         <button
@@ -1376,7 +1351,7 @@ export default function DataMarket({
                         id={id}
                         onSubmit={(e) => {
                           e.preventDefault();
-                          if (!busy && !quote && !unknown && ['ready', 'quote'].includes(status))
+                          if (!busy && !unknown && status === 'ready')
                             void execute(row);
                         }}
                       >
@@ -1410,7 +1385,6 @@ export default function DataMarket({
                             />
                           </label>
                         ))}
-                        {!all.length && <small>{t('无需输入参数', 'No inputs required')}</small>}
                         {all.length > main.length && (
                           <button type="button" onClick={() => patch(id, { more: !more })}>
                             {more
@@ -1478,49 +1452,6 @@ export default function DataMarket({
                           }
                         />
                       )}
-                      {quote && (
-                        <div
-                          className="buy17"
-                          ref={quoteBox}
-                          role="region"
-                          aria-label={t('付款确认', 'Payment confirmation')}
-                        >
-                          <h4>
-                            {row.source} · {title(row)}
-                          </h4>
-                          <p>{connected?.address} · Base</p>
-                          <p>
-                            {Object.entries(params)
-                              .map(([k, v]) => k + ' = ' + v)
-                              .join(' · ')}
-                          </p>{' '}
-                          {price402(quote.requirements.amount)} USDC · {t('有效至', 'Expires')}{' '}
-                          {new Date(quote.expires).toLocaleTimeString()} ·{' '}
-                          {!quote.enabled ? (
-                            t('展示许可待确认，付款关闭', 'Display rights pending. Payment disabled.')
-                          ) : !connected ? (
-                            <button onClick={showWallet}>{t('连接后重新报价', 'Connect then refresh')}</button>
-                          ) : (
-                            <button
-                              disabled={
-                                busy ||
-                                (!!walletBalance &&
-                                  parseFloat(walletBalance) < Number(quote.requirements.amount) / 1e6)
-                              }
-                              onClick={() => void execute(row, true)}
-                            >
-                              {walletBalance && parseFloat(walletBalance) < Number(quote.requirements.amount) / 1e6
-                                ? t('WALLET_FUNDS · 余额不足，需要', 'WALLET_FUNDS · Insufficient balance. Required')
-                                : t('本次签名付款', 'Sign and pay once')}{' '}
-                              {price402(quote.requirements.amount)} USDC
-                            </button>
-                          )}
-                          <button disabled={busy} onClick={() => patch(id, { quote: undefined })}>
-                            {t('放弃', 'Cancel')}
-                          </button>
-                        </div>
-                      )}
-
                       {message && <p role="alert">{message}</p>}
                       {result && (
                         <div className="received2">
@@ -1533,25 +1464,35 @@ export default function DataMarket({
                       )}
                     </section>
                   </div>
-                  <footer aria-busy={!!busy}>
-                    <button
+                  <footer className="endpoint-actions" aria-busy={!!busy}>
+                      {status === 'quote' && !unknown && (
+                      <div className="endpoint-checkout">
+                        <div className="endpoint-checkout-price">
+                          <small>{quote ? t('本次报价','Live quote') : t('参考价格','Estimated price')}</small>
+                          <strong>{price(row, quote ? price402(quote.requirements.amount) : undefined)}</strong>
+                        </div>
+                        <MarketPayment key={get(id).purchaseAttempt ?? 0} id={id} params={params} address={connected?.address} balance={walletBalance}
+                          confirmedAmount={result && !previous ? get(id).paid : undefined}
+                          onNewPurchase={()=>patch(id,{previous:true, purchaseAttempt:(get(id).purchaseAttempt ?? 0)+1})}
+                          showWallet={showWallet} quoted={quote=>patch(id,{quote,message:''})} blocked={(message,orderId)=>patch(id,{unknown:true,message,orderId})}
+                          pay={async q=>(await execute(row,q)) === true}/>
+                      </div>)}
+                    {(status !== 'quote' || unknown) && <button
                       className="do171"
                       form={id}
-                      disabled={busy || !!quote || (!unknown && !interactive && !(status === 'key'))}
+                      disabled={busy || (!unknown && !interactive && !(status === 'key'))}
                       type={
-                        !unknown && (status === 'ready' || (status === 'quote' && !!connected))
+                        !unknown && status === 'ready'
                           ? 'submit'
                           : 'button'
                       }
                       onClick={() => {
-                        if (unknown) {historyPage(get(id).orderId);patch(id,{unknown:false});}
-                        else if (status === 'quote' && !connected) showWallet();
+                        if (unknown) historyPage(get(id).orderId);
                         else if (status === 'key') setup(row.source);
                       }}
                     >
-                      {status === 'quote' && !busy && !unknown && <Zap size={14} />}
-                      {busy ? t('处理中', 'Working') : quote ? t('已报价', 'Quoted') : action}
-                    </button>
+                      {busy ? t('处理中', 'Working') : action}
+                    </button>}
                     <button
                       className="save171"
                       aria-label={t('收藏参数', 'Save query')}

@@ -683,7 +683,7 @@ export function dataMarket(
     app.get(['/api/data-market/catalog', '/api/data-market/offers'], (req, res) => {
       const routes = settings(req, ownerId(owner()));
       res.setHeader('Cache-Control', 'private, no-store');
-      res.json({ version:'1.10.2', routes });
+      res.json({ version:'1.10.3', routes });
     });
     app.post('/api/data-market/selection',(req,res)=>{
       const parsed=choice.safeParse(req.body);

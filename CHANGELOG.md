@@ -1,6 +1,10 @@
 # CoinK Community
 
-## Unreleased
+## 1.10.3 · 2026-12-22
+
+- Switch between Obsidian and Paper and use stacked notifications for workspace feedback.
+- Add the centered payment dialog, slide confirmation and receipt transition. Compact the mobile endpoint detail.
+- Update the AI research indicator and the assistant mark.
 
 - Add an optional X Monitor column to News. Follow public X accounts (none by default), see each account's last post time and the latest request speed, refreshed every 30 seconds through the local server. See docs/x-monitor-compliance.md.
 

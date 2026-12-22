@@ -312,8 +312,8 @@ export function LiveResearch({ stage, trace, model }: { stage: string; trace?: S
         <span className="assistant-avatar small" />
         CoinK AI <small>{model}</small>
       </div>
+      {!answer && <div><Thinking /></div>}
       <button className="rd-progress" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        {!answer && <Thinking />}
         <span role="status">
           {steps.length ? t('调查过程', 'Investigation') + ' · ' + steps.length + ' · ' : ''}
           {label}

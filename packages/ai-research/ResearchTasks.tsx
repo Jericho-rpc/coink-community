@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ListChecks } from 'lucide-react';
 import { Modal } from '../../src/components/UI';
@@ -6,6 +6,7 @@ import { useText } from '../../src/language';
 import { localAnalysisFlight, type PendingAnalysis } from '../../src/analysis-recovery';
 import type { useAnalysisRecovery } from './useAnalysisRecovery';
 import { useResearchHistory } from './useResearchHistory';
+import { ResearchMark } from '../ui/ResearchMark';
 import './history.css';
 
 type Props = {
@@ -22,8 +23,14 @@ export function ResearchTasks(props: Props) {
   const [open, show] = useState(false);
   const title = t('研究任务', 'Research tasks');
   const count = props.recovery.allRequests.length;
+  // The same tools are also available without a composer (read-only history).
+  const [inComposer, setInComposer] = useState(false);
+  const identifyComposer = useCallback((el: HTMLButtonElement | null) => {
+    if (el) setInComposer(!!el.closest('.composer-bottom'));
+  }, []);
   return <>
-    <button type="button" className="icon-btn rd-task-trigger" title={title} aria-label={title} aria-haspopup="dialog"
+    {inComposer && <ResearchMark small/>}
+    <button ref={identifyComposer} type="button" className="icon-btn rd-task-trigger" title={title} aria-label={title} aria-haspopup="dialog"
       onClick={() => { props.recovery.verify(); show(true); }}>
       <ListChecks size={16}/>{count > 0 && <span>{count}</span>}
     </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTerminalTranslation } from "@/lib/i18n";
-import { forexAvailable, viewInCoink } from "@/lib/coink";
+import { coinkMarket, forexAvailable, viewInCoink } from "@/lib/coink";
 import { useFitDensity } from "@/hooks/useFitDensity";
 import { useSessionStore } from "@/lib/session/SessionContext";
 import type { PanelVisibility, Timeframe, ToolProfile, Venue, VenueSelection } from "@/lib/types/market";
@@ -303,9 +303,10 @@ export default function TopBar() {
             </MenuSection>
           ))}
         </Menu>
-        <Select className="theme-select" value={theme} onChange={(e) => setTheme(e.target.value as Theme)} aria-label={t("Theme")}>
+        {/* CoinK controls the embedded palette via the host's sun/moon button. */}
+        {!coinkMarket() && <Select className="theme-select" value={theme} onChange={(e) => setTheme(e.target.value as Theme)} aria-label={t("Theme")}>
           {THEME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
-        </Select>
+        </Select>}
       </div>
 
       <span className="topbar-break" aria-hidden />

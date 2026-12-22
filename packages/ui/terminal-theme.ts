@@ -3,16 +3,18 @@ import {THEMES, THEME_OPTIONS, isLightTheme, type Theme} from '../../third-party
 import {coinkStorage,getScopedItem,requestWorkspaceId,setScopedItem} from '../../src/storage';
 import {onFill,readableOn} from './theme-contrast';
 
-const zh:Record<Theme,string>={dark:'曜石黑',light:'日光白',forest:'森林',futuristic:'霓虹','dark-dull':'石墨灰','light-dull':'纸白'};
-export const terminalThemes=THEME_OPTIONS.map(o=>({...o,zh:zh[o.value]}));
+export const terminalThemes = THEME_OPTIONS.filter(o => o.value === 'dark' || o.value === 'light-dull')
+  .map(o => ({...o, zh: o.value === 'dark' ? '曜石黑' : '纸白', label: o.value === 'dark' ? 'Obsidian' : 'Paper'}));
+// Keep the brightness of a saved legacy palette without changing the settings API.
+const palette = (name: unknown): Theme => name === 'light' || name === 'light-dull' ? 'light-dull' : 'dark';
 const key='coink:terminal-theme';
 const guestKey='coink:guest:'+key;
 const guestTheme=()=>typeof __COINK_BUILD_EDITION__!=='undefined' && __COINK_BUILD_EDITION__==='commercial' && !requestWorkspaceId();
 export function useTerminalTheme(fallback:unknown) {
   const [choice,choose]=useState<Theme|undefined>(()=>{
-    try {const stored=guestTheme()?coinkStorage.getItem(guestKey)??getScopedItem(key):getScopedItem(key); return terminalThemes.find(o=>o.value===stored)?.value;} catch {return;}
+    try {const stored=guestTheme()?coinkStorage.getItem(guestKey)??getScopedItem(key):getScopedItem(key); return stored ? palette(stored) : undefined;} catch {return;}
   });
-  const theme=choice??(fallback==='light'?'light':'dark');
+  const theme=choice??palette(fallback);
   const mode:'light'|'dark'=isLightTheme(theme)?'light':'dark';
   useLayoutEffect(()=>{
     const t=THEMES[theme], root=document.documentElement;

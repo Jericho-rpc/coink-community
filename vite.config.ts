@@ -24,7 +24,7 @@ export default defineConfig({
     apply: 'build',
     async generateBundle() {
       const sdks = ['binance', 'bitget-api', 'bybit-api', 'coinbase-api', 'gateio-api', 'kucoin-api', 'okx-api', '@siebly/htx-api', '@siebly/hyperliquid-api', '@siebly/kraken-api'];
-      const libraries = ['react-grid-layout', 'react-resizable', 'zustand', 'orderflow-lucide', 'events', 'buffer', 'base64-js', 'ieee754', 'axios'];
+      const libraries = ['distortion-waves', 'framer-motion', 'thinking-orbs', 'react-grid-layout', 'react-resizable', 'zustand', 'orderflow-lucide', 'events', 'buffer', 'base64-js', 'ieee754', 'axios'];
       const notices = [
         ['TradingView Lightweight Charts™',resolve('third-party/lightweight-charts/NOTICE')],
         ['Lightweight Charts / Apache-2.0',resolve('third-party/lightweight-charts/LICENSE')],
@@ -33,8 +33,9 @@ export default defineConfig({
         ['TradingAgents · Copyright 2026 Tauric Research · Apache-2.0', resolve('third-party/tradingagents/LICENSE')],
         ['Order Flow Screener / zadescoxp · Apache-2.0', resolve(terminal, 'LICENSE')],
         ['Geist and Geist Mono · SIL Open Font License', resolve(terminal, 'assets/fonts/OFL-Geist.txt')],
+        ['Bencho · MIT', resolve('packages/ui/Bencho.LICENSE.txt')],
         ...sdks.map(name => [name, resolve('node_modules', name, 'LICENSE.md')]),
-        ...libraries.map(name => [name, resolve('node_modules', name, 'LICENSE')]),
+        ...libraries.map(name => [name, resolve('node_modules', name, name === 'framer-motion' ? 'LICENSE.md' : 'LICENSE')]),
       ];
       const text = await Promise.all(notices.map(async ([name, path]) => `${name}\n${'='.repeat(name.length)}\n\n${(await readFile(path, 'utf8')).trim()}`));
       this.emitFile({ type: 'asset', fileName: 'order-flow-assets/licenses.txt', source: text.join('\n\n') + '\n' });
