@@ -1,0 +1,25 @@
+#root .app17 .market2 .dm-billing {
+  display:flex;gap:4px;flex:none;align-items:center;padding:9px 14px 2px;overflow:auto;
+}
+#root .app17 .market2 .dm-billing button {
+  padding:7px 12px;font-size:13px;font-weight:550;white-space:nowrap;border-radius:7px;
+  color:var(--desk-muted);background:none;border:1px solid transparent;
+}
+#root .app17 .market2 .dm-billing button:is(:hover,[aria-pressed=true]){
+  color:var(--desk-accent);background:color-mix(in srgb,var(--desk-accent) 9%, transparent);
+  border-color:color-mix(in srgb,var(--desk-accent) 30%,transparent);
+}
+#root .app17 .dm-plan-help {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 16px 2px;flex:none}
+#root .app17 .dm-plan-help span {flex:1 1 155px}
+#root .app17 :is(.dm-plan-help,.dm-plan-detail,.dm-plan-guide){font-size:12px;line-height:1.6;color:var(--desk-muted);overflow-wrap:anywhere}
+#root .app17 .dm-plan-help :is(select,button){width:auto;padding:5px 8px;border:var(--line);font-size:13px}
+#root .app17 .dm-plan-guide {flex-basis:100%;font-size:13px}
+#root .app17 .dm-plan-detail {padding:9px 0;border-top:var(--line)}
+#root .app17 .dm-plan-detail span {display:block}
+#root .app17 .dm-plan-detail details {margin-top:4px}
+#root .app17 :is(.dm-plan-detail,.dm-plan-guide) :is(summary,a),#root .app17 .dm-plan-help button {color:var(--desk-accent);cursor:pointer}
+@media(max-width:620px){
+  #root .app17 .market2 .dm-billing{gap:1px;padding:3px 5px}
+  #root .app17 .market2 .dm-billing button{padding:6px 4px;min-height:44px;font-size:12px;flex:1}
+  #root .app17 .dm-plan-help{padding:4px 9px;gap:5px}
+}

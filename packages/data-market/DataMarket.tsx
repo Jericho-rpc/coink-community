@@ -1,3 +1,5 @@
+import {BillingTabs,keySites,PlanDetail,PlanGuide} from './ProviderPlans';
+import {matchesPlan,planLabel,type Billing} from './provider-plans';
 import { Requests, MarketActions, Feedback } from '@coink/edition';
 import pairs from '../../shared/peers172.json';
 import { Placeholder } from '../../src/ui/Loading';
@@ -178,11 +180,6 @@ function local<T>(key: string, fallback: T): T {
 type Params = Record<string, string>;
 const fields = (a: DataOffer) => a.fields;
 const peers: Record<string, string> = pairs;
-const keySites: Record<string, string> = {
-  CoinAnk: 'https://coinank.com',
-  CryptoQuant: 'https://cryptoquant.com/settings/api',
-  SiftingIO: 'https://sifting.io',
-};
 const sortOrder = { ready: 0, quote: 1, key: 2, paused: 3, pending: 4 };
 type Config = { storageError?:boolean; last?:string; lastAt?:number; aiCount:number; consent: boolean; source: string; personal: boolean; platform: boolean; writable: boolean };
 type Account = {
@@ -221,7 +218,8 @@ export default function DataMarket({
   const [q, find] = useState(search),
     [group, pick] = useState(''),
     [filtersOpen, toggleFilters] = useState(false),
-    [method, bill] = useState(''),
+    [method, bill] = useState<Billing>(()=>search?'all':new URLSearchParams(location.search).get('provider')==='CryptoQuant'?'api':'x402'),
+    [tier,setTier] = useState(''),
     [max, cap] = useState(''),
     [only, limit] = useState(false),
     [type, setType] = useState(''),
@@ -249,7 +247,8 @@ export default function DataMarket({
         : r.title.replaceAll('&#39;', "'").split(' (')[0];
   const label = (r: DataOffer) => types[metric(r)]?.[zh ? 0 : 1] || title(r);
   const defaults = (id: string): Params =>
-    id === 'v17-10'
+    (method==='free'||tier==='Basic') && catalog.some(row=>row.id===id&&row.source==='CryptoQuant'&&row.fields.includes('window'))
+      ? {window:'day'} : id === 'v17-10'
       ? {
           marketType: 'core_perp',
           symbol: 'BTC',
@@ -403,6 +402,16 @@ export default function DataMarket({
     page('');
     note('');
   }
+  function changeBilling(mode:Billing){
+    bill(mode); setTier(''); cap('');
+    if(provider && !catalog.some(row=>row.source===provider&&matchesPlan(row,mode)))setProvider('');
+    if(mode==='api'||mode==='free')toggleFilters(false);
+  }
+  function chooseProvider(name:string){
+    setTier(''); setProvider(name);
+
+  }
+  function setup(source:string){expandSource(source);page('keys');void request('providers')}
   function reset() {
     sort('default');
     setStep('list');
@@ -412,7 +421,7 @@ export default function DataMarket({
     setType('');
     setProvider('');
     limit(false);
-    bill('');
+    bill('x402'); setTier('');
     cap('');
     find('');
   }
@@ -420,6 +429,7 @@ export default function DataMarket({
     void refresh();
   }, []);
   useEffect(() => {
+    if(search){bill('all');setTier('');cap('')}
     find(search);
     showResults(false);
     setStep('list');
@@ -431,6 +441,7 @@ export default function DataMarket({
     if (selected && !locks.current.has(selected.id)) {
       open();
       reset();
+      bill(selected.method==='api'?'api':'x402');
       find(selected.id);
       showRow(selected.id);
       patch(selected.id, {
@@ -451,7 +462,7 @@ export default function DataMarket({
         .filter(
           (r) =>
             (!only || !!saved[r.id]) &&
-            (!method || method === r.method) &&
+            matchesPlan(r,method,tier) &&
             (!max || (r.price != null && r.price <= Number(max))) &&
             [
               r.id,
@@ -476,7 +487,7 @@ export default function DataMarket({
         .sort(
           (a, b) => sortOrder[a.status] - sortOrder[b.status] || (a.price ?? Infinity) - (b.price ?? Infinity),
         ),
-    [catalog, only, saved, method, max, q, zh],
+    [catalog, only, saved, method, tier, max, q, zh],
   );
   const [selectedId, selectRow] = useState('');
   const [detailOpen, inspect] = useState(true);
@@ -497,7 +508,7 @@ export default function DataMarket({
     if(nav && item && nav.scrollWidth>nav.clientWidth) nav.scrollLeft=item.offsetLeft-(nav.clientWidth-item.offsetWidth)/2;
   },[view,compare]);
   const stateName=(v:string)=>({received:t('已确认补发','Received'),refund_reported:t('用户已确认退款','Refund acknowledged'),pending:t('付款待核对','Checking payment'),confirmed:t('已确认','Confirmed'),paid_no_data:t('已支付，等待数据','Paid · awaiting data'),failed:t('失败','Failed'),ok:t('成功','Success'),success:t('成功','Success'),rejected:t('已拒绝','Rejected'),expired:t('已过期','Expired')} as Record<string,string>)[v]??v;
-  const filterKey = JSON.stringify([q, provider, group, type, method, max, only, pageSize, order]);
+  const filterKey = JSON.stringify([q, provider, group, type, method, tier, max, only, pageSize, order]);
   useEffect(() => {
     go(0);
     selectRow('');
@@ -581,7 +592,7 @@ export default function DataMarket({
         {amount} <small>USDC</small>
       </>
     ) : r.method === 'api' ? (
-      t('套餐', 'Plan')
+      planLabel(r,zh)
     ) : r.price != null ? (
       <>
         {r.price} <small>USDC</small>
@@ -736,7 +747,7 @@ export default function DataMarket({
           visit={(name) => {
             reset();
             open();
-            setProvider(name);
+            setProvider(name);bill('all');
           }}
         />
       ) : view === 'help' ? (
@@ -747,7 +758,7 @@ export default function DataMarket({
           <small>{t('根据当前授权和目录显示，不代表供应商实时在线。','Based on permissions and catalog, not live connectivity.')}</small>
           <div className="market-sources">{providers.map(name=>{
             const rows=catalog.filter(v=>v.source===name), recent=cfg.find(x=>x.source===name);
-            return <button key={name} disabled={!rows.length} onClick={()=>{reset();open();setProvider(name)}}>
+            return <button key={name} disabled={!rows.length} onClick={()=>{reset();open();setProvider(name);bill('all')}}>
               <strong>{name}</strong>{recent?.lastAt&&<small>{new Date(recent.lastAt).toLocaleString()} · {recent.last==='ok'?t('上次成功','Last call OK'):t('上次异常','Last call failed')}</small>}{!rows.length?t('目录不可用','No catalog'):Object.entries({ready:t('套餐可用','Plan'),quote:t('按次报价','Per call'),key:t('需密钥','Needs key'),paused:t('已暂停','Paused'),pending:t('暂不可用','Unavailable')}).map(([k,label])=>{
                 const count=rows.filter(r=>r.status===k).length;
                 return count?<span key={k}>{label} {count}</span>:null;
@@ -756,8 +767,8 @@ export default function DataMarket({
           <h2>{t('数据源密钥', 'My assets · Data keys')}</h2>
           <p>
             {__COINK_BUILD_EDITION__==='community'?t('密钥在本机加密保存。打开 AI 使用前，请确认套餐允许模型处理；关闭后仍可逐次确认查询。','Keys are stored locally. Enable automatic queries only if your plan permits AI processing. Otherwise review each request.'):t(
-              '优先使用你的个人套餐。密钥保存后不可查看，移除后恢复使用已授权的平台套餐。',
-              'Personal plan first. Remove your key to return to eligible platform access.',
+              '在供应商官网申请免费或付费 API Key，粘贴到下方即可使用自己的套餐。保存不消耗额度，验证或查询会使用供应商额度。个人密钥优先，移除后恢复已有的平台授权。',
+              'Add a free or paid provider key. Saving does not use quota. Verification and queries use your plan. Remove the key to restore eligible platform access.',
             )}
           </p>
           {__COINK_BUILD_EDITION__==='community' && cfg.some(c=>!c.writable) && <p role="status">{cfg.some(c=>c.storageError)?t('无法读取旧密钥。请恢复原加密密钥，不要重新生成。','Restore your previous encryption key.'):t('首次配置：在安装目录执行以下命令，然后重启。','Run in the installation folder, then restart.')} {!cfg.some(c=>c.storageError)&&<code>node scripts/configure-storage.mjs</code>} <a href="/guide.html#keys" target="_blank" rel="noreferrer">{t('配置步骤','Setup')}</a></p>}
@@ -786,9 +797,11 @@ export default function DataMarket({
                     await post('/data-market/providers', { source: c.source, value });
                     form.reset();
                     await refresh();
+                    note(t('已加密保存，尚未向供应商验证。','Saved with encryption. Provider verification is optional.'));
                   });
               }}
             >
+              <PlanGuide source={c.source}/>
               <div className="desk-hint">{c.personal ? t('已加密保存。新密钥将替换当前密钥。','Encrypted. A new key replaces this key.') : t('AI 仅可查询你已授权的端点。','AI can only query permitted endpoints.')}</div>
               <a target="_blank" rel="noreferrer" href={keySites[c.source]}>
                 {t('前往官网申请 / 查看套餐', 'Get key / Plans')} ↗
@@ -810,11 +823,12 @@ export default function DataMarket({
                     onClick={() =>
                       void run(async () => {
                         await post('/data-market/verify', { source: c.source });
-                        note(t('密钥验证通过', 'Key verified'));
+                        await request('providers');
+                        note(t('验证接口查询成功，其他接口以套餐权限为准。','Test query succeeded. Other endpoints depend on your plan.'));
                       })
                     }
                   >
-                    {t('验证 · 消耗一次套餐', 'Verify · 1 API call')}
+                    {t('验证 · 1 次 API 请求', 'Verify · 1 API call')}
                   </button>
                 )}
                 {c.personal && (
@@ -875,7 +889,7 @@ export default function DataMarket({
                   open();
                   reset();
                   find(o.route);
-                  showRow(o.route);
+                  bill('all');showRow(o.route);
                   if(o.params)patch(o.route,{params:JSON.parse(o.params),previous:true,quote:undefined});
                 }}
               >
@@ -941,21 +955,21 @@ export default function DataMarket({
             <button
               aria-pressed={!group && !type && !provider}
               onClick={() => {
-                setProvider('');
+                chooseProvider('');
                 pick('');
                 setType('');
               }}
             >
               <SourceIcon source="" />
-              {t('全部端点', 'All endpoints')}
+              {method==='all'?t('全部端点','All endpoints'):t('全部数据源','All providers')}
               <small>{filtered.length}</small>
             </button>
             <h3>{t('数据源', 'Providers')}</h3>
-            {providers.filter(name=>catalog.some(row=>row.source===name)).map((name) => (
+            {providers.filter(name=>catalog.some(row=>row.source===name&&matchesPlan(row,method))).map((name) => (
               <button
                 key={name}
                 aria-pressed={provider === name}
-                onClick={() => setProvider(provider === name ? '' : name)}
+                onClick={() => chooseProvider(provider === name ? '' : name)}
               >
                 <SourceIcon source={name} size={17} />
                 {name}
@@ -987,6 +1001,7 @@ export default function DataMarket({
             </button>
           </nav>
           <section className="listing2">
+            <BillingTabs method={method} change={changeBilling} provider={provider} tier={tier} setTier={setTier} configure={()=>setup(provider||selected?.source||'')}/>
             <div className="bar2">
               <button
                 className="return2"
@@ -1014,14 +1029,14 @@ export default function DataMarket({
                   </option>
                 ))}
               </select>
-              <button
+              {(method==='all'||method==='x402')&&<button
                 aria-expanded={filtersOpen}
-                aria-pressed={!!(max || method || filtersOpen)}
+                aria-pressed={!!(max || filtersOpen)}
                 onClick={() => toggleFilters(!filtersOpen)}
               >
                 <SlidersHorizontal size={15} />
-                {t('通道与价格', 'Pricing')}
-              </button>
+                {t('价格', 'Price')}
+              </button>}
               <button aria-pressed={only} title={t('收藏', 'Saved')} onClick={() => limit(!only)}>
                 <Bookmark size={16} fill={only ? 'currentColor' : 'none'} />
               </button>
@@ -1029,18 +1044,8 @@ export default function DataMarket({
                 <RotateCcw size={15} />
               </button>
             </div>
-            {filtersOpen && (
+            {filtersOpen && (method==='x402'||method==='all') && (
               <div className="bar2">
-                <select
-                  aria-label={t('计费方式', 'Billing')}
-                  value={method}
-                  onChange={(e) => bill(e.target.value)}
-                >
-                  <option value="">{t('全部通道', 'All channels')}</option>
-                  <option value="api">API</option>
-                  <option value="x402">x402</option>
-                  <option value="pending">{t('待核实', 'Pending')}</option>
-                </select>
                 <input
                   type="number"
                   aria-label={t('最高价格', 'Max price')}
@@ -1052,12 +1057,12 @@ export default function DataMarket({
                 />
               </div>
             )}
-            {(provider || group || type || method || max || only) && (
+            {(provider || group || type || max || only) && (
               <div className="chips2">
-                {provider && <button onClick={() => setProvider('')}>{provider} ×</button>}
+                {provider && <button onClick={() => chooseProvider('')}>{provider} ×</button>}
                 {group && <button onClick={() => pick('')}>{zh ? group : categories[group]} ×</button>}
                 {type && <button onClick={() => setType('')}>{metrics.get(type)} ×</button>}
-                {method && <button onClick={() => bill('')}>{method} ×</button>}
+
                 {max && <button onClick={() => cap('')}>≤ {max} USDC ×</button>}
                 {only && <button onClick={() => limit(false)}>{t('收藏', 'Saved')} ×</button>}
               </div>
@@ -1096,7 +1101,7 @@ export default function DataMarket({
                   <h3>{t('没有匹配端点', 'No matching endpoints')}</h3>
                   <div className="relax3">
                     {provider && typed.length > 0 && (
-                      <button onClick={() => setProvider('')}>
+                      <button onClick={() => chooseProvider('')}>
                         {t('不限供应商', 'All providers')} · {typed.length}
                       </button>
                     )}
@@ -1119,7 +1124,7 @@ export default function DataMarket({
                         const matches = typed.filter((r) => r.source === name);
                         const names = Array.from(new Set(matches.map(title)));
                         return (
-                          <button key={name} onClick={() => setProvider(name)}>
+                          <button key={name} onClick={() => chooseProvider(name)}>
                             <SourceIcon source={name} size={18} />
                             <b>{name}</b>
                             <span>
@@ -1278,7 +1283,7 @@ export default function DataMarket({
                       {peer && (
                         <div className="ck-switch">
                           {[row, peer]
-                            .sort((a, b) => a.method.localeCompare(b.method))
+                            .sort((a, b) => b.method.localeCompare(a.method))
                             .map((opt) => (
                               <button
                                 key={opt.id}
@@ -1295,7 +1300,7 @@ export default function DataMarket({
                                     if(!byCategory(opt))pick('');
                                     if(!byMetric(opt))setType('');
                                     if(!filtered.some(v=>v.id===opt.id)){
-                                      if(method&&method!==opt.method)bill('');
+                                      if(!matchesPlan(opt,method,tier)){bill(opt.method==='api'?'api':'x402');setTier('');}
                                       if(max&&(opt.price==null||opt.price>Number(max)))cap('');
                                       if(only&&!saved[opt.id])limit(false);
                                       if(q&&!([opt.id,opt.path,opt.source,opt.title,opt.category,label(opt),index[opt.id]?.zh].join(' ').toLowerCase().includes(q.trim().toLowerCase())))find('');
@@ -1351,7 +1356,8 @@ export default function DataMarket({
                           <dd>{price(row, quote ? price402(quote.requirements.amount) : undefined)}</dd>
                         </div>
                       </dl>
-                      {caption !== row.scope && (
+                      <PlanDetail row={row}/>
+                      {caption !== row.scope && !['v17-148','v17-157'].includes(row.id) && (
                         <p>{row.scope.replaceAll('&#39;', "'").replaceAll('&amp;', '&')}</p>
                       )}
                     </section>
@@ -1540,7 +1546,7 @@ export default function DataMarket({
                       onClick={() => {
                         if (unknown) {historyPage(get(id).orderId);patch(id,{unknown:false});}
                         else if (status === 'quote' && !connected) showWallet();
-                        else if (status === 'key') page('keys');
+                        else if (status === 'key') setup(row.source);
                       }}
                     >
                       {status === 'quote' && !busy && !unknown && <Zap size={14} />}

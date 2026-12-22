@@ -63,6 +63,22 @@ await withMarket(moved,async(api,store)=>{
     assert.equal(result.original.text,raw);assert(result.readable);
     const selected=await api('data-market/selection',{id:result.id,fields:['volume'],from:1,to:1,question:'example'});
     assert.deepEqual(Object.keys(selected),['id']);
+    for (const [source,endpoint] of [['CryptoQuant','/v1/btc/market-data/price-ohlcv'],['SiftingIO','/v1/symbols']]){
+      const calls=[];
+      globalThis.fetch=async input=>{calls.push(new URL(input));return Response.json({data:[{symbol:'demo'}]})};
+      await api('data-market/providers',{source,value:sampleKey});
+      await api('data-market/consent',{source,enabled:true});
+      await api('data-market/providers',{source,value:sampleKey+'2'});
+      const config=(await api('data-market/providers')).credentials.find(x=>x.source===source);
+      assert(config.personal && !config.consent);assert(!JSON.stringify(config).includes(sampleKey));
+      assert.equal(calls.length,0);
+      await api('data-market/verify',{source});
+      assert.equal(calls.length,1);assert.equal(calls[0].pathname,endpoint);
+      assert.equal(calls[0].searchParams.get('limit'),'1');
+      if(source==='CryptoQuant')assert.equal(calls[0].searchParams.get('window'),'day');
+      await api('data-market/providers',{source,value:''});
+      assert(!(await api('data-market/providers')).credentials.find(x=>x.source===source).personal);
+    }
     await api('data-market/selection',{id:result.id,fields:['id']},409);
     await api('data-market/selection',{id:selected.id},409);
   }finally{globalThis.fetch=realFetch}

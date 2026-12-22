@@ -641,9 +641,9 @@ export function dataMarket(
     app.post('/api/data-market/verify',async(req,res)=>{
       const source=z.enum(['CoinAnk','CryptoQuant','SiftingIO']).parse(req.body.source),who=ownerId(owner());
       if(!db(d=>config(d,who).find(x=>x.source===source)?.personal))return void res.sendStatus(400);
-      const r=finance.find(x=>x.source===source&&x.method==='api'&&(source==='CoinAnk'?x.id==='v17-144':source==='CryptoQuant'?x.path==='/btc/exchange-flows/reserve':x.id==='v17-601'));
+      const r=finance.find(x=>x.source===source&&x.method==='api'&&(source==='CoinAnk'?x.id==='v17-144':source==='CryptoQuant'?x.id==='v17-264':x.id==='v17-595'));
       if(!r)return void res.sendStatus(404);
-      try{await readApi(req,who,r.id,source==='CoinAnk'?{symbol:'BTCUSDT',exchange:'Binance',productType:'SWAP'}:source==='CryptoQuant'?{exchange:'all_exchange',window:'day',limit:'1'}:{venue:'crypto',symbol:'BTCUSD'});res.json({ok:true})}
+      try{await readApi(req,who,r.id,source==='CoinAnk'?{symbol:'BTCUSDT',exchange:'Binance',productType:'SWAP'}:source==='CryptoQuant'?{window:'day',limit:'1'}:{limit:'1'});res.json({ok:true})}
       catch{res.status(422).json({error:'请核对密钥、套餐及验证端点权限 / Check key and plan access'})}
     });
     app.post('/api/data-market/providers', (req, res) => {
@@ -667,13 +667,17 @@ export function dataMarket(
       if(body.data.value&&allowed&&!finance.some(r=>r.source===source&&allowed(req,'market',r.id)))return void res.sendStatus(403);
       const who = ownerId(owner());
       try {
-        db((d) => {
-          keys(d, who, body.data.source, body.data.value);
-          d.prepare('DELETE FROM coink_source_consent WHERE owner=? AND provider=?').run(who, body.data.source);
-        });
+        const {value} = body.data;
+        db(d => databaseTransaction(d, () => {
+          // Keep the previous credential and consent together if any step fails.
+          if (value) keys(d, who, source);
+          keys(d, who, source, value);
+          if (keys(d, who, source) !== (value || undefined)) throw Error('Storage verification failed');
+          d.prepare('DELETE FROM coink_source_consent WHERE owner=? AND provider=?').run(who, source);
+        }));
         res.json({ ok: true });
       } catch {
-        res.status(503).json({ error: '密钥存储不可用 / Key storage unavailable' });
+        res.status(503).json({ code:'provider_storage_failed', error: '未能更新加密存储，原配置未变。请稍后重试 / Encrypted storage update failed. Previous settings retained. Try again later.' });
       }
     });
     app.get(['/api/data-market/catalog', '/api/data-market/offers'], (req, res) => {

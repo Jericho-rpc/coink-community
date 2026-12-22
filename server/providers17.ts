@@ -30,7 +30,7 @@ export function keys(d: SyncDatabase, who: string, source: string, change?: stri
     const iv = randomBytes(12),
       c = createCipheriv('aes-256-gcm', key, iv);
     c.setAAD(aad);
-    const content = Buffer.concat([c.update(change), c.final()]);
+    const content = Buffer.concat([c.update(Buffer.from(change, 'utf8')), c.final()]);
     d.prepare('INSERT OR REPLACE INTO coink_source_keys VALUES(?,?,?)').run(
       who,
       source,
