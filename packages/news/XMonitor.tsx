@@ -10,6 +10,7 @@ import { fastestRtt, formatAgo, formatMs, maxAccounts, parseHandles, scanHandles
 const accountsKey = 'news.x.accounts.v1', repliesKey = 'news.x.replies.v1';
 type Controls = {
   active: boolean; visible: boolean; label: string;
+  onLatest?: (text: string) => void;
   analyze: (s: string) => void; locate: (t: number, pair?: string) => void;
   /** The page search box and the saved-only switch, shared with the other columns. */
   query: string; only: boolean;
@@ -33,7 +34,7 @@ function Avatar({ src, name }: { src: string; name: string }) {
     : <span className="x17-av" aria-hidden="true">{(name.replace(/^@/, '')[0] || '?').toUpperCase()}</span>;
 }
 
-export default function XMonitor({ active, visible, label, analyze, locate, query, only }: Controls) {
+export default function XMonitor({ active, visible, label, analyze, locate, query, only, onLatest }: Controls) {
   const t = useText(), en = useLanguage() === 'en', panelId = useId();
   const [accounts, setAccounts] = useState(loadAccounts);
   const [replies, setReplies] = useState(loadReplies);
@@ -55,6 +56,13 @@ export default function XMonitor({ active, visible, label, analyze, locate, quer
   const { value: raw, error, busy } = useWire<XPost[]>(live ? '/news/x?handles=' + accounts.join(',') : '', version, xPollMs);
   const value = raw as Result | undefined;
   const info = new Map((value?.accounts ?? []).map(a => [a.handle, a]));
+  const previewable = (p: XPost) => accounts.includes(p.account) && (replies || !p.isReply) && (!focus || p.account === focus);
+  const latest = (value?.data ?? current).reduce<XPost | undefined>((newest, post) => previewable(post) && (!newest || post.time > newest.time) ? post : newest, undefined);
+  const mediaPost = t('媒体动态', 'Media post');
+  useEffect(() => {
+    const text = latest && (latest.text || latest.quote?.text || mediaPost).replace(/\s+/g, ' ').trim();
+    onLatest?.(text && latest ? '@' + latest.account + ' · ' + text : '');
+  }, [latest, mediaPost, onLatest]);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shows = useCallback((p: XPost) => {
     if (only || !accounts.includes(p.account) || (!replies && p.isReply) || (focus && p.account !== focus)) return false;

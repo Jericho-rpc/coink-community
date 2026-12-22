@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, ChevronDown, ChevronsDown, Maximize2, Minimize2, Minus, X } from 'lucide-react';
 import { getScopedItem, setScopedItem } from '../../src/storage';
 import { useText } from '../../src/language';
+import type { NewsWindowSummary } from '@coink/news/Feeds17';
 import './mobile-workspace.css';
 import './news-window.css';
 export type Route = 'chart' | 'news' | 'data' | 'ai';
@@ -204,7 +205,7 @@ export function Surface({
   desk: Desk;
   label: string;
   children: ReactNode | ((minimized: boolean) => ReactNode);
-  summary?: string;
+  summary?: NewsWindowSummary;
 }) {
   const news = id === 'news';
   const t = useText(),
@@ -325,9 +326,9 @@ export function Surface({
       }}
     >
       <header onPointerDown={(e) => start(e)}>
-        <strong>{news && min && !full ? t('实时快讯', 'Latest') : label}</strong>
+        <strong>{news && min && !full ? summary?.label ?? label : label}</strong>
         {news && min && !full && (
-          <span className="d17-news-summary" title={summary || undefined}>{summary || t('等待最新快讯…', 'Waiting for the latest story…')}</span>
+          <span className="d17-news-summary" title={summary?.text || undefined}>{summary?.text || t('等待本频道更新…', 'Waiting for an update…')}</span>
         )}
         {full ? (
           <button className={id === 'ai' ? '' : 'd17-wide'} onClick={() => desk.navigate(id, true)}>

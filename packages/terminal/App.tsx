@@ -63,6 +63,7 @@ const LiveResearch=loadFeature(async()=>({default:(await import('../../src/ui/te
 const ResearchStart=loadFeature(async()=>({default:(await import('../../src/ui/terminal/ResearchDesk')).ResearchStart}),'AI 研究');
 import '../../src/ui/terminal/research.css';
 import '../../src/ui/terminal/v18.css';
+import type { NewsWindowSummary } from '@coink/news/Feeds17';
 const Feeds17 = loadFeature(() => import('@coink/news/Feeds17'), '新闻资讯');
 import type { TerminalFrame, TerminalEvents } from '../../shared/terminal-feed';
 import OrderFlowTerminal, { sharedSelection } from '../../src/components/OrderFlowTerminal';
@@ -765,7 +766,7 @@ export default function App() {
       setRecordSaving(false);
     }
   };
-  const [newsBrief, setNewsBrief] = useState('');
+  const [newsBrief, setNewsBrief] = useState<NewsWindowSummary>();
   const locateStory = (
     time: number,
     source: 'news' | 'ledger' = 'news',
@@ -1225,7 +1226,7 @@ export default function App() {
               <Surface id="news" label={titles.news} desk={desk} summary={newsBrief}>
                 {(minimized) => <Feeds17
                   minimized={minimized}
-                  onLatest={setNewsBrief}
+                  onSummary={setNewsBrief}
                   toast={toast}
                   active={desk.active('news')}
                   analyze={analyze}

@@ -11,8 +11,9 @@ import { loadLibrary, matches, persistMarks, reconcileBookmarks, savedKey, saved
 import {useHistory} from './useHistory';
 import XMonitor from './XMonitor';
 const feeds: WireFeed[] = ['latest', 'important', 'equation'];
-type Controls = { minimized?: boolean; onLatest?: (summary: string) => void; toast: (message:string, kind:'success') => void; active: boolean; analyze: (s: string) => void; locate: (t: number, pair?:string) => void };
-export default function Feeds17(props: Controls) {
+export type NewsWindowSummary = { label: string; text: string };
+type Controls = { minimized?: boolean; toast: (message:string, kind:'success') => void; active: boolean; analyze: (s: string) => void; locate: (t: number, pair?:string) => void };
+export default function Feeds17(props: Controls & { onSummary?: (summary: NewsWindowSummary) => void }) {
   const t = useText(),
     [query, search] = useState(''),
     [only, filter] = useState(false),
@@ -23,6 +24,15 @@ export default function Feeds17(props: Controls) {
     [tab, choose] = useState(0),
     [single, one] = useState(false);
   const names = [t('实时快讯', 'Latest'), t('重要快讯', 'Important'), t('方程式新闻', 'Equation News'), t('推特监控', 'X Monitor')];
+  const [briefs, setBriefs] = useState<Partial<Record<WireFeed | 'x', string>>>({});
+  const reportLatest = useCallback((feed: WireFeed | 'x', text: string) => {
+    setBriefs(old => (old[feed] ?? '') === text ? old : { ...old, [feed]: text });
+  }, []);
+  const reportX = useCallback((text: string) => reportLatest('x', text), [reportLatest]);
+  const selected: WireFeed | 'x' = tab === feeds.length ? 'x' : feeds[tab];
+  const selectedLabel = names[tab], selectedText = briefs[selected] ?? '';
+  const onSummary = props.onSummary;
+  useEffect(() => { onSummary?.({ label: selectedLabel, text: selectedText }); }, [onSummary, selectedLabel, selectedText]);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const reader = useRef<HTMLDivElement>(null);
   const back = useCallback(() => {
@@ -117,7 +127,8 @@ export default function Feeds17(props: Controls) {
           <Column
             key={id}
             {...props}
-            active={props.active && (props.minimized ? id === 'latest' : !story)}
+            active={props.active && (props.minimized ? selected === id : !story)}
+            onLatest={reportLatest}
             readStory={(key, button) => {
               trigger.current = button;
               openStory(key);
@@ -129,7 +140,8 @@ export default function Feeds17(props: Controls) {
           />
         ))}
         <XMonitor
-          active={props.active && !props.minimized && !story}
+          active={props.active && (props.minimized ? selected === 'x' : !story)}
+          onLatest={reportX}
           visible={tab === feeds.length}
           label={names[feeds.length]}
           analyze={props.analyze}
@@ -175,6 +187,7 @@ function Column({
   locate,
   readStory,
 }: Controls & {
+  onLatest: (feed: WireFeed, text: string) => void;
   readStory: (key: string, button: HTMLButtonElement) => void;
   query: string;
   marks: Record<string, number>;
@@ -207,16 +220,17 @@ function Column({
     return () => clearInterval(timer);
   }, [active, paused]);
   const term = only ? '' : query.trim();
-  const url = '/news?feed=' + id + (id === 'important' ? '&sort='+sort : '');
+  // The compact view shows the most recent story even if the full list is ranked by importance.
+  const requestSort: WireSort = minimized ? 'time' : sort;
+  const url = '/news?feed=' + id + (id === 'important' ? '&sort='+requestSort : '');
   const live = active && !paused && (minimized || (!term && !only));
   const { value:rest, error, busy } = useWire<Story[]>(live ? url+'&history=1' : '', version, 0);
-  const {value,state}=useNewsUpdates(id,live,rest,sort,retry);
-  const latest = id === 'latest' ? value?.data[0] ?? current[0] : undefined;
+  const {value,state}=useNewsUpdates(id,live,rest,requestSort,retry);
+  const latest = (value?.data ?? current).reduce<Story | undefined>((newest, row) => !newest || row.time > newest.time ? row : newest, undefined);
   useEffect(() => {
-    if (!latest || !onLatest) return;
-    const copy = storyText(latest, en);
-    onLatest((copy.title || copy.body).replace(/\s+/g, ' ').trim());
-  }, [latest, en, onLatest]);
+    const copy = latest && storyText(latest, en);
+    onLatest(id, (copy ? copy.title || copy.body : '').replace(/\s+/g, ' ').trim());
+  }, [latest, id, en, onLatest]);
   const history = useHistory(term ? url + '&q=' + encodeURIComponent(term) : url, active && !minimized && !only && !paused, term ? undefined : rest || {});
   const [shown, show] = useState(24);
   useEffect(() => {
@@ -241,13 +255,13 @@ function Column({
     count(0);
   };
   useEffect(() => {
-    if (!value || paused) return;
+    if (!value || paused || minimized) return;
     stamp(value.checked);
     if (current.length && (ref.current?.scrollTop ?? 0) > 12) {
       const old = new Set(current.map((s) => s.key));
       count(value.data.filter((s) => !old.has(s.key)).length);
     } else merge();
-  }, [value]);
+  }, [value, minimized, paused]);
   useEffect(() => {
     const root = ref.current;
     if (!root || !active) return;

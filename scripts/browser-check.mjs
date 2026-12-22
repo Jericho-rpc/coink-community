@@ -33,6 +33,14 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   const now=Date.now();
   const item={id:'17',key:'report-17',time:now,title:'Saved BTC headline',source:'Example',summary:'Archived body',sentiment:'up',category:'Macro',original:'Archived body',symbols:['BTC'],sources:1,url:''};
+  const equation = [
+    {...item,id:'19',key:'eq-19',time:now-60000,title:'Older Equation item'},
+    {...item,id:'20',key:'eq-20',title:'Newest Equation item'},
+  ];
+  const important = [
+    {...item,id:'21',key:'important-21',time:now-60000,title:'Older important item'},
+    {...item,id:'22',key:'important-22',title:'Newest important item'},
+  ];
   const order={id:'00000000-0000-4000-8000-000000000001',created:now,route:'v17-0',state:'confirmed',amount:'2000',params:'{}',cachedUntil:now+600000};
   const radar={data:{asOf:1700000000000,items:[
     {market:{symbol:'AAA'},bias:'bullish',directionScore:4,markPrice:'145.4700',rank:1,oiRank:4,
@@ -51,6 +59,8 @@ try{
     if(u.pathname.startsWith('/api/news')){
       if(!listed && u.pathname.endsWith('/events/report-17'))return r.fulfill({status:503,json:{error:'unavailable'}});
       const result=u.pathname.endsWith('/events/report-17')?{key:item.key,title:item.title,first:now,firstSource:item.source,reports:[item]}:
+        u.searchParams.get('feed')==='equation'?equation:
+        u.searchParams.get('feed')==='important'?(u.searchParams.get('sort')==='time'?[...important].reverse():important):
         listed&&u.searchParams.get('feed')==='latest'?[item]:[];
       return r.fulfill({json:{data:result,checked:now,stale:false}});
     }
@@ -119,6 +129,30 @@ try{
   await news.getByRole('button', {name:/浮窗看盘|Float on chart/}).click();
   await page.waitForURL('**/chart');
   const expanded = await news.boundingBox();
+  const tabs = news.locator('.n17tabs');
+  const compactTitle = news.locator('header > strong');
+  const summary = news.locator('.d17-news-summary');
+  const minimize = () => news.getByTitle(/最小化为一行摘要|Minimize to one line/).click();
+  const restore = () => news.getByTitle(/还原浮窗|Restore window/).click();
+  await tabs.getByRole('button', {name:/方程式新闻|Equation News/}).click();
+  await minimize();
+  await summary.filter({hasText:'Newest Equation item'}).waitFor();
+  assert.match(await compactTitle.innerText(), /方程式新闻|Equation News/);
+  await restore();
+  assert.equal(await tabs.getByRole('button', {name:/方程式新闻|Equation News/}).getAttribute('aria-pressed'), 'true');
+  await tabs.getByRole('button', {name:/重要快讯|Important/}).click();
+  const timeSorted = page.waitForRequest(req => /feed=important&sort=time/.test(req.url()));
+  await minimize();
+  await timeSorted;
+  await summary.filter({hasText:'Newest important item'}).waitFor();
+  assert.match(await compactTitle.innerText(), /重要快讯|Important/);
+  await restore();
+  await tabs.getByRole('button', {name:/推特监控|X Monitor/}).click();
+  await minimize();
+  await summary.filter({hasText:/等待本频道更新|Waiting for an update/}).waitFor();
+  assert.match(await compactTitle.innerText(), /推特监控|X Monitor/);
+  await restore();
+  await tabs.getByRole('button', {name:/实时快讯|Latest/}).click();
   await news.getByTitle(/最小化为一行摘要|Minimize to one line/).click();
   await news.locator('.d17-news-summary').filter({hasText:'Saved BTC headline'}).waitFor();
   assert.equal(await story.isVisible(), false);
