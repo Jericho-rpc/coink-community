@@ -1,0 +1,163 @@
+/* Coink's phone layout for the chart (coink-phone.ts). Every rule needs data-ckp, so the original arrangement is untouched without it. */
+.ckp-tools, .ckp-sheet, .ckp-read { display: none; }
+/* Until this layout is up the original panes would flash past. Should the page fail to start, they show after all. */
+@media (max-width: 640px) { html[data-coink-shell]:not([data-ckp]) body { visibility: hidden; animation: ckp-wait 0s 6s forwards; } }
+@keyframes ckp-wait { to { visibility: visible; } }
+html[data-ckp] { --ckp-ease: cubic-bezier(.22, 1, .36, 1); --ckp-soft: color-mix(in srgb, var(--text) 8%, transparent); --ckp-pick: color-mix(in srgb, var(--text) 13%, transparent); --radius: 10px; }
+html[data-ckp] :is(.tb-bar, .dock, #coink-credit, .toolbar .bar-expand) { display: none !important; }
+html[data-ckp] .toolbar { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html[data-ckp] #app { grid-template-rows: auto minmax(0, 1fr); }
+html[data-ckp] main { position: relative; display: flex !important; flex-direction: column; overflow: hidden; padding-bottom: var(--ckp-pad, 92px); background: var(--bg); }
+html[data-ckp] main[data-tab] > .dock-grip { display: none !important; }
+html[data-ckp] main[data-tab] .pane.heat { display: flex !important; order: 0; flex: 1 1 0; min-height: 0; border: 0; animation: none; background: var(--bg); }
+
+/* The pane chosen in the sheet: the original element, held at the sheet's place. */
+html[data-ckp] main[data-tab="book"] .pane.ladder:not([hidden]),
+html[data-ckp] main[data-tab="flow"] .pane.cvd:not([hidden]),
+html[data-ckp] main[data-tab="candle"][data-tape="list"] .pane.cvd:not([hidden]),
+html[data-ckp] main[data-tab="candle"]:not([data-tape="list"]) > .pane.candle,
+html[data-ckp] main[data-tab="liq"] > .pane.liq,
+html[data-ckp] main[data-tab="depth"] .pane.depth:not([hidden]),
+html[data-ckp] main[data-tab="oi"] .pane.oi:not([hidden]),
+html[data-ckp] main[data-tab="delta"] .pane.delta:not([hidden]),
+html[data-ckp] main[data-tab="ls"] .pane.ls:not([hidden]),
+html[data-ckp] main[data-tab="stats"] .pane.bars:not([hidden]),
+html[data-ckp] main[data-tab="script"] .pane.script:not([hidden]) {
+  display: flex; flex-direction: column; flex: none !important; position: absolute; z-index: 8; left: 0; right: 0;
+  top: calc(100% - var(--ckp-h) + 46px); height: var(--ckp-ph); min-height: 0 !important; margin: 0; border: 0; animation: none; background: var(--panel);
+}
+
+/* Tools of the chart, on one line between it and the sheet. */
+html[data-ckp] .ckp-tools { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% - var(--ckp-h) - 46px); height: 46px; display: flex; align-items: center; padding: 0 6px 0 8px; background: var(--bg); }
+html[data-ckp] :is(.ckp-tools, .ckp-sheet, .ckp-read, .ckp-sections) button { min-width: 0; margin: 0; border: 0; background: none; box-shadow: none; color: var(--muted); font: inherit; text-shadow: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html[data-ckp] .ckp-tf { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+html[data-ckp] .ckp-tf::-webkit-scrollbar { display: none; }
+html[data-ckp] .ckp-tf button { flex: 1 0 auto; max-width: 56px; min-width: 38px; height: 34px; min-height: 0; padding: 0 6px; border-radius: 11px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+html[data-ckp] .ckp-tf :is([aria-pressed="true"], [data-on="true"]) { background: var(--ckp-pick); color: var(--text); font-weight: 600; }
+html[data-ckp] .ckp-tf-more { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+html[data-ckp] .ckp-tf-more::after { content: ''; width: 5px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+html[data-ckp] .ckp-keys { flex: none; display: flex; margin-left: 6px; padding-left: 6px; border-left: 1px solid var(--line); }
+html[data-ckp] .ckp-tool { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 12px; }
+html[data-ckp] .ckp-tool:active, html[data-ckp] .ckp-tf button:active { background: var(--ckp-pick); }
+html[data-ckp]:has(.map-draw-phone[data-state="on"]) .ckp-draw { background: var(--ckp-pick); color: var(--text); }
+
+/* The sheet. */
+html[data-ckp] .ckp-sheet { position: absolute; z-index: 7; left: 0; right: 0; top: calc(100% - var(--ckp-h)); height: 100%; display: block; border-radius: 18px 18px 0 0; background: var(--panel); box-shadow: 0 -1px 0 var(--line); }
+html[data-ckp] main[data-ckp="full"] .ckp-sheet { border-radius: 0; }
+html[data-ckp] .ckp-head { position: relative; display: flex; align-items: flex-end; height: 46px; touch-action: none; user-select: none; -webkit-user-select: none; }
+html[data-ckp] .ckp-grab { position: absolute; z-index: 1; left: 50%; top: 0; width: 72px; height: 14px; min-height: 0; padding: 0; transform: translateX(-50%); touch-action: none; }
+html[data-ckp] .ckp-grab i { display: block; width: 34px; height: 4px; margin: 6px auto 0; border-radius: 2px; background: color-mix(in srgb, var(--text) 26%, transparent); }
+html[data-ckp] .ckp-peek { flex: 1; display: flex; align-items: center; gap: 12px; height: 46px; min-height: 0; padding: 7px 14px 0 16px; text-align: left; touch-action: none; }
+html[data-ckp] .ckp-peek b { flex: none; color: var(--text); font-size: 14px; font-weight: 570; }
+html[data-ckp] .ckp-peek svg { flex: none; width: 18px; height: 18px; }
+html[data-ckp] .ckp-share { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 7px; font-size: 12px; font-variant-numeric: tabular-nums; }
+html[data-ckp] .ckp-share small { color: var(--muted); font-size: 11px; }
+html[data-ckp] .ckp-share em { font-style: normal; font-weight: 550; }
+html[data-ckp] .ckp-share i { flex: 0 1 120px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--bid) calc(var(--bid-share) - 1px), transparent calc(var(--bid-share) - 1px) calc(var(--bid-share) + 1px), var(--ask) calc(var(--bid-share) + 1px)); }
+html[data-ckp] :is(.ckp-share, .ckp-read) .bid { color: var(--bid); }
+html[data-ckp] :is(.ckp-share, .ckp-read) .ask { color: var(--ask); }
+html[data-ckp] .ckp-tabs, html[data-ckp] .ckp-close { display: none; }
+html[data-ckp] main:is([data-ckp="half"], [data-ckp="full"]) .ckp-peek { display: none; }
+html[data-ckp] main:is([data-ckp="half"], [data-ckp="full"]) .ckp-tabs { flex: 1; min-width: 0; display: flex; gap: 18px; height: 34px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+html[data-ckp] .ckp-tabs::-webkit-scrollbar { display: none; }
+html[data-ckp] .ckp-tabs button { flex: none; position: relative; height: 34px; min-height: 0; padding: 0; font-size: 14px; font-weight: 500; }
+html[data-ckp] .ckp-tabs button[hidden] { display: none; }
+html[data-ckp] .ckp-tabs [aria-selected="true"] { color: var(--text); font-weight: 600; }
+html[data-ckp] main:is([data-ckp="half"], [data-ckp="full"]) .ckp-close { flex: none; display: grid; place-items: center; width: 44px; height: 34px; min-height: 0; padding: 0; }
+html[data-ckp] .ckp-close svg { width: 18px; height: 18px; }
+html[data-ckp] main.ckp-move :is(.ckp-sheet, .ckp-tools, .pane:not(.heat)) { transition: top .32s var(--ckp-ease); }
+
+/* Figures over the chart: words and numbers, no boxes. */
+html[data-ckp] .ckp-read { position: absolute; z-index: 3; left: 6px; max-width: calc(100% - var(--gutter, 0px) - 12px); box-sizing: border-box; padding: 1px 6px 3px; display: grid; justify-items: start; border-radius: 0 6px 6px 6px; background: color-mix(in srgb, var(--panel) 82%, transparent); }
+html[data-ckp] .ckp-read:not(:has(> :not([hidden]))) { display: none; }
+html[data-ckp] .ckp-read small { font-size: 9px; line-height: 12px; color: var(--muted); }
+html[data-ckp] .ckp-read small[hidden] { display: none; }
+html[data-ckp] .ckp-read button { position: relative; display: flex; align-items: baseline; gap: 5px; height: 18px; min-height: 0; padding: 0; font-size: 11px; line-height: 18px; font-variant-numeric: tabular-nums; }
+html[data-ckp] .ckp-read button::before { content: ''; position: absolute; inset: -3px -10px; }
+html[data-ckp] .ckp-read button:first-child::before { top: -10px; }
+html[data-ckp] .ckp-read button:last-child::before { bottom: -10px; }
+html[data-ckp] .ckp-read button[hidden] { display: none; }
+html[data-ckp] .ckp-read b { font-weight: 550; }
+html[data-ckp] .ckp-read i { font-style: normal; }
+html[data-ckp] .pane.heat :is(.map-draw-phone, .liq-phone, .script-legend-tools) { visibility: hidden; pointer-events: none; }
+
+/* Focus. */
+html[data-ckp] :is(.ckp-tools, .ckp-sheet, .ckp-read, .ckp-sections) button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+
+/* The panes' own controls in the sheet: soft fills instead of frames, one height, one text size. */
+html[data-ckp] { --ph-ctl-h: 32px; --ph-key-w: 34px; --ph-edge: 12px; }
+html[data-ckp] main .pane:not(.heat) > .pane-head { min-height: 40px; padding: 2px 12px 6px; gap: 6px; align-items: center; border: 0; background: var(--panel); }
+html[data-ckp] main .pane:not(.heat) :is(.pane-head, .trades-bar, .liq-ctl, .liq-meta) :is(button, select) { min-height: 32px; height: 32px; border: 0; border-radius: 10px; background-color: var(--ckp-soft); box-shadow: none; color: var(--text); font-size: 13px; }
+html[data-ckp] main .pane:not(.heat) :is(.pane-head, .trades-bar) select { padding: 0 24px 0 11px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23909098' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.7 6 7.6l3-2.9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; background-size: 12px; }
+html[data-ckp] main .pane:not(.heat) .pane-head :is(.recenter-btn, .tune-btn, .icon-btn, button.help), html[data-ckp] main .pane.liq :is(.liq-scales, button.help) { width: 34px; min-width: 34px; padding: 0; background-color: transparent; color: var(--muted); }
+html[data-ckp] main .pane:not(.heat) .seg { gap: 0; padding: 2px; border: 0; border-radius: 11px; background: var(--ckp-soft); }
+html[data-ckp] main .pane:not(.heat) .seg button { min-height: 28px; height: 28px; margin: 0; padding: 0 8px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-weight: 500; }
+html[data-ckp] main .pane:not(.heat) .seg button.on { background: color-mix(in srgb, var(--text) 16%, var(--panel)); color: var(--text); font-weight: 600; text-shadow: none; }
+/* Order book: its two choices say what they are by their value. */
+html[data-ckp] main .pane.ladder .pane-head .cap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html[data-ckp] main .pane.ladder .pane-head .ctl { padding: 0; }
+/* Tape: the tab already names it; its keys share the filters' line. */
+html[data-ckp] main .pane.cvd .cvd-phone-title { display: none !important; }
+html[data-ckp] main .pane.cvd[data-view="trades"] { padding-top: 0; }
+html[data-ckp] main .pane.cvd[data-view="trades"] > .pane-head { position: absolute; z-index: 2; top: 0; right: 0; width: auto; padding: 2px 8px 6px 0; }
+html[data-ckp] main .pane.cvd .trades-bar { min-height: 40px; gap: 6px; padding: 2px 82px 6px 12px; border: 0; overflow: hidden; }
+html[data-ckp] main .pane.cvd .trades-bar select { flex: 1 1 0; min-width: 0; }
+html[data-ckp] main .pane.cvd .trades-bar .trades-pin { flex: none; width: 32px; padding: 0; background-color: transparent; }
+html[data-ckp] main .pane.cvd .trades-bar .trades-status { display: none; }
+html[data-ckp] main[data-ckp="full"] .pane.cvd .readout { padding-block: 2px; }
+/* Liquidation levels: whose and what on one line at half height, so the ladder keeps its room. */
+html[data-ckp] main .pane.liq .liq-ctl :is(.liq-cell, .liq-chip) { position: relative; margin: 0; padding: 0 12px; color: var(--muted); }
+html[data-ckp] main .pane.liq .liq-ctl :is(.liq-cell, .liq-chip).on { background-color: color-mix(in srgb, var(--text) 16%, var(--panel)); color: var(--text); font-weight: 600; outline: 0; }
+html[data-ckp] main .pane.liq .liq-ctl { padding: 2px 12px 6px; display: grid; gap: 6px; }
+html[data-ckp] main .pane.liq :is(.liq-groups, .liq-what) { padding: 0; gap: 6px; }
+html[data-ckp] main .pane.liq .liq-who { gap: 6px; }
+html[data-ckp] main .pane.liq .liq-door { min-height: 36px; border: 0; border-radius: 10px; background: var(--ckp-soft); }
+html[data-ckp] main:not([data-ckp="full"]) .pane.liq .liq-ctl { display: flex; flex-flow: row nowrap; align-items: center; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+html[data-ckp] main:not([data-ckp="full"]) .pane.liq .liq-ctl::-webkit-scrollbar { display: none; }
+html[data-ckp] main:not([data-ckp="full"]) .pane.liq .liq-door { display: none; }
+html[data-ckp] main:not([data-ckp="full"]) .pane.liq :is(.liq-groups, .liq-what, .liq-who) { display: flex; flex: none; width: auto; justify-content: flex-start; }
+html[data-ckp] main:not([data-ckp="full"]) .pane.liq :is(.liq-cell, .liq-chip) { flex: none; width: auto; }
+html[data-ckp] main:not([data-ckp="full"]) .pane.liq .liq-what { padding-left: 8px; border-left: 1px solid var(--line); }
+html[data-ckp] main .pane.liq .liq-meta { padding: 2px 12px 6px; }
+html[data-ckp] main .pane.liq .liq-meta .seg { flex: 1; }
+html[data-ckp] main .pane.liq .liq-foot { font-size: 9px; line-height: 12px; padding-block: 3px; }
+
+/* Sheets, menus and pickers. */
+html[data-ckp] .sheet, html[data-ckp] .panel, html[data-ckp] .menu, html[data-ckp] .lv-sheet { border: 0; border-radius: 22px 22px 0 0; background: var(--panel); box-shadow: 0 -12px 48px #0006; }
+html[data-ckp] .sheet-head { padding: 20px 12px 8px 20px; }
+html[data-ckp] .sheet-head h3 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+html[data-ckp] .sheet-grab { width: 34px; margin-left: -17px; border-radius: 2px; }
+html[data-ckp] :is(.sheet-x, .panel-x) { width: 34px; height: 34px; border-radius: 50%; }
+html[data-ckp] .sheet-body { padding: 4px 20px 24px; }
+html[data-ckp] .ckp-sections { flex: none; display: flex; gap: 6px; padding: 4px 20px 10px; overflow-x: auto; scrollbar-width: none; }
+html[data-ckp] .ckp-sections::-webkit-scrollbar { display: none; }
+html[data-ckp] .ckp-sections button { flex: none; height: 34px; min-height: 0; padding: 0 14px; border-radius: 17px; font-size: 13px; font-weight: 520; }
+html[data-ckp] .ckp-sections [aria-selected="true"] { background: var(--ckp-pick); color: var(--text); }
+html[data-ckp] .ckp-set { height: min(74dvh, 560px); }
+html[data-ckp] .ckp-set .sheet-body { flex: 1; min-height: 0; }
+html[data-ckp] .ckp-set .sheet-sec { padding-top: 0; }
+html[data-ckp] .ckp-set .sheet-sec[hidden] { display: none; }
+html[data-ckp] .ckp-set .sheet-sec-head h4 { display: none; }
+html[data-ckp] .ckp-set .sheet-sec-head { min-height: 0; justify-content: flex-end; margin: 0; }
+html[data-ckp] .ckp-periods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+html[data-ckp] .ckp-periods button { min-height: 46px; padding: 0; border: 0; border-radius: 14px; background: var(--ckp-soft); color: var(--text); font-size: 15px; font-weight: 520; box-shadow: none; }
+html[data-ckp] .ckp-periods [aria-pressed="true"] { background: var(--text); color: var(--bg); }
+@media (prefers-reduced-motion: reduce) { html[data-ckp] main.ckp-move :is(.ckp-sheet, .ckp-tools, .pane:not(.heat)) { transition: none; } }
+html[data-ckp] :is(.sheet-x, .panel-x) { border: 0 !important; background: var(--ckp-soft) !important; box-shadow: none !important; }
+/* Switches in Settings: even cells that fill, not frames that come and go. */
+html[data-ckp] .ckp-set .seg.toggles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; border: 0; background: none; }
+html[data-ckp] .ckp-set .seg.toggles::after { content: none; }
+html[data-ckp] .ckp-set :is(.seg.toggles button, .sheet-tiles > button, .sheet-tiles > .split) { min-width: 0; min-height: 46px; margin: 0; padding: 0 8px; border: 0; border-radius: 14px; background: var(--ckp-soft); box-shadow: none; color: var(--muted); font-size: 14px; font-weight: 500; text-shadow: none; white-space: normal; line-height: 1.2; }
+html[data-ckp] .ckp-set .seg.toggles button.on { background: var(--text); color: var(--bg); font-weight: 600; }
+html[data-ckp] .ckp-set .seg.toggles button.on::before { content: none; }
+html[data-ckp] .ckp-set .sheet-tiles { grid-template-columns: 1fr; }
+html[data-ckp] .ckp-set .sheet-tiles:not(:has(> .split)) { grid-template-columns: 1fr 1fr; }
+html[data-ckp] .ckp-set .sheet-tiles > .split { padding: 0 4px 0 0; overflow: hidden; }
+html[data-ckp] .ckp-set .sheet-tiles > .split > button { min-height: 46px; border: 0; background: none; box-shadow: none; color: var(--text); font-size: 14px; }
+html[data-ckp] .ckp-set .sheet-tiles > .split > button:first-child { position: relative; justify-content: flex-start; padding: 0 14px 0 36px; }
+html[data-ckp] .ckp-set .sheet-tiles > .split > button:first-child::before { left: 15px; }
+html[data-ckp] .ckp-set :is(.sheet-field, .sheet-field select) { font-size: 14px; }
+html[data-ckp] .ckp-set .sheet-label { font-size: 14px; }
+
+/* The narrowest phones keep every period in reach. */
+@media (max-width: 359px) { html[data-ckp] .ckp-tools { padding: 0 2px 0 4px; } html[data-ckp] .ckp-tf { gap: 0; } html[data-ckp] .ckp-tf button { flex: 1 1 0; min-width: 0; padding: 0; } html[data-ckp] .ckp-tools > button { width: 34px; } }

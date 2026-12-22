@@ -1,0 +1,257 @@
+/* Phone frame: a page header, the page and one tab bar. Shown up to 768px, only with
+   #root[data-shell=next]. The workspace stays mounted below the Me page. */
+@media (max-width: 768px) {
+  #root[data-shell='next']:has(> .sh-tabs),
+  #root[data-shell='next'] .co-account-frame:has(> .sh-tabs) {
+    display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    height: 100dvh; min-height: 0; overflow: hidden; background: var(--sh-bg); color: var(--sh-ink);
+    font-family: Geist, 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  }
+  #root[data-shell='next'] .co-banner:has(~ .sh-tabs) { grid-area: 1 / 1; }
+  #root[data-shell='next'] .sh-head { grid-area: 2 / 1; }
+  #root[data-shell='next'][data-phone] .app.app17 { grid-area: 3 / 1; height: 100%; min-height: 0; padding-bottom: 0; }
+  #root[data-shell='next'] .sh-page { grid-area: 2 / 1 / 4 / 2; }
+  #root[data-shell='next'][data-phone] .app.app17 { --bar: 0px; }
+  #root[data-shell='next'][data-phone] .app.app17 .main { height: 100%; }
+  #root[data-shell='next'][data-tab='menu'] .app.app17 > .main > :is(.d17-stack, .workspace-view) { visibility: hidden; }
+
+  /* The desk bar gives way to the tab bar. It stays in the page because its tools,
+     search and account actions still do the work. */
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top { position: absolute; inset: 0 0 auto; height: 0; min-height: 0; padding: 0; border: 0; background: none; visibility: hidden; overflow: visible; }
+  #root[data-shell='next'][data-phone] .d17-top > :is(form, details:not([open])) { overflow: hidden; }
+  #root[data-shell='next'] .d17-top .d17-link > details[open]::before { content: ''; position: fixed; inset: 0; visibility: visible; background: #0009; animation: sh-fade .16s; }
+  #root[data-shell='next'] .app.app17 .d17-top .d17-link > details[open] > .d17-pop {
+    visibility: visible; position: fixed !important; inset: auto 0 0 !important; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px; width: auto !important; min-width: 0; max-width: none !important; max-height: 82dvh !important;
+    padding: 0 16px calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 22px 22px 0 0; box-shadow: none; background: var(--sh-card); overscroll-behavior: contain; animation: sh-rise .28s var(--sh-ease);
+  }
+  #root[data-shell='next'] .app.app17 .d17-top .d17-link > details[open] > .d17-pop::before { content: attr(data-title); position: sticky; z-index: 1; top: 0; grid-column: 1 / -1; padding: 22px 4px 10px; background: linear-gradient(var(--sh-pick), var(--sh-pick)) 50% 9px / 36px 4px no-repeat var(--sh-card); color: var(--sh-ink); font-size: 17px; font-weight: 600; line-height: 24px; letter-spacing: -.01em; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop > button:nth-child(-n+2) { display: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop > span { display: contents; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop button svg { display: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop #coink-history-switch > button span { display: inline; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop :is(button, a, summary) { display: flex; align-items: center; justify-content: flex-start; box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; margin: 0; padding: 6px 14px; border: 0; border-radius: 14px; background: var(--sh-fill); color: var(--sh-ink); font-size: 14px; font-weight: 450; line-height: 19px; text-align: left; white-space: normal; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop button[aria-pressed='true'] { background: var(--sh-ink); color: var(--sh-bg); font-weight: 560; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop button:disabled { opacity: 1; color: color-mix(in srgb, var(--sh-ink) 42%, var(--sh-card)); }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop details { display: block; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop details[open] { grid-column: 1 / -1; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop summary { justify-content: space-between; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop summary::after { content: ''; flex: none; width: 6px; height: 6px; margin: -3px 3px 0 0; border: solid var(--sh-dim); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-top .d17-link .d17-pop details[open] > summary { margin-bottom: 8px; }
+
+  /* ── Header: 52px everywhere ── */
+  .sh-head { display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 6px 0 16px; background: var(--sh-bg); }
+  .sh-head-page:not([data-root]) { padding-left: 4px; gap: 2px; }
+  .sh-head h1, .sh-mine h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -.02em; color: var(--sh-ink); }
+  .sh-head-page:not([data-root]) h1 { font-size: 17px; }
+  .sh-head-page h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sh-wallet { flex: none; display: flex; align-items: center; gap: 6px; height: 36px; max-width: 52%; margin-right: 10px; padding: 0 14px; border: 0; border-radius: 18px; background: var(--sh-pick); color: var(--sh-ink); font: inherit; font-size: 13px; font-weight: 520; white-space: nowrap; cursor: pointer; }
+  .sh-round { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: none; color: var(--sh-ink); cursor: pointer; }
+  .sh-round:active { background: var(--sh-pick); }
+  .sh-market { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; padding: 4px 0; border: 0; background: none; color: var(--sh-ink); text-align: left; cursor: pointer; }
+  .sh-market strong { display: flex; align-items: center; min-width: 0; font-size: 18px; font-weight: 600; line-height: 22px; letter-spacing: -.02em; }
+  .sh-market strong span { overflow: hidden; text-overflow: ellipsis; color: var(--sh-dim); font-weight: 500; font-size: 14px; letter-spacing: 0; }
+  .sh-market strong svg { flex: none; margin-left: 3px; color: var(--sh-dim); }
+  .sh-market small { display: flex; align-items: center; min-width: 0; overflow: hidden; font-size: 11px; line-height: 15px; color: var(--sh-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sh-market small i { flex: none; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: var(--sh-dim); }
+  .sh-market small i[data-live='true'] { background: var(--sh-up); }
+  .sh-price { flex: none; display: grid; gap: 1px; text-align: right; font-variant-numeric: tabular-nums; }
+  .sh-price strong { font-size: 18px; font-weight: 600; line-height: 22px; letter-spacing: -.02em; }
+  .sh-price small { font-size: 11px; line-height: 15px; }
+  .sh-price em { font-style: normal; color: var(--sh-dim); }
+  [data-shell='next'] { --sh-up: #26a17b; --sh-down: #e0616b; }
+  :is(.sh-price, .sh-sheet) [data-move='up'] { color: var(--sh-up); }
+  :is(.sh-price, .sh-sheet) [data-move='down'] { color: var(--sh-down); }
+  /* While one of the chart's own sheets is up, this bar steps back with the chart. */
+  .sh-head-chart { position: relative; }
+  .sh-head-chart::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: #080a0e; opacity: 0; transition: opacity .22s; }
+  .sh-head-chart[data-covered]::after { opacity: .46; pointer-events: auto; }
+
+  /* ── Tab bar ── */
+  .sh-tabs { grid-area: 4 / 1; position: relative; z-index: 70; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 4px env(safe-area-inset-bottom); border-top: 1px solid var(--sh-line); background: var(--sh-bg); }
+  .sh-tabs button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 52px; padding: 0; border: 0; background: none; color: var(--sh-dim); font: inherit; font-size: 10.5px; line-height: 13px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .sh-tabs button[aria-current='page'] { color: var(--sh-ink); font-weight: 600; }
+  .sh-tabs button svg { transition: transform .16s var(--sh-ease); }
+  .sh-tabs button:active svg { transform: scale(.88); }
+
+  /* ── Choosing a market ── */
+  .sh-sheet { position: fixed; inset: auto 0 0; box-sizing: border-box; width: 100%; max-width: none; height: min(82dvh, 720px); max-height: none; margin: 0; padding: 0; border: 0; border-radius: 22px 22px 0 0; background: var(--sh-card); color: var(--sh-ink); font-family: inherit; }
+  .sh-sheet[open] { animation: sh-rise .28s var(--sh-ease); }
+  .sh-sheet::backdrop { background: #080a0e76; animation: sh-fade .2s; }
+  .sh-sheet-body { display: flex; flex-direction: column; height: 100%; }
+  .sh-sheet header { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px 20px; }
+  .sh-sheet h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 24px; letter-spacing: -.01em; color: var(--sh-ink); }
+  .sh-search { flex: none; display: flex; align-items: center; gap: 9px; height: 42px; margin: 0 20px; padding: 0 14px; border: 1px solid transparent; border-radius: 21px; background: var(--sh-pick); color: var(--sh-dim); }
+  .sh-search:focus-within { border-color: var(--sh-dim); }
+  .sh-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--sh-ink); font: inherit; font-size: 16px; appearance: none; }
+  .sh-search input::placeholder { color: var(--sh-dim); opacity: 1; }
+  .sh-sort { flex: none; display: flex; gap: 20px; padding: 6px 20px 0; }
+  .sh-sort button { min-height: 40px; padding: 0; border: 0; background: none; color: var(--sh-dim); font: inherit; font-size: 14px; cursor: pointer; }
+  .sh-sort [aria-pressed='true'] { color: var(--sh-ink); font-weight: 600; }
+  .sh-sheet ul { flex: 1; min-height: 0; margin: 0; padding: 0 0 calc(12px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+  .sh-sheet li > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 20px; border: 0; background: none; color: var(--sh-ink); font: inherit; text-align: left; cursor: pointer; }
+  .sh-sheet li > button:active, .sh-sheet li > [aria-current] { background: var(--sh-fill); }
+  .sh-sheet li img { flex: none; border-radius: 50%; }
+  :root[data-theme='light'] .sh-sheet img:is([src$='/xrp.svg'], [src$='/hbar.svg']) { filter: invert(1); }
+  .sh-sheet li span { min-width: 0; display: grid; gap: 1px; }
+  .sh-sheet li span:nth-child(2) { flex: 1; }
+  .sh-sheet li span:nth-child(3) { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+  .sh-sheet li b { font-size: 15px; font-weight: 560; line-height: 21px; }
+  .sh-sheet li small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 17px; color: var(--sh-dim); }
+  .sh-sheet li > .sh-every { justify-content: space-between; min-height: 52px; font-size: 14px; color: var(--sh-dim); }
+
+  /* ── Me ── */
+  .sh-page { position: relative; z-index: 68; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; padding: env(safe-area-inset-top) 16px 28px; background: var(--sh-bg); animation: sh-fade .16s; }
+  .sh-page :is(button, a, input) { font-family: inherit; }
+  .sh-mine { display: flex; align-items: center; justify-content: space-between; height: 52px; margin-right: -10px; }
+  .sh-dot { position: absolute; top: 10px; right: 11px; width: 8px; height: 8px; border: 2px solid var(--sh-bg); border-radius: 50%; background: var(--sh-down); }
+  .sh-page h2 { margin: 22px 4px 8px; font-size: 13px; font-weight: 500; line-height: 18px; letter-spacing: 0; color: var(--sh-dim); }
+  .sh-avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--sh-ink); color: var(--sh-bg); font-size: 17px; font-weight: 600; }
+  .sh-profile { display: flex; align-items: center; gap: 13px; width: 100%; margin: 4px 0 14px; padding: 14px 16px; border: 0; border-radius: 20px; background: var(--sh-card); color: var(--sh-ink); text-align: left; cursor: pointer; }
+  .sh-profile > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .sh-profile strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; line-height: 22px; letter-spacing: -.01em; }
+  .sh-profile small { font-size: 12px; line-height: 17px; color: var(--sh-dim); }
+  .sh-card { overflow: hidden; border-radius: 20px; background: var(--sh-card); }
+  .sh-row { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 13px; width: 100%; min-height: 52px; padding: 4px 14px 4px 16px; border: 0; background: none; color: var(--sh-ink); font-size: 15px; font-weight: 450; line-height: 21px; text-align: left; text-decoration: none; cursor: pointer; }
+  .sh-row + .sh-row::before { content: ''; position: absolute; inset: 0 0 auto 50px; height: 1px; background: var(--sh-line); }
+  :is(button, a).sh-row:active, .sh-profile:active { background: var(--sh-fill); }
+  div.sh-row { cursor: default; }
+  .sh-row > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .sh-row > svg { flex: none; }
+  .sh-row > svg:last-child, .sh-profile > svg { flex: none; width: 17px; height: 17px; color: var(--sh-dim); }
+  .sh-row small { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--sh-dim); }
+  .sh-row kbd { flex: none; min-width: 34px; padding: 4px 8px; box-sizing: border-box; border-radius: 9px; background: var(--sh-pick); color: var(--sh-ink); font: inherit; font-size: 12px; font-weight: 570; line-height: 16px; text-align: center; }
+  #root :is(.sh-head, .sh-tabs, .sh-page) :is(button:not(.theme-toggle), a):focus-visible { outline: 2px solid var(--sh-ink); outline-offset: -2px; }
+
+  /* ── Workspace pages inside the frame ── */
+  #root[data-shell='next'][data-phone] .d17-stack:has(> .d17-pane:is(.full, .maximized)),
+  #root[data-shell='next'][data-phone] .d17-pane,
+  #root[data-shell='next'][data-phone] .app17 :is(.m17, .n17, .management-page) { background: var(--sh-bg); }
+  #root[data-shell='next'][data-phone] .d17-pane:is(.full, .maximized) > header { display: none; }
+
+  /* One look for the first row of choices on every page: plain words, the chosen one brighter. */
+  #root[data-shell='next'][data-phone] .app.app17 :is(.marketNav171, .n17 > .n17tabs, .management-page :is(.deep-tabs, .filter-tabs)) { display: flex; flex-flow: row nowrap; align-items: center; justify-content: flex-start; gap: 22px; box-sizing: border-box; width: 100%; height: 44px; min-height: 0; margin: 0; padding: 0 16px; border: 0; border-radius: 0; background: none; overflow: auto hidden; scrollbar-width: none; }
+  #root[data-shell='next'][data-phone] .app.app17 :is(.marketNav171, .n17 > .n17tabs, .management-page :is(.deep-tabs, .filter-tabs))::-webkit-scrollbar { display: none; }
+  #root[data-shell='next'][data-phone] .app.app17 :is(.marketNav171, .n17 > .n17tabs, .management-page :is(.deep-tabs, .filter-tabs)) > button { flex: none; width: auto; min-width: 0; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--sh-dim); font-size: 15px; font-weight: 450; line-height: 20px; white-space: nowrap; }
+  #root[data-shell='next'][data-phone] .app.app17 :is(.marketNav171, .n17 > .n17tabs, .management-page :is(.deep-tabs, .filter-tabs)) > button:is([aria-pressed='true'], [aria-selected='true'], .selected) { color: var(--sh-ink); font-weight: 600; }
+  #root[data-shell='next'][data-phone] .app.app17 .marketNav171 > button > svg, #root[data-shell='next'][data-phone] .app.app17 .marketNav171 > .wallet171 { display: none; }
+
+  /* Fields and lists of options share one height, one fill and one arrow. */
+  #root[data-shell='next'][data-phone] .app.app17 :is(.m17 > article, .market2 .bar2, .n17 > .line17:first-child, .management-page) :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select) { box-sizing: border-box; height: 40px; min-height: 0; border: 1px solid transparent; border-radius: 20px; background-color: var(--sh-fill); box-shadow: none; color: var(--sh-ink); font-size: 14px !important; line-height: 20px; }
+  #root[data-shell='next'][data-phone] .app.app17 :is(.m17 > article, .market2 .bar2, .n17 > .line17:first-child, .management-page) :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select):focus { border-color: var(--sh-dim); outline: 0; }
+  #root[data-shell='next'][data-phone] .app.app17 :is(.m17 > article, .market2 .bar2, .management-page, .modal, .listing2 footer) select { appearance: none; padding: 0 30px 0 14px; text-overflow: ellipsis; background-image: linear-gradient(45deg, transparent 50%, var(--sh-dim) 50%), linear-gradient(-45deg, transparent 50%, var(--sh-dim) 50%); background-position: right 17px center, right 13px center; background-size: 4px 4px; background-repeat: no-repeat; }
+
+  /* Data */
+  #root[data-shell='next'][data-phone] .app.app17 .market2 { border: 0; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .rows2, #root[data-shell='next'][data-phone] .app.app17 .market2 .rows2 .row2.heading2 { background: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .dm-billing { justify-content: flex-start; gap: 6px; padding: 0 16px; border: 0; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .dm-billing button { flex: none; min-height: 32px; height: 32px; padding: 0 13px; border: 0; border-radius: 16px; background: none; color: var(--sh-dim); font-size: 13px; font-weight: 450; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .dm-billing button[aria-pressed='true'] { background: var(--sh-pick); color: var(--sh-ink); font-weight: 560; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .bar2 { gap: 8px; padding: 10px 16px 6px; border: 0; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .bar2 > button { flex: none; min-width: 40px; height: 40px; min-height: 0; padding: 0 14px; border: 0; border-radius: 20px; background: var(--sh-fill); color: var(--sh-ink); font-size: 13px; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .bar2 > :is(.return2, button:nth-last-child(-n+2)) { width: 40px; padding: 0; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .bar2 > button[aria-pressed='true'] { background: var(--sh-ink); color: var(--sh-bg) !important; }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 > article { padding: 8px 16px 28px; }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 > article h2 { font-size: 17px; font-weight: 600; line-height: 24px; }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 .market-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 8px; padding: 8px 0 16px; }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 .market-actions > :is(input, select) { flex: 1 1 100%; padding-inline: 16px; }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 .market-actions > label { flex: 1 1 40%; min-width: 0; display: grid; gap: 4px; margin: 0; color: var(--sh-dim); font-size: 12px; }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 .market-actions > label > input { width: 100%; min-width: 0; padding-inline: 14px 10px; }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 .market-actions > button { flex: 1 1 40%; height: 40px; min-height: 0; margin: 0; border: 0; border-radius: 20px; background: var(--sh-pick); color: var(--sh-ink); font-size: 14px; font-weight: 520; }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 .market-actions > label ~ button:not(button ~ button) { background: var(--sh-ink); color: var(--sh-bg); }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 .market-sources { display: block; overflow: hidden; margin: 12px 0 20px; border-radius: 20px; background: var(--sh-card); }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 .market-sources > button { display: flex; align-items: center; justify-content: flex-end; gap: 10px; width: 100%; min-height: 48px; margin: 0; padding: 4px 16px; border: 0; border-radius: 0; background: none; color: var(--sh-dim); font-size: 12px; }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 .market-sources > button + button { border-top: 1px solid var(--sh-line); }
+  #root[data-shell='next'][data-phone] .app.app17 .m17 .market-sources > button > strong { flex: 1; min-width: 0; color: var(--sh-ink); font-size: 15px; font-weight: 500; text-align: left; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .bar2 > label { flex: 1 1 calc(100% - 56px); min-width: 0; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .bar2 > label input { width: 100%; padding-left: 40px; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .bar2 > label svg { left: 15px; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .bar2 > select { flex: 1 1 96px; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .rows2 { padding-inline: 16px; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .rows2 .row2.heading2 { min-height: 30px; padding-inline: 2px; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .rows2 .row2.heading2 button { min-height: 30px; color: var(--sh-dim); font-size: 12px; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .rows2 .row2[data-endpoint] { margin: 0; padding: 11px 0 11px 2px; border: 0; border-radius: 0; background: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .rows2 .row2[data-endpoint] + .row2[data-endpoint] { border-top: 1px solid var(--sh-line); }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .listing2 footer { gap: 2px; min-height: 44px; height: 44px; padding: 0 8px 0 16px; border-color: var(--sh-line); font-size: 12px; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .listing2 footer select { width: auto; max-width: 104px; min-height: 40px; border: 0; background-color: transparent; font-size: 12px !important; }
+  #root[data-shell='next'][data-phone] .app.app17 .market2 .listing2 footer button { min-height: 40px; border: 0; background: none; }
+
+  /* News */
+  #root[data-shell='next'][data-phone] .app.app17 .n17[data-reading] > .n17tabs { gap: 22px; justify-content: flex-start; }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 > .line17:first-child { gap: 8px; height: auto; min-height: 0; padding: 2px 16px 0; border: 0; }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 > .line17:first-child input { flex: 1; padding: 0 16px; }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 > .line17:first-child button { flex: none; height: 40px; min-height: 0; padding: 0 14px; border: 0; border-radius: 20px; background: var(--sh-fill); color: var(--sh-ink); font-size: 13px; }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 > .line17:first-child button[aria-pressed='true'] { background: var(--sh-ink); color: var(--sh-bg); }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 .n17grid { padding: 0; background: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 .n17grid section > header { height: 34px; min-height: 0; margin: 0; padding: 0 6px 0 16px; border: 0; background: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 .n17grid section > header select { min-height: 32px; height: 32px; }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 .n17grid section > header button { min-height: 32px; height: 32px; }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 .n17grid section > div article[data-story] { margin: 0; padding: 14px 16px 4px; border: 0; border-radius: 0; background: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 .n17grid section > div article[data-story] + article[data-story] { border-top: 1px solid var(--sh-line); }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 .n17grid article h3 { margin: 5px 0 4px; font-size: 16px; font-weight: 580; line-height: 23px; }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 .n17grid article p { margin: 4px 0 2px; font-size: 14px; line-height: 22px; color: color-mix(in srgb, var(--sh-ink) 78%, var(--sh-bg)); }
+  #root[data-shell='next'][data-phone] .app.app17 .n17 .n17grid article .line17 { margin: 0; padding: 0; }
+
+  /* Records, reports and alerts. The bar above already says which page this is. */
+  #root[data-shell='next'][data-phone] .app.app17 .management-page { padding: 4px 16px 28px; font-size: 14px; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .page-heading { display: block; min-height: 0; margin: 0 0 14px; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .page-heading > :is(h1, div:has(> h1):not(.heading-actions, .deep-actions)) { display: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .page-heading > :is(.heading-actions, .deep-actions) { display: flex; flex-wrap: nowrap; gap: 8px; width: auto; max-width: none; margin: 0 -16px; padding: 0 16px; overflow: auto hidden; scrollbar-width: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .page-heading > :is(.heading-actions, .deep-actions)::-webkit-scrollbar { display: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .button { width: auto; height: 38px; min-height: 0; padding: 0 15px; gap: 6px; border: 0; border-radius: 19px; background: var(--sh-pick); color: var(--sh-ink); font-size: 13px; font-weight: 520; line-height: 18px; white-space: nowrap; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .page-heading .button { flex: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .button.primary { background: var(--sh-ink); color: var(--sh-bg); }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .page-heading .button.primary { order: -1; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .button:disabled { opacity: .45; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page :is(.deep-tabs, .filter-tabs) { width: auto; margin: 0 -16px 8px; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .stats-grid { gap: 16px 12px; margin: 0 0 16px; padding: 16px; border: 0; border-radius: 20px; background: var(--sh-card); }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .stats-grid .stat { padding: 0; border: 0; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page :is(.info-strip, .deep-flow, .deep-callout, .memory-status, .error-banner) { box-sizing: border-box; margin: 0 0 14px; padding: 12px 16px; border: 0; border-radius: 16px; background: var(--sh-card); font-size: 12px; line-height: 19px; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .section-toolbar:not(.filter-tabs) { flex-wrap: nowrap; align-items: stretch; width: auto; max-width: none; margin: 0 0 14px; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .section-toolbar > .filter-tabs { align-self: stretch; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .section-toolbar > .search-field { width: 100%; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .search-field { position: relative; display: flex; align-items: center; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 20px; background: var(--sh-fill); }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .search-field > svg { position: absolute; left: 15px; top: 50%; margin: -7px 0 0; color: var(--sh-dim); pointer-events: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .search-field > input { flex: 1; width: 100%; min-width: 0; margin: 0; padding: 0 14px 0 38px; background: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page summary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; color: var(--sh-dim); font-size: 13px; list-style: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page summary::-webkit-details-marker { display: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page summary::after { content: ''; width: 5px; height: 5px; margin-top: -3px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page details[open] > summary::after { margin-top: 3px; transform: rotate(-135deg); }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .empty { min-height: 220px; border: 0; background: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .empty h3 { font-size: 15px; font-weight: 560; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page .empty p { font-size: 13px; }
+
+  #root[data-shell='next'][data-phone] .app.app17 .management-page :is(.table-wrap, .deep-card, .deep-job, .deep-message, .deep-detail, .deep-list, .plan-card, .terminal-inbox > nav, .terminal-positions > aside, .terminal-inbox > .terminal-empty, .developer-overview > *) { border: 0; border-radius: 20px; background: var(--sh-card); }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page :is(.deep-job, .deep-message) { padding: 16px; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page textarea { border: 1px solid transparent; border-radius: 14px; background: var(--sh-fill); font-size: 14px !important; }
+  #root[data-shell='next'][data-phone] .app.app17 .management-page :is(.terminal-positions tbody tr.chosen, .terminal-inbox nav button[aria-current='true']) { background: var(--sh-fill); box-shadow: none; }
+
+  /* Forms and settings that open over a page. */
+  #root[data-shell='next'][data-phone] .app.app17 .modal-backdrop { padding: 0; align-items: end; background: #080a0e76; }
+  #root[data-shell='next'][data-phone] .app.app17 .modal-backdrop > .modal { width: 100%; max-width: none; max-height: calc(100dvh - 24px - env(safe-area-inset-top)); margin: 0; border: 0; border-radius: 22px 22px 0 0; background: var(--sh-card); }
+  #root[data-shell='next'][data-phone] .app.app17 .modal-backdrop > .modal > header { min-height: 56px; padding: 6px 8px 6px 20px; border: 0; background: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .modal-backdrop > .modal > header h2 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  #root[data-shell='next'][data-phone] .app.app17 .modal :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], .otp *), select, textarea) { border: 1px solid transparent; border-radius: 14px; background-color: var(--sh-pick); box-shadow: none; color: var(--sh-ink); font-size: 15px !important; }
+  #root[data-shell='next'][data-phone] .app.app17 .modal :is(input:not(.otp *), select, textarea):focus { border-color: var(--sh-dim); outline: 0; box-shadow: none; }
+  #root[data-shell='next'][data-phone] .app.app17 .modal .settings-hub button.settings-back, #root[data-shell='next'][data-phone] .app.app17 .modal .settings-hub header button { color: var(--sh-dim); }
+
+  #root[data-shell='next'][data-phone] .app.app17 .d17-chat.rd-drawer > aside { background: var(--sh-card); border: 0; border-radius: 0 22px 22px 0; }
+
+  #root[data-shell='next'][data-phone] .app.app17 .market2 > nav { background: var(--sh-card); }
+  /* Details open as a bottom sheet, with the payment action under the thumb. */
+  #root[data-shell='next'] .app.app17 .market2[data-step='detail'] .endpoint-detail { inset: auto 0 0; width: auto; max-height: calc(100% - 12px); margin: 0; border: 0; border-top: 1px solid var(--sh-line); border-radius: var(--sh-round) var(--sh-round) 0 0; background: var(--sh-card); box-shadow: 0 -20px 60px #0006; animation: sh-rise .22s var(--sh-ease); }
+  #root[data-shell='next'] .app.app17 .market2[data-step='detail'] .endpoint-detail > header { min-height: 56px; padding-inline: 20px 10px; border: 0; }
+  #root[data-shell='next'] .app.app17 .market2[data-step='detail'] .endpoint-detail .inside2 { padding-inline: 20px; }
+  #root[data-shell='next'] .app.app17 .market2[data-step='detail'] .endpoint-detail > .endpoint-actions { padding-inline: 20px; border-color: var(--sh-line); }
+  #root[data-shell='next'] .app.app17 .market2[data-step='detail'] > .listing2,
+  #root[data-shell='next']:has(.d17-pane:not([hidden]) .market2[data-step='detail']) :is(.marketNav171, .sh-head) { opacity: .34; }
+  #root[data-shell='next'] .app.app17 .d17-ai.full .rd-head { height: 56px; padding: 0 10px 0 52px; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-ai.full .rd-toggle { top: 6px; left: 4px; }
+  #root[data-shell='next'][data-phone] .app.app17 .d17-ai .composer button { border-color: transparent; }
+  #root[data-shell='next'][data-tab='ai'] .app.app17 { padding-top: env(safe-area-inset-top); }
+  #root[data-shell='next'][data-phone] .local-welcome { position: fixed; z-index: 75; inset: auto 12px calc(64px + env(safe-area-inset-bottom)); width: auto; max-width: none; margin: 0; }
+  #root[data-shell='next'] .co-consent:has(~ .sh-tabs) { z-index: 75; bottom: calc(64px + env(safe-area-inset-bottom)); border-radius: 18px; }
+}
+@media (min-width: 769px) { .sh-head, .sh-tabs, .sh-page { display: none; } }
+@keyframes sh-fade { from { opacity: 0; } }
+@keyframes sh-rise { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sh-page, #root[data-shell='next'] .d17-top .d17-link > details[open]::before, #root[data-shell='next'] .app.app17 .d17-top .d17-link > details[open] > .d17-pop { animation: none; } }

@@ -83,6 +83,7 @@ import { Layout, type LayoutPane } from './layout.ts';
 import { LayoutActions } from './layouts/actions.ts';
 import { PANE_SHOW_KEY } from './layouts/dock-model.ts';
 import { Dock, axisOf, fillsArea } from './dock.ts';
+import { CoinkPhone } from './coink-phone.ts';
 import { RangeTool } from './range/tool.ts';
 import { OiRangeSummary } from './range/oi-lines.ts';
 import { DeltaRangeSummary } from './range/delta-lines.ts';
@@ -662,7 +663,8 @@ async function main(): Promise<void> {
     palette: () => paletteOf(store.state.theme), mark: () => store.state.mark.price, restingAt: price => heat.restingAt(price), replaying, redraw: () => heat.invalidate(),
   });
   heat.root.append(drawBar.rail, drawBar.editor, drawBar.say, drawBar.phoneButton);
-  heat.onDrawFrame = f => drawBar.place(f);
+  heat.onDrawFrame = f => { drawBar.place(f); phone.place(f.legendBottom); };
+  heat.liqNote = note => phone.note(note);
   toolbar.setDrawButton(drawBar.button);
   toolbar.onPreviewChartType = id => { heat.previewChartType = id; heat.invalidate(); };
   toolbar.onPreviewHeatScale = scale => heat.previewScale(scale);
@@ -680,7 +682,9 @@ async function main(): Promise<void> {
   // (`phoneDrawnViews`: the candles start at its columns' snapshots too); the map beside it asks the same.
   const showLiq = (): void => { const on = liqShown(); setWarmViews(on ? WARM_VIEWS : []); setPhoneDrawn(on ? s => phoneDrawnViews(s, plusOn()) : null); liq.setShown(on); };
   // The Flow tab fills the area as the Tape does, and the Book held upright: the map is covered under them (what the Flow draws ends now, whatever the map's window is).
-  const mapCovered = (): boolean => isPhone() && fillsArea(dock.tab, axisOf(layoutMode()));
+  // Coink's phone layout keeps the map in view above a sheet that is not fully open (coink-phone.ts).
+  const phone = new CoinkPhone({ main, toolbar: toolbar.root, map: heat.root, dock, store, hub, ladder, settle: () => coverPanes() });
+  const mapCovered = (): boolean => isPhone() && fillsArea(dock.tab, axisOf(layoutMode())) && !phone.split;
   // The glass around the chart (glass/ui-glass.ts): lit by the large orders where the map shows them.
   const glass = new UiGlass((price, t) => heat.liveSpot(price, t), () => hub.tape);
   cvd.onLargeFlow = (x, y, usd) => glass.pulse(x, y, usd, scaledUsd(100_000), usd > 0 ? 0 : 1);
@@ -705,7 +709,7 @@ async function main(): Promise<void> {
   cvd.phoneView = () => isPhone() ? (dock.tab === 'candle' ? 'trades' : store.state.phoneFlow) : null;
   // The stylesheet shows the Tape tab's list or chart by `main[data-tape]`; the top bar's switch shows on that tab alone.
   const syncTapeTab = (): void => { main.dataset.tape = store.state.phoneTape; toolbar.setTapeView(isPhone() && dock.tab === 'candle' ? store.state.phoneTape : null); };
-  dock.onChange = () => { candle.setShown(candleShown()); showLiq(); coverPanes(); cvd.viewChanged(); hub.setTape(tapeWanted()); syncTapeTab(); };
+  dock.onChange = tab => { phone.follow(tab); candle.setShown(candleShown()); showLiq(); coverPanes(); cvd.viewChanged(); hub.setTape(tapeWanted()); syncTapeTab(); };
   syncTapeTab();
   hub.setTape(tapeWanted());
   hub.onTape = () => { heat.tapeArrived(); candle.tapeArrived(); glass.tapeArrived(); ladder.tapeArrived(); cvd.trades.tapeArrived(); };
@@ -1093,7 +1097,7 @@ async function main(): Promise<void> {
   heat.fit(); lower();
   // A tab saved from the last visit is already showing: what it covers draws nothing from the start, not from the first tap (the dock only tells of a change).
   // The flow column's lists too: a phone that opens on another tab must not keep one shown behind it until the first tab change.
-  candle.setShown(candleShown()); showLiq(); coverPanes(); cvd.viewChanged();
+  candle.setShown(candleShown()); showLiq(); coverPanes(); cvd.viewChanged(); phone.start();
   // A reload that fails is said (the series on screen stays); the next minute asks again.
   window.setInterval(() => { hub.loadSeries(true).catch((error: unknown) => console.warn('The candles could not be read again:', error)); }, 60_000);
   // Each new open-interest reading is pushed as it lands (Hub.#oiPush); this load is the reconciliation: history, the markets added

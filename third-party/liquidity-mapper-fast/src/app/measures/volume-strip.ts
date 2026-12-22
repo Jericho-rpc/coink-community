@@ -308,6 +308,7 @@ export function paintVolumeStrip(ctx: CanvasRenderingContext2D, bars: readonly S
   let taken = 2;
   const names = stripNamesTop(ph, H), clear = d.clear, printed: { x0: number; x1: number; y0: number; y1: number }[] = [];
   const name = (text: string, x: number, color: string): void => {
+    if (!text) return;
     const w = ctx.measureText(text).width + 8, at = Math.max(taken, x);
     if (at + w > d.pw - 2) return;
     if (clear && at < clear.x1 && at + w > clear.x0 && names < clear.y1 && names + 14 > clear.y0) return;

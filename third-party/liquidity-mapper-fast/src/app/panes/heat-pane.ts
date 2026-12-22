@@ -604,6 +604,8 @@ export class HeatPane {
   }
   /** Each frame, where the drawing tools' controls go: the plot's left edge in the pane, its projection and the legend's foot (set by the page). */
   onDrawFrame: ((f: { left: number; pr: Projection; legendBottom: number }) => void) | null = null;
+  /** Coink's phone layout writes the levels' note among its own lines (coink-phone.ts): true when it took it, so it is not drawn here too. */
+  liqNote: ((note: string) => boolean) | null = null;
   /**
    * A row of the Chart type menu pointed at, drawn without being kept: a type (the price drawn that way, even while it is hidden) or Hidden
    * (the map without the price); null: as kept, `state.chartType` and `state.show.candles`. What is drawn follows it, and so does the drawn
@@ -1381,7 +1383,8 @@ export class HeatPane {
     // With little depth to draw, frame what there is so the heatmap is visible rather than a sliver. The website's long history counts: a first
     // visit was framed on the minutes since it opened, one candle of an hourly chart (Karl, 2026-12-07).
     const since = this.hub.framedSince();
-    if (since > 0 && now - since < span * 0.7) span = Math.max(75 * 60_000, (now - since) * 1.35);
+    // Coink's phone page opens on the candles: a recording that has just begun must not narrow them to its few minutes there.
+    if (since > 0 && now - since < span * 0.7 && !document.documentElement.hasAttribute('data-ckp')) span = Math.max(75 * 60_000, (now - since) * 1.35);
     this.#liveMargin = span * this.#liveShare();
     this.view.set({ t0: now + this.#liveMargin - span, t1: now + this.#liveMargin, p0: prices.p0, p1: prices.p1 });
     this.#priceHeld = false; this.#panDx = 0; this.#panDy = 0; this.#settlePending = false; this.#followPaused = false; this.store.set({ followLive: true });
@@ -2712,20 +2715,22 @@ export class HeatPane {
     const scriptsH = scriptRows ? scriptRows * lineH + 2 : 0, depthTop = 6 + textH + positionsH + scriptsH, since = this.hub.depthSince();
     const depth = depthStartShown(since, this.view.t0, this.view.t1) ? this.#depthRow(wide, since, room, dy) : null;
     const depthLines = depth?.lines ?? [], depthW = depth?.width ?? 0;
+    // Coink's phone header already names the market and the candles: the figures take the title's line, with the volume after them where it fits.
+    const lift = document.documentElement.hasAttribute('data-ckp') && detail && !detail2 && detailW + tailW <= room ? 16 : 0;
     ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
     const shownTitle = fitText(wide, phone ? `${name}  ${state.timeframe}` : title, room - tailW), titleW = wide(shownTitle);
     // The room the legend wants beside the corner tools, in steps (a candle's figures a pixel wider must not judge the tools again).
     this.#legendNeed = Math.min(LEGEND_NEED_PX, Math.ceil(Math.max(detailNatural, wide(phone ? `${name}  ${state.timeframe}` : title) + tailW) / 16) * 16);
-    const plateW = Math.max(titleW + tailW, detailW, noteW, scriptsW, depthW, positions ? positions.width : 0) + 14, plateH = textH + positionsH + scriptsH + 14 * depthLines.length;
-    this.#legendBox = { right: 6 + plateW, bottom: 6 + dy + plateH };
+    const plateW = Math.max(lift ? 0 : titleW + tailW, lift ? detailW + tailW : detailW, noteW, scriptsW, depthW, positions ? positions.width : 0) + 14, plateH = textH + positionsH + scriptsH + 14 * depthLines.length;
+    this.#legendBox = { right: 6 + plateW, bottom: 6 + dy - lift + plateH };
     // Shifted by a translation alone, undone after: a save and restore here would also take back the font, alignment and colours this leaves set,
     // which what is drawn after the legend inherits (Sol: the crosshair's labels took the title's 600 12px).
-    if (dy) ctx.translate(0, dy);
-    ctx.globalAlpha = 0.82; ctx.fillStyle = p.panel; ctx.beginPath(); ctx.roundRect(6, 6, plateW, plateH, Math.min(6, this.#radius * 2)); ctx.fill(); ctx.globalAlpha = 1;
+    if (dy - lift) ctx.translate(0, dy - lift);
+    ctx.globalAlpha = 0.82; ctx.fillStyle = p.panel; ctx.beginPath(); ctx.roundRect(6, 6 + lift, plateW, plateH - lift, Math.min(6, this.#radius * 2)); ctx.fill(); ctx.globalAlpha = 1;
     ctx.textAlign = 'left'; ctx.fillStyle = p.text; ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
-    ctx.fillText(shownTitle, 12, 16);
+    if (!lift) ctx.fillText(shownTitle, 12, 16);
     ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-    if (tail) { ctx.fillStyle = p.muted; ctx.fillText(tail, 12 + titleW + 10, 16); }
+    if (tail) { ctx.fillStyle = p.muted; ctx.fillText(tail, 12 + (lift ? detailW : titleW) + 10, lift ? 32 : 16); }
     if (detail) { ctx.fillStyle = candleTone(state.candleColors, up ? 'up' : 'down', p); ctx.fillText(detail, 12, 32); if (detail2) ctx.fillText(detail2, 12, 46); }
     // The note stands under the prices, or under the title where there are none (it stood below the plate then, over what follows).
     if (note) { ctx.fillStyle = p.muted; ctx.fillText(note, 12, detail ? (detail2 ? 60 : 46) : 32); }
@@ -2748,10 +2753,10 @@ export class HeatPane {
       ctx.strokeStyle = p.muted; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(16.5, mid - 7); ctx.lineTo(16.5, mid + 7); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = pen;
       ctx.fillStyle = p.muted; depthLines.forEach((line, n) => ctx.fillText(line, 24, mid + 14 * n));
     }
-    if (dy) ctx.translate(0, -dy);
+    if (dy - lift) ctx.translate(0, lift - dy);
     // The buttons are page elements over this canvas, placed in the pane's own pixels (the plot starts after the columns left of it).
     const canvas = ctx.canvas as HTMLCanvasElement;
-    this.onScriptLegend(places.map(q => ({ id: q.id, x: canvas.offsetLeft + this.#left + q.x, y: canvas.offsetTop + dy + q.y })));
+    this.onScriptLegend(places.map(q => ({ id: q.id, x: canvas.offsetLeft + this.#left + q.x, y: canvas.offsetTop + dy - lift + q.y })));
   }
 
   /**
@@ -3189,7 +3194,7 @@ export class HeatPane {
     src.ensure(currentCoin(), () => this.invalidate(), ask.view, ask.right, ask.also, ask.warm);
     // They are on unless switched off, so where they cannot be (no address, another coin, a replay) the map says nothing: the button's panel
     // says why.
-    if (src.state === 'off' || src.state === 'other-coin' || replaying()) { this.#placeLiqPhone(null); return; }
+    if (src.state === 'off' || src.state === 'other-coin' || replaying()) { this.#placeLiqPhone(null); this.liqNote?.(''); return; }
     src.observe(this.#dollarPrice(state));
     // Under a split of liquidations beside stops the stripe draws both (a lane each), so the note says both, and when their orders stood.
     // A split of traders draws a lane a group where the stripe has room for them (`laneViews`; a compact map one), from the groups chosen for
@@ -3210,6 +3215,7 @@ export class HeatPane {
     const foot = state.show.volume && this.candlesDrawn(state).length ? stripNamesTop(ph, volumeBand(ph)) : ph;
     const { lines, top } = layNote(measure, note, Math.max(40, pw - 24), { ph, under, foot });
     ctx.restore();
+    const taken = this.liqNote?.(note) ?? false;
     this.#liqNoteBox = { x0: 8, x1: 8 + Math.max(0, ...lines.map(measure)), top, bottom: top + 13 * lines.length };
     if (stands) {
       // What was painted is all that answers the pointer and all that is captioned (liq-stripe.ts `paintStripe`).
@@ -3226,7 +3232,7 @@ export class HeatPane {
     ctx.save();
     ctx.font = '10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
     ctx.fillStyle = p.muted; ctx.globalAlpha = 0.9;
-    lines.forEach((line, n) => ctx.fillText(line, 8, top + n * 13));
+    if (!taken) lines.forEach((line, n) => ctx.fillText(line, 8, top + n * 13));
     ctx.restore();
   }
 
@@ -3467,7 +3473,8 @@ export class HeatPane {
     // The candles' part named ≈ while any of its bars is an estimate (its volume at its typical price), plainly where all are as reported.
     const estimated = bars.some(b => b.source === 'candle' && !b.exact);
     this.#stripNames = paintVolumeStrip(ctx, bars, { pw, ph, height, palette: this.#tradedPalette(state), bars: state.traded.bars, emphasis: state.traded.emphasis, highlights,
-      recorded: `${t('Volume')} · ${tfName}`, candles: estimated ? t('≈ {market} {tf} candles', { market, tf: tfName }) : t('{market} {tf} candles', { market, tf: tfName }), hovered,
+      recorded: `${t('Volume')} · ${tfName}`, // Coink's phone header and period row already say this, and the caption would lie over the low's price there.
+      candles: estimated ? t('≈ {market} {tf} candles', { market, tf: tfName }) : document.documentElement.hasAttribute('data-ckp') ? '' : t('{market} {tf} candles', { market, tf: tfName }), hovered,
       // The note under the legend, where a short map's one line reaches the names (`layNote`): a name under it is left out.
       clear: state.liqLevels.on && this.#liqNoteBox ? { x0: this.#liqNoteBox.x0 - 4, x1: this.#liqNoteBox.x1 + 4, y0: this.#liqNoteBox.top, y1: this.#liqNoteBox.bottom } : null });
     this.#strip = { bars, rows, ids, tf, top, market, tfName, reports: binance, total };

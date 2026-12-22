@@ -10,6 +10,8 @@ import '../../../src/readability.css';
 import './surface.css';
 import './terminal.css';
 import './desk.css';
+import '../shell/shell.css';
+import { MobileShell } from '../shell/MobileShell';
 const App = loadFeature(() => import('@coink/terminal/App'), '研究空间', { recoverRootAssets:true, fallback:<Boot/> });
 const PublicNews = loadFeature(() => import('@coink/news/MarketNews'), '市场资讯',{fallback:<Placeholder/>});
 const query = new URLSearchParams(location.search);
@@ -17,7 +19,7 @@ const publicNews = query.get('view') === 'news' && (query.has('event') || query.
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AppErrorBoundary>
-      <EditionBoundary>{publicNews ? <PublicNews/> : <App/>}</EditionBoundary>
+      <EditionBoundary>{publicNews ? <PublicNews/> : <><App/><MobileShell/></>}</EditionBoundary>
     </AppErrorBoundary>
   </React.StrictMode>,
 );
