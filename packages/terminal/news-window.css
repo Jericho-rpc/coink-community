@@ -1,0 +1,29 @@
+/* The compact window is a single draggable line; the history/list remains mounted. */
+#root .app.app17 .d17-pane.d17-news.minimized {
+  max-width: min(460px, calc(100vw - 16px));
+  height: 44px !important;
+}
+#root .app.app17 .d17-pane.d17-news.minimized > header {
+  height: 100%;
+  gap: 6px;
+  padding: 0 7px 0 12px;
+  border-bottom: 0;
+  min-width: 0;
+}
+#root .app.app17 .d17-pane.d17-news.minimized > header strong {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+}
+#root .app.app17 .d17-news-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-body, var(--ink));
+  font-size: 13px;
+}
+#root .app.app17 .d17-pane.d17-news.minimized > header button {
+  flex: none;
+}

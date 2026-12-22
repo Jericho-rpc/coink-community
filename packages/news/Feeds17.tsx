@@ -11,7 +11,7 @@ import { loadLibrary, matches, persistMarks, reconcileBookmarks, savedKey, saved
 import {useHistory} from './useHistory';
 import XMonitor from './XMonitor';
 const feeds: WireFeed[] = ['latest', 'important', 'equation'];
-type Controls = { toast: (message:string, kind:'success') => void; active: boolean; analyze: (s: string) => void; locate: (t: number, pair?:string) => void };
+type Controls = { minimized?: boolean; onLatest?: (summary: string) => void; toast: (message:string, kind:'success') => void; active: boolean; analyze: (s: string) => void; locate: (t: number, pair?:string) => void };
 export default function Feeds17(props: Controls) {
   const t = useText(),
     [query, search] = useState(''),
@@ -117,7 +117,7 @@ export default function Feeds17(props: Controls) {
           <Column
             key={id}
             {...props}
-            active={props.active && !story}
+            active={props.active && (props.minimized ? id === 'latest' : !story)}
             readStory={(key, button) => {
               trigger.current = button;
               openStory(key);
@@ -129,7 +129,7 @@ export default function Feeds17(props: Controls) {
           />
         ))}
         <XMonitor
-          active={props.active && !story}
+          active={props.active && !props.minimized && !story}
           visible={tab === feeds.length}
           label={names[feeds.length]}
           analyze={props.analyze}
@@ -138,7 +138,7 @@ export default function Feeds17(props: Controls) {
           only={only}
         />
       </div>
-      {story && props.active && (
+      {story && props.active && !props.minimized && (
         <div className="reader3" ref={reader}>
           <EventView
             key={story}
@@ -158,6 +158,8 @@ export default function Feeds17(props: Controls) {
 }
 function Column({
   active,
+  minimized,
+  onLatest,
   query,
   marks,
   saved,
@@ -206,10 +208,16 @@ function Column({
   }, [active, paused]);
   const term = only ? '' : query.trim();
   const url = '/news?feed=' + id + (id === 'important' ? '&sort='+sort : '');
-  const live = active && !paused && !term && !only;
+  const live = active && !paused && (minimized || (!term && !only));
   const { value:rest, error, busy } = useWire<Story[]>(live ? url+'&history=1' : '', version, 0);
   const {value,state}=useNewsUpdates(id,live,rest,sort,retry);
-  const history = useHistory(term ? url + '&q=' + encodeURIComponent(term) : url, active && !only && !paused, term ? undefined : rest || {});
+  const latest = id === 'latest' ? value?.data[0] ?? current[0] : undefined;
+  useEffect(() => {
+    if (!latest || !onLatest) return;
+    const copy = storyText(latest, en);
+    onLatest((copy.title || copy.body).replace(/\s+/g, ' ').trim());
+  }, [latest, en, onLatest]);
+  const history = useHistory(term ? url + '&q=' + encodeURIComponent(term) : url, active && !minimized && !only && !paused, term ? undefined : rest || {});
   const [shown, show] = useState(24);
   useEffect(() => {
     show(24);

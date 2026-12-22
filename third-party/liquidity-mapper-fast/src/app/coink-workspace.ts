@@ -1,3 +1,4 @@
+import './coink-news-marker.css';
 import { historyHint } from './coink-history-status.ts';
 import {DrawingLayer} from './coink-drawings.ts';
 import {switchLanguage} from './i18n-load.ts';
@@ -55,7 +56,18 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
   let obi=false, lines:TerminalLine[]=[], lineKey='', lastSent=0;
   const key=()=>`${store.state.marketId}|${store.state.timeframe}`;
   const reader=studyReader(store,hub);
-  let focus:StudyFocus|undefined,picking=false,originX:number|undefined;
+  let focus:StudyFocus|undefined,newsFocus:StudyFocus|undefined,picking=false,originX:number|undefined;
+  const clearPin=document.createElement('button');
+  clearPin.type='button';clearPin.className='coink-news-pin';clearPin.hidden=true;
+  const syncNewsPin=()=>{
+    const zh=language()==='zh';
+    clearPin.textContent=zh?'清除新闻定位':'Clear news marker';
+    clearPin.title=zh?'清除新闻定位（Esc）':'Clear news marker (Esc)';
+    clearPin.hidden=!newsFocus;
+  };
+  const clearNewsFocus=()=>{if(!newsFocus)return;newsFocus=undefined;syncNewsPin();heat.invalidate();};
+  clearPin.onclick=clearNewsFocus;
+  heat.root.append(clearPin);
   const emitStudy=(action:string,data:object)=>parent.postMessage({channel:TERMINAL_CHANNEL,action,key:key(),...data},location.origin);
   const pick=(e:PointerEvent)=>{
     if(!picking||store.state.replay)return;
@@ -74,7 +86,9 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
   };
   heat.root.addEventListener('pointerdown',pick,true);heat.root.addEventListener('pointerup',pick,true);
   window.addEventListener('keydown',e=>{
-    if(e.key!=='Escape'||(!picking&&!focus)||e.defaultPrevented)return;
+    if(e.key!=='Escape'||e.defaultPrevented)return;
+    if(newsFocus){clearNewsFocus();e.preventDefault();e.stopImmediatePropagation();return;}
+    if(!picking&&!focus)return;
     focus=undefined;picking=false;originX=undefined;heat.invalidate();emitStudy('picked',{clear:true});
   });
   let capture=false, lastBook=0, prints:TerminalTrade[]=[];
@@ -150,6 +164,7 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
     lines=[];lineKey='';picking=false;originX=undefined;
     const s=store.state;
     if(s.replay||focus?.market!==s.marketId||focus.interval!==s.timeframe)focus=undefined;
+    if(newsFocus&&(s.replay||newsFocus.market!==s.marketId||newsFocus.interval!==s.timeframe))clearNewsFocus();
     heat.invalidate();
   };
   const drawings=new DrawingLayer();
@@ -163,7 +178,8 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
     const s=store.state;
     drawings.hits.length=0;drawings.segments.length=0;
     if(drawings.key===key()&&!s.replay&&s.marketId===s.seriesInstrument&&s.timeframe===s.candlesTimeframe&&drawings.marks.length)drawings.draw(ctx,heat.view,w,h);
-    if(focus&&focus.market===s.marketId&&focus.interval===s.timeframe&&s.seriesInstrument===s.marketId&&s.candlesTimeframe===s.timeframe&&!s.replay){
+    const selections=[focus,newsFocus];
+    for(const focus of selections)if(focus&&focus.market===s.marketId&&focus.interval===s.timeframe&&s.seriesInstrument===s.marketId&&s.candlesTimeframe===s.timeframe&&!s.replay){
       const v=heat.view,x=v.xOf(focus.from,w),width=Math.max(4,v.xOf(focus.to,w)-x);
       ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();ctx.fillStyle=ctx.strokeStyle=paletteOf(s.theme).ui;
       if(!focus.overlay?.length){ctx.globalAlpha=.18;ctx.fillRect(x,0,width,h);ctx.globalAlpha=.85;ctx.strokeRect(x,0,width,h);}
@@ -201,7 +217,8 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
   const receive=(e:MessageEvent)=>{
     if (e.source!==parent || e.origin!==location.origin || e.data?.channel!==TERMINAL_CHANNEL) return;
     const {action,theme,enabled}=e.data;
-    if(action==='language'){void switchLanguage(e.data.lang).then(()=>heat.invalidate()).catch(()=>emitStudy('language-error',{}));return;}
+    if(action==='language'){void switchLanguage(e.data.lang).then(()=>{syncNewsPin();heat.invalidate();}).catch(()=>emitStudy('language-error',{}));return;}
+    if(action==='news-focus-clear'){clearNewsFocus();return;}
     if(action==='getLayers'){layers();return;}
     if(action==='history-coverage'){
       const source=hub.source, id=store.state.marketId, scope=key();
@@ -239,17 +256,18 @@ export function connectTerminal(store:Store, heat:HeatPane, ladder:LadderPane, h
         if(!ctl.signal.aborted&&key()===origin&&!store.state.replay)emitStudy('inspected',{requestId:c.id,data});
       }).finally(()=>pendingStudy.delete(c.id));return;
     }
-    if(action==='collect'||action==='pick'||action==='focus'){
+    if(action==='collect'||action==='pick'||action==='focus'||action==='news-focus'){
       if(e.data.key!==key()||store.state.replay)return;
       if(action==='pick'){picking=!!enabled;originX=undefined;if(picking)revealChart();return;}
-      if(action==='focus'){
+      if(action==='focus'||action==='news-focus'){
         const target:StudyFocus|undefined=e.data.focus;
         if(target&&(target.market!==store.state.marketId||target.interval!==store.state.timeframe||!Number.isFinite(target.from)||!Number.isFinite(target.to)||target.to<=target.from||
           target.overlay!==undefined&&(!Array.isArray(target.overlay)||target.overlay.length>6)))return;
-        focus=target;
-        if(focus)revealChart();
-        if(focus&&(focus.from<heat.view.t0||focus.to>heat.view.t1)){
-          const span=Math.max(heat.view.t1-heat.view.t0,(focus.to-focus.from)*2),mid=(focus.to+focus.from)/2;
+        if(action==='news-focus'){newsFocus=target;syncNewsPin();}
+        else focus=target;
+        if(target)revealChart();
+        if(target&&(target.from<heat.view.t0||target.to>heat.view.t1)){
+          const span=Math.max(heat.view.t1-heat.view.t0,(target.to-target.from)*2),mid=(target.to+target.from)/2;
           store.set({followLive:false});heat.view.t0=mid-span/2;heat.view.t1=mid+span/2;
         }
         heat.invalidate();return;

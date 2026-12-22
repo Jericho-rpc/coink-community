@@ -765,6 +765,7 @@ export default function App() {
       setRecordSaving(false);
     }
   };
+  const [newsBrief, setNewsBrief] = useState('');
   const locateStory = (
     time: number,
     source: 'news' | 'ledger' = 'news',
@@ -789,7 +790,7 @@ export default function App() {
       toast(t('时间不在当前已加载的 K 线内', 'Time outside the loaded candles'));
       return;
     }
-    sendMap.current('focus', {
+    sendMap.current(source === 'news' ? 'news-focus' : 'focus', {
       key: frame.id + '|' + frame.interval,
       focus: { from, to: from + step, market: frame.id, interval: frame.interval, price },
     });
@@ -804,6 +805,18 @@ export default function App() {
   // A direct news link can open before the chart has mounted or received candles.
   const newsPair = useRef<string | undefined>(undefined);
   const [newsTime, setNewsTime] = useState<number>();
+  useEffect(() => {
+    if (desk.route !== 'chart' || !activeMap) return;
+    const clearNews = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat ||
+          (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) ||
+          document.querySelector('[aria-modal="true"], details[name=desk17][open]')) return;
+      setNewsTime(undefined);
+      sendMap.current('news-focus-clear', {});
+    };
+    document.addEventListener('keydown', clearNews);
+    return () => document.removeEventListener('keydown', clearNews);
+  }, [desk.route, activeMap]);
   useEffect(() => {
     if (newsTime === undefined) return;
     if (desk.route !== 'chart') {
@@ -1209,8 +1222,10 @@ export default function App() {
           )}
           <div className="d17-stack" hidden={!inMarkets}>
             {desk.seen.includes('news') && (
-              <Surface id="news" label={titles.news} desk={desk}>
-                <Feeds17
+              <Surface id="news" label={titles.news} desk={desk} summary={newsBrief}>
+                {(minimized) => <Feeds17
+                  minimized={minimized}
+                  onLatest={setNewsBrief}
                   toast={toast}
                   active={desk.active('news')}
                   analyze={analyze}
@@ -1220,7 +1235,7 @@ export default function App() {
                     desk.navigate('chart');
                     setNewsTime(time);
                   }}
-                />
+                />}
               </Surface>
             )}
             {!guest && desk.seen.includes('data') && (

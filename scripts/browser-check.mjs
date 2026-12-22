@@ -115,9 +115,62 @@ try{
   const story=page.locator('article[data-story="report-17"]');
   await story.getByText(/^(利多|Bullish)$/).waitFor();
   await story.getByText('Macro').waitFor();
+  const news = page.locator('.d17-news');
+  await news.getByRole('button', {name:/浮窗看盘|Float on chart/}).click();
+  await page.waitForURL('**/chart');
+  const expanded = await news.boundingBox();
+  await news.getByTitle(/最小化为一行摘要|Minimize to one line/).click();
+  await news.locator('.d17-news-summary').filter({hasText:'Saved BTC headline'}).waitFor();
+  assert.equal(await story.isVisible(), false);
+  const compact = await news.boundingBox();
+  assert(compact.height < expanded.height);
+  // Drag the title past the old left edge clamp while leaving the controls on screen.
+  await page.mouse.move(compact.x + 120, compact.y + 18);
+  await page.mouse.down();
+  await page.mouse.move(60, compact.y + 18, {steps:6});
+  await page.mouse.up();
+  assert((await news.boundingBox()).x < 0);
+  await news.getByTitle(/还原浮窗|Restore window/).click();
+  await story.getByText('Macro').waitFor();
+  assert((await news.boundingBox()).x < 0);
+  assert.equal((await news.boundingBox()).height, expanded.height);
+  const restored = await news.boundingBox();
+  await page.mouse.move(restored.x + 150, restored.y + 18);
+  await page.mouse.down();
+  await page.mouse.move(restored.x + 120, restored.y + 18, {steps:6});
+  await page.mouse.up();
+  assert((await news.boundingBox()).x < restored.x - 20);
+  await news.getByTitle(/最大化到独立页面|Maximize to full page/).click();
+  await page.waitForURL('**/news');
+  await page.locator('.d17-news.full').waitFor();
   await story.getByTitle(/^(定位图表|Locate)$/).click();
   await page.locator('iframe[name="coink-map:community"]').waitFor();
   assert.equal(await text(/当前市场的实时 K 线尚未就绪|Live candles unavailable/).count(), 0);
+  // Exchange traffic is blocked for this suite. Drive the actual chart message bridge with its current market key.
+  const marker = page.frameLocator('iframe[name="coink-map:community"]').locator('.coink-news-pin');
+  const pinNews = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const frame = document.querySelector('iframe[name="coink-map:community"]');
+    const channel = 'coink:terminal:v1';
+    const timeout = setTimeout(() => { removeEventListener('message', receive); reject(Error('No chart frame')); }, 8000);
+    function receive(e) {
+      if (e.source !== frame?.contentWindow || e.origin !== location.origin || e.data?.channel !== channel || e.data.action !== 'frame') return;
+      const {id, interval, replay} = e.data.frame;
+      if (!id || !interval || replay) return;
+      removeEventListener('message', receive); clearTimeout(timeout);
+      const to = Date.now();
+      frame.contentWindow.postMessage({channel, action:'news-focus', key:id+'|'+interval, focus:{market:id, interval, from:to-60000, to}}, location.origin);
+      resolve();
+    }
+    addEventListener('message', receive);
+  }));
+  await pinNews();
+  await marker.waitFor({state:'visible'});
+  await marker.click();
+  await marker.waitFor({state:'hidden'});
+  await pinNews();
+  await marker.waitFor({state:'visible'});
+  await page.locator('body').press('Escape');
+  await marker.waitFor({state:'hidden'});
   await go('/news');
   await story.getByTitle(/^(收藏|Save)$/).click();
   await story.locator('[aria-pressed="true"]').waitFor();

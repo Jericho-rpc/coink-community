@@ -1,0 +1,15 @@
+.coink-news-pin:not([hidden]) {
+  position: absolute;
+  z-index: 19;
+  inset: 8px 68px auto auto;
+  padding: 5px 9px;
+  max-width: calc(100% - 84px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  box-shadow: 0 1px 4px #0004;
+}
+.coink-news-pin::before { content: '×'; margin-inline-end: .4em; }
+.coink-news-pin:hover { border-color: var(--text); }
+.coink-news-pin:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
