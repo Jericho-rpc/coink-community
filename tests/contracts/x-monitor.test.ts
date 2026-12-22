@@ -67,6 +67,7 @@ test('first poll resolves the id once, sends a plain request and reports the fir
   assert.equal(w.calls[1].path, '/2/profile/id:111/statuses?count=20&with_replies=true');
   for (const call of w.calls) {
     const headers = new Headers(call.init?.headers), init = call.init as Row;
+    assert.equal(headers.get('user-agent'), 'CoinK (+https://coink.si)');
     assert.equal(headers.get('cache-control'), null);
     assert.equal(headers.get('pragma'), null);
     assert.equal(init.cache, undefined);

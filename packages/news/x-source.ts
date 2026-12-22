@@ -2,6 +2,8 @@ import { xHandle, type XAccount, type XKind, type XMedia, type XPost, type XQuot
 
 // FxEmbed's public instance. Only validated screen names and numeric ids reach the path.
 const upstream = 'https://api.fxtwitter.com';
+// FxEmbed requires callers to identify their application. Worker fetch has no default User-Agent.
+const userAgent = 'CoinK (+https://coink.si)';
 const ttl = 25_000;              // just under the 30s poll and FxEmbed's own 30s timeline cache
 const idTtl = 86_400_000;
 const staleAfter = 1_800_000;    // same bound as WireService.maxSnapshotAge
@@ -168,7 +170,7 @@ export class XService {
     const took = () => Math.max(0, this.clock() - began);
     try {
       // A plain GET: Cache-Control, Pragma or lang would bypass or split the upstream cache.
-      const res = await this.http(this.base + path, { headers: { Accept: 'application/json' }, redirect: 'manual', signal: ctl.signal });
+      const res = await this.http(this.base + path, { headers: { Accept: 'application/json', 'User-Agent': userAgent }, redirect: 'manual', signal: ctl.signal });
       if (res.status === 204) { await res.body?.cancel(); return { kind: 'none', status: 204, body: {}, retry: 0, ms: took() }; }
       const raw = res.headers.get('retry-after') ?? '', retry = /^\d+$/.test(raw) ? Number(raw) * 1000 : 0;
       let body: Row = {};
