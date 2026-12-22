@@ -47,6 +47,16 @@ test('older public flow joins more recent local minutes without double counting 
   assert.deepEqual(fetched.map(url => url.substring(url.lastIndexOf('/') + 1)), ['latest.json', String(hour) + '.bin']);
 });
 
+test('the default fetch retains the browser worker receiver', async context => {
+  context.mock.method(globalThis, 'fetch', function (this: unknown, input: RequestInfo | URL) {
+    assert.equal(this, globalThis);
+    return Promise.resolve(String(input).endsWith('latest.json') ? manifest() : new Response(hourly()));
+  });
+  const source = new PublicFlowArchive('https://public.example/v1/btc');
+  const result = await source.merge([id], { from: hour, to: hour + 60000, instruments: [] });
+  assert.equal(result.instruments[0]?.buy[0], 7);
+});
+
 test('a transient hour failure is retried instead of being stored as empty flow', async () => {
   let attempts = 0;
   const source = new PublicFlowArchive('https://public.example/v1/btc', async input => String(input).endsWith('latest.json') ? manifest() : ++attempts === 1 ? new Response(null, { status: 503 }) : new Response(hourly()));

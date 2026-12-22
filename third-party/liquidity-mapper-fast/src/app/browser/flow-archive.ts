@@ -21,7 +21,7 @@ function totals(row: FlowMinuteRow): Tuple {
 export class PublicFlowArchive {
   #hours = new Map<number, Promise<Map<string, Map<number, Tuple>>>>();
   #manifest?: { at: number; data: HistoryLatest };
-  constructor(private readonly base: string, private readonly http: typeof fetch = fetch) {}
+  constructor(private readonly base: string, private readonly http: typeof fetch = (input, init) => globalThis.fetch(input, init)) {}
 
   async merge(ids: string[], local: FlowMinutesFrame): Promise<FlowMinutesFrame> {
     const now = Date.now(), end = Math.min(local.to, Math.ceil(now / MINUTE) * MINUTE);
