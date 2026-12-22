@@ -72,7 +72,7 @@ const TRADE_STRETCH = 6;
  * `tradesFrom`: its footprint minutes and large trades only from then on (`HEAVY_KINDS`, `tradesCut`), skipped before it unread, and its
  * stretches of trade coverage cut there as `within` cuts them; `Infinity` takes the hour light, its books and cheap records alone.
  */
-export function decodeHour(buffer: ArrayBuffer, tradesFrom = -Infinity): { hour: number; columns: HistoryColumn[]; rows: HistoryRows } | null {
+export function decodeHour(buffer: ArrayBuffer, tradesFrom = -Infinity, flowOnly = false): { hour: number; columns: HistoryColumn[]; rows: HistoryRows } | null {
   const view = new DataView(buffer), size = buffer.byteLength;
   if (size < 16 || view.getUint32(0, false) !== 0x484c4d43 || view.getUint16(4, true) !== 1) return null;
   const hour = Number(view.getBigInt64(8, true)), text = names(new TextDecoder()), columns: HistoryColumn[] = [], rows = noRows();
@@ -84,6 +84,7 @@ export function decodeHour(buffer: ArrayBuffer, tradesFrom = -Infinity): { hour:
     // not a record boundary (a zero-filled tail after a crash), and nothing after it can be trusted.
     if (end > size || length < 31) break;
     const kind = view.getUint8(at + 4);
+    if (flowOnly && kind !== 2) { at = end; continue; }
     if (kind === 1) { const column = record(view, buffer, text, at + 4, end, hour); if (column) columns.push(column); }
     else if (!(tradesFrom > -Infinity && HEAVY_KINDS.has(kind) && !(stampOf(view, at, end) >= tradesFrom))) {
       const prints = rows.prints.length, footprints = rows.footprint.length, stretches = rows.coverage.length;
@@ -652,7 +653,7 @@ export type LatestAnswer = { latest: HistoryLatest; error?: undefined } | { late
  * The service's `latest.json`, given up after `latestMs` or when `signal` aborts; never rejects. The import asks for it first; a page asks
  * for it while its recordings are read back (app/browser/feeds.worker.ts), so the import does not wait a round trip for it after them.
  */
-export async function readLatest(url: string, { latestMs = 2_000, fetcher = (u, init) => fetch(u, init), signal }: { latestMs?: number; fetcher?: Fetch; signal?: AbortSignal } = {}): Promise<LatestAnswer> {
+export async function readLatest(url: string, { latestMs = 5_000, fetcher = (u, init) => fetch(u, init), signal }: { latestMs?: number; fetcher?: Fetch; signal?: AbortSignal } = {}): Promise<LatestAnswer> {
   const first = new AbortController(), timer = setTimeout(() => first.abort(), latestMs), stop = (): void => first.abort();
   signal?.addEventListener('abort', stop);
   try {
@@ -670,7 +671,7 @@ export async function readLatest(url: string, { latestMs = 2_000, fetcher = (u, 
  * Reads the hours the page lacks, newest first (what runs out of time is the oldest), and adds their minutes; resolves with what it did and
  * the service's grid steps, never rejects.
  */
-export async function importHistory({ url, held, add, addRows, since, now, budgetMs = 5_000, latestMs = 2_000, work = Infinity, fetcher = (u, init) => fetch(u, init), latest: asked }: ImportOptions): Promise<{ hours: number; columns: number; rows: number; failed: number; read: number[]; over: number; steps?: Record<string, number>; tiles?: TilesInfo | null; error?: string }> {
+export async function importHistory({ url, held, add, addRows, since, now, budgetMs = 14_000, latestMs = 5_000, work = Infinity, fetcher = (u, init) => fetch(u, init), latest: asked }: ImportOptions): Promise<{ hours: number; columns: number; rows: number; failed: number; read: number[]; over: number; steps?: Record<string, number>; tiles?: TilesInfo | null; error?: string }> {
   const abort = new AbortController(), timer = setTimeout(() => abort.abort(), budgetMs);
   // `over`: the hours whose footprint minutes and large trades were cut or left out, past the device's share (`work`).
   const done = { hours: 0, columns: 0, rows: 0, failed: 0, read: [] as number[], over: 0 };

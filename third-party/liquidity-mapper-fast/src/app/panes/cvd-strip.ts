@@ -326,7 +326,7 @@ export class CvdStrip {
     data.size.rows.forEach((rowData, i) => row(rowData, bands[i] !== undefined && (bands[i]!.hi === null || bands[i]!.hi! > SIZE_FLOOR_USD) ? i : -1, idle));
     if (idle) {
       ctx.font = FONT; ctx.fillStyle = p.muted; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      const text = t('Order sizes are not available from this server.'), room = right - dotsX0;
+      const text = t('Order-size data is temporarily unavailable.'), room = right - dotsX0;
       let shown = text; while (shown.length > 4 && ctx.measureText(shown).width > room) shown = `${shown.slice(0, -2)}…`;
       ctx.fillText(shown, dotsX0, top + (y - top) / 2);
     }

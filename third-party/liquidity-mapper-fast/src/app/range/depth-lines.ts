@@ -1,3 +1,4 @@
+import { coinkSurface } from '../coink-surface.ts';
 import { clock } from '../format.ts';
 import { t, tn } from '../i18n.ts';
 import { bandText } from '../depth-settings.ts';
@@ -287,7 +288,7 @@ export class DepthRangeSummary {
     if (held.ordersAbsent) lines.push(note('dp-absent', ordersAbsent(group)));
     if (!s.rows.length) {
       if (!held.ordersAbsent || (s.closed > 0 && s.none <= 0)) {
-        lines.push(note('dp-empty', s.closed > 0 && s.none <= 0 ? t('Access required for this period.')
+        lines.push(note('dp-empty', s.closed > 0 && s.none <= 0 ? t(coinkSurface() ? 'No data for this period.' : 'Access required for this period.')
           : kind === 'takes' ? t('No take-profit levels snapshot was in force in this selection.')
           : kind === 'stops' ? t('No stop levels snapshot was in force in this selection.') : kind === 'both' ? t('No snapshot with both liquidations and stops was in force in this selection.')
             : t('No liquidation levels snapshot was in force in this selection.')));

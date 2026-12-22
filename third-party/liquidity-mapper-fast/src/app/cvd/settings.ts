@@ -3,9 +3,9 @@ import { DEFAULT_STAT_OPTIONS } from '../stat-options.ts';
 import { readSize, sizeFromBox } from '../sizes.ts';
 
 /** How much time the column shows: the map's own span, or a fixed one ending now. */
-export const CVD_SPANS = ['map', '5m', '15m', '1h', '4h', '24h'] as const;
+export const CVD_SPANS = ['map', '5m', '15m', '1h', '4h', '24h', '48h'] as const;
 export type CvdSpan = typeof CVD_SPANS[number];
-export const CVD_SPAN_MS: Readonly<Record<Exclude<CvdSpan, 'map'>, number>> = { '5m': 300_000, '15m': 900_000, '1h': 3_600_000, '4h': 14_400_000, '24h': 86_400_000 };
+export const CVD_SPAN_MS: Readonly<Record<Exclude<CvdSpan, 'map'>, number>> = { '5m': 300_000, '15m': 900_000, '1h': 3_600_000, '4h': 14_400_000, '24h': 86_400_000, '48h': 172_800_000 };
 
 /** The window the ranking, the share and the label figures are taken over. */
 export const RANK_WINDOWS = ['15m', '1h', '24h'] as const;

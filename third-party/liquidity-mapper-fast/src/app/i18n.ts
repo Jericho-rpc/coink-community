@@ -11,6 +11,8 @@
  */
 
 /** What a pack says for one English text: a string, or a string for each plural form of a count (`one`, `few`, `many`, `other`). */
+import { coinkSurface } from './coink-surface.ts';
+
 export type Entry = string | Readonly<Partial<Record<Intl.LDMLPluralRule, string>>>;
 export type Pack = Readonly<Record<string, Entry>>;
 export type Params = Readonly<Record<string, string | number>>;
@@ -54,7 +56,14 @@ export const language = (): string => current;
 const fill = (text: string, params?: Params): string => params ? text.replace(/\{(\w+)\}/g, (whole, name: string) => name in params ? String(params[name]) : whole) : text;
 
 /** `text` in the current language, with `{name}` replaced from `params`. */
+// CoinK shows the available data, rather than advertising the upstream membership.
+const hostedCopy: Readonly<Record<string, string>> = {
+  'How the levels shown here changed over time, whatever kinds the button at the top of the column shows (liquidations, stops, take profits): opens them in the Depth pane. The last {n} days are free; older history requires data access.': 'Open available liquidation level history in the Depth pane.',
+  'Shown: {what}. Your selection requires data access.': 'Shown: {what}.',
+  '+PnL positions require data access.': 'Position data is unavailable.',
+};
 export function t(text: string, params?: Params): string {
+  if (Object.hasOwn(hostedCopy, text) && coinkSurface()) text = hostedCopy[text]!;
   const entry = pack[text];
   return fill(typeof entry === 'string' ? entry : text, params);
 }

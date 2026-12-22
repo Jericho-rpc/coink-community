@@ -36,6 +36,7 @@ import { DAY_MS, FREE_DAYS, plusTiers } from '../plus/config.ts';
 import { DEPTH_HISTORY_ACCESS } from '../plus/tiers.ts';
 import { plus } from '../plus/pass.ts';
 import { togglePlus } from '../plus/panel.ts';
+import { coinkSurface } from '../coink-surface.ts';
 import type { StatOptions } from '../stat-options.ts';
 import { el, setHidden } from '../dom.ts';
 import { addTune, settingsIcon, type Tune } from '../pane-tune.ts';
@@ -758,7 +759,7 @@ export class DepthPane extends TimePane {
   /** The lock at the near end of the closed stretch, under the header and inside the plot; out of sight when nothing in view is closed. */
   #placeLock(): void {
     const at = this.#lockAt, lock = this.#lock;
-    if (at === null) { if (!lock.hidden) lock.hidden = true; return; }
+    if (at === null || coinkSurface()) { if (!lock.hidden) lock.hidden = true; return; }
     const text = t('Earlier history: restricted');
     if (lock.textContent !== text) {
       lock.textContent = text;
@@ -1069,7 +1070,7 @@ export class DepthPane extends TimePane {
     // Plus: the stretch of the view whose history is closed to this visitor; the lock stands at its near end.
     const closed = liqHeld?.closed ?? null, closedX = closed ? Math.min(pw, v.xOf(closed.to, pw)) : 0;
     if (liq && lastX < 0) {
-      if (closed) { say(t('Access required for this period.')); this.#lockAt = closedX; return; }
+      if (closed) { say(t(coinkSurface() ? 'No data for this period.' : 'Access required for this period.')); this.#lockAt = closedX; return; }
       if (liqHeld?.gaps.length) { say(gapText(liqHeld.gaps[0]!, !!liqHeld.takes)); return; }
       const kind = liqHeld ? curveOf(liqHeld.view) : 'liq';
       // The profitable traders' orders the server does not have yet: said so, never everyone's drawn under their name.

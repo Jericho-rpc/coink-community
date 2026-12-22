@@ -6,6 +6,7 @@
  * here opens Plus by itself.
  */
 import { el } from '../dom.ts';
+import { coinkSurface } from '../coink-surface.ts';
 import { t, language } from '../i18n.ts';
 import { helpButton, openHelpAt } from '../help.ts';
 import { groupName } from '../liq-view.ts';
@@ -75,6 +76,8 @@ export function createPositionsToggle(positions: Positions, status: () => string
     const lamp = on && positions.shown ? 'on' : 'off';
     if (main.dataset.state !== lamp) main.dataset.state = lamp;
     main.setAttribute('aria-pressed', String(lamp === 'on'));
+    root.hidden = coinkSurface() && (locked || state === 'hidden');
+    if (root.hidden) panel?.close();
     lock.hidden = !locked; fresh.hidden = locked;
     panel?.render(build);
   };

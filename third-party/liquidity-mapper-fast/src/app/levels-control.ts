@@ -20,6 +20,7 @@ import { makeDraggable } from './drag.ts';
 import { t, tn } from './i18n.ts';
 import { setTip } from './tip.ts';
 import { togglePlus } from './plus/panel.ts';
+import { coinkSurface } from './coink-surface.ts';
 import { plus } from './plus/pass.ts';
 import { LIQ_GROUPS, LIQ_PARTS, splitFor, traderSplit, type LiqGroup, type LiqLevelSettings, type LiqPart, type LiqScale, type LiqSplit } from './liq-url.ts';
 import { FREE_VIEW, compareLocked, groupName, heldBack, kindName, laneGroupsOf, leftGroup, levelsSummary, lockedChoice, lockedNote, narrowView, pairApart, pairColumns, plusOn, sharedScale, shownGroups, sideBySide, splitPair, withGroups, type LiqChoice } from './liq-view.ts';
@@ -530,6 +531,7 @@ export function createLevelsControl(source: Store | LevelsModel, o: LevelsOption
       const locked = !member && !!lock, last = !locked && s[part] && on === 1;
       sw.hidden = locked; if (lock) lock.hidden = !locked;
       b.classList.toggle('locked', locked);
+      b.hidden = coinkSurface() && locked;
       if (locked) { b.setAttribute('role', 'button'); b.removeAttribute('aria-checked'); b.setAttribute('aria-label', t('{name}, data access required', { name: label })); }
       else { b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(s[part])); b.removeAttribute('aria-label'); }
       if (last) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
@@ -548,6 +550,7 @@ export function createLevelsControl(source: Store | LevelsModel, o: LevelsOption
     for (const [side, b] of sides) {
       const chosen = side === apart, locked = !member && side, lock = b.querySelector<HTMLElement>('.lv-lock');
       if (lock) lock.hidden = !locked;
+      b.hidden = coinkSurface() && locked;
       b.classList.toggle('locked', locked); b.classList.toggle('sel', chosen);
       if (member) { b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(chosen)); b.removeAttribute('aria-pressed'); b.tabIndex = chosen ? 0 : -1; }
       else { b.removeAttribute('role'); b.removeAttribute('aria-checked'); b.setAttribute('aria-pressed', String(chosen)); b.tabIndex = 0; }
@@ -585,6 +588,7 @@ export function createLevelsControl(source: Store | LevelsModel, o: LevelsOption
     for (const [group, r] of radios) {
       const locked = !member && group !== 'all', lock = r.querySelector<HTMLElement>('.lv-lock');
       if (lock) lock.hidden = !locked;
+      r.hidden = coinkSurface() && locked;
       r.classList.toggle('locked', locked);
       const chosen = !byTraders && s.group === group;
       r.classList.toggle('sel', chosen);
@@ -592,7 +596,7 @@ export function createLevelsControl(source: Store | LevelsModel, o: LevelsOption
       else { r.removeAttribute('role'); r.removeAttribute('aria-checked'); r.setAttribute('aria-pressed', String(chosen)); r.tabIndex = 0; }
       if (locked) r.setAttribute('aria-label', t('{name}, data access required', { name: groupName(group) })); else r.removeAttribute('aria-label');
     }
-    compare.hidden = member && !shutNow;
+    compare.hidden = coinkSurface() || (member && !shutNow);
     const pair = drawnSplit !== 'none' ? splitPair(saved, true) : null;
     // Scale, while columns are drawn: the one saved, or as it falls by default (`sharedScale`); each group's own under side by side of several.
     // Not for groups the comparison lock keeps from being drawn (the first Depth pane's control names the split as chosen: Sol, P2-9).
@@ -612,8 +616,8 @@ export function createLevelsControl(source: Store | LevelsModel, o: LevelsOption
     const drawn = pair && one === null ? [pairSummary(pair), ...(sharedScale(pair) ? [oneScaleWords(pairColumns(pair).length, inCoins())] : [])].join(' · ') : null;
     const text = pair ? (drawn ?? levelsSummary(narrowView(pair))) : levelsSummary(member ? s : FREE_VIEW);
     if (sum.textContent !== text) sum.textContent = text;
-    kept.hidden = !heldBack(saved, member);
-    const note = o.hideSplit ? '' : one || keptSplitNote(saved, member) || (lockedNote(chosenNow, shutNow) ?? '');
+    kept.hidden = coinkSurface() || !heldBack(saved, member);
+    const note = o.hideSplit ? '' : one || keptSplitNote(saved, member) || (coinkSurface() ? '' : lockedNote(chosenNow, shutNow) ?? '');
     if (splitKept.textContent !== note) splitKept.textContent = note;
     splitKept.hidden = !note;
     action = o.depthFrom !== undefined ? levelsOffers.depth(o.depthFrom) : null;

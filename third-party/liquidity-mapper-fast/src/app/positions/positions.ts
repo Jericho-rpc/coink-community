@@ -4,6 +4,7 @@
  */
 import { price as priceText } from '../format.ts';
 import { t } from '../i18n.ts';
+import { coinkSurface } from '../coink-surface.ts';
 import { paletteOf, type Palette } from '../theme.ts';
 import type { Bounds } from '../view.ts';
 import type { Box } from '../placement.ts';
@@ -80,7 +81,9 @@ export class Positions {
 
   get switchState(): PositionsSwitch { return positionsSwitch({ tiers: this.env.tiers(), service: this.env.service(), phone: this.env.phone(), ent: this.env.ent(), on: this.prefs.value.on }); }
   /** Whether the pane stands under the map (`positionsStand`): switched on, on BTC, wherever the button is offered (a locked one says why it draws nothing). */
-  get shown(): boolean { return positionsStand({ state: this.switchState, on: this.prefs.value.on, absent: this.absent }); }
+  get shown(): boolean {
+    return !(coinkSurface() && this.switchState === 'locked') && positionsStand({ state: this.switchState, on: this.prefs.value.on, absent: this.absent });
+  }
   /** Whether a member could have them here or on BTC: what the coin picker says is BTC's alone. */
   get offered(): boolean { const state = this.switchState; return state === 'on' || state === 'off'; }
   /** Why nothing is drawn although shown, or null. */

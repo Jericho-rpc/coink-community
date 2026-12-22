@@ -10,6 +10,7 @@ import { openRecordings, type Recordings, type StoredColumn } from './idb.ts';
 import type { FeedsIn, FeedsOut, RpcCall } from './protocol.ts';
 import { PREVIEW_MS, waitOf } from './waits.ts';
 import { frameOf } from './levels-frame.ts';
+import { PublicFlowArchive } from './flow-archive.ts';
 import { heldOf, importHistory, readLatest } from './history-import.ts';
 import { PHONE_RECENT_HOURS, historyWork, importSince, type MemoryClass } from '../history-window.ts';
 import { parseTilesInfo, type TilesInfo } from '../archive/tiles.ts';
@@ -35,6 +36,7 @@ const post = (message: FeedsOut, transfer: Transferable[] = []): void => scope.p
 
 let engine: Engine | null = null;
 let recordings: Recordings | null = null;
+let publicFlow: PublicFlowArchive | undefined;
 /** Whether this tab holds the role of writing recordings. */
 let recording = false;
 
@@ -86,6 +88,7 @@ let columnsEarly = false;
  */
 async function init(selected: string[] | null, known: string[] | null, persist: boolean, coin: Coin, tier: number, database: string, lock: string, history: string, historyHours: number, memory: MemoryClass): Promise<void> {
   const keeps = persist && typeof indexedDB !== 'undefined';
+  publicFlow = history && historyHours > 0 ? new PublicFlowArchive(history) : undefined;
   const venues = [...browserVenues(coin), ...additionalMarkets(coin)];
   const next = new Engine({ coin, tier, venues, deferred: keeps });
   next.onAcceptedTrade=trade=>{
@@ -198,6 +201,10 @@ async function answer(call: RpcCall, run: Engine): Promise<{ result: unknown; tr
     case 'flow': {
       const frame = run.flow(call.ids, call.from, call.to);
       return { result: frame, transfer: frame.instruments.flatMap(series => [series.buy.buffer as ArrayBuffer, series.sell.buffer as ArrayBuffer]) };
+    }
+    case 'flowMinutes': {
+      const local = run.flows.minutes(call.ids, call.from, call.to);
+      return { result: publicFlow ? await publicFlow.merge(call.ids, local) : local, transfer: [] };
     }
     case 'sizes': return { result: run.sizes(call.ids, call.windows, call.cuts ?? []), transfer: [] };
     case 'profile': return { result: run.profile(call.ids, call.from, call.to, call.rowStep), transfer: [] };

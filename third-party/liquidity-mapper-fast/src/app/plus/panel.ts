@@ -1,3 +1,4 @@
+import { coinkSurface } from '../coink-surface.ts';
 import { el } from '../dom.ts';
 import { note, openPanel, togglePanel, type Panel } from '../ui.ts';
 import { t } from '../i18n.ts';
@@ -124,6 +125,7 @@ export async function copyKey(key: string, clipboard: Pick<Clipboard, 'writeText
 
 /** Keep data entitlements intact. Coink does not host the upstream storefront. */
 export function seePlus(opener: HTMLElement): void {
+  if (coinkSurface()) return;
   openPanel(opener, { title: t('Data access'), width: 288, onClose: () => restoreFocus(opener) }, (_, body) => {
     body.append(note(t('This data requires permission from the provider.')));
   });

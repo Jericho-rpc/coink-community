@@ -7,7 +7,7 @@ import type { PrintSumsAnswer } from '../../shared/print-sums.ts';
 import type { ProfileAnswer, RangeAnswer, SizesAnswer, ValueAreaAnswer } from '../../shared/footprint.ts';
 import type { OiProfileAnswer } from '../../shared/oi-profile.ts';
 import type { AbsorptionAnswer, AbsorptionProfileAnswer, AbsorptionGroup, AbsorptionMinute } from '../../shared/absorption.ts';
-import type { FlowFrame, FlowUpdate } from '../../shared/flow.ts';
+import type { FlowFrame, FlowMinutesFrame, FlowUpdate } from '../../shared/flow.ts';
 import type { TapeBatch } from '../../shared/tape.ts';
 import type { ColumnsFrame } from '../../shared/columns.ts';
 import type { LevelsFrame } from '../wire.ts';
@@ -26,6 +26,7 @@ export type RpcCall =
   | { method: 'liquidations'; from: number; to: number; minUsd?: number }
   | { method: 'printSums'; ids: string[]; from: number; to: number; minUsd: number; stepMs: number }
   | { method: 'flow'; ids: string[]; from: number; to: number }
+  | { method: 'flowMinutes'; ids: string[]; from: number; to: number }
   | { method: 'sizes'; ids: string[]; windows: number[]; cuts?: number[] }
   | { method: 'profile'; ids: string[]; from: number; to: number; rowStep: number }
   | { method: 'oiProfile'; ids: string[]; from: number; to: number; rowStep: number }
@@ -41,7 +42,7 @@ export type RpcCall =
 export interface RpcResult {
   studyHours: import('../../../../../shared/study-archive.ts').StudyArchive['markets'];
   /** `columns.preview`: answered from the newest recordings while the rest of the day is read (`Engine.preview`; the map's own load alone). */
-  bootstrap: EngineBootstrap; columns: ColumnsFrame & { preview?: boolean }; footprint: FootprintAnswer; prints: Print[]; liquidations: Liquidation[]; printSums: PrintSumsAnswer | null; flow: FlowFrame; sizes: SizesAnswer; profile: ProfileAnswer; oiProfile: OiProfileAnswer; range: RangeAnswer; valueAreas: ValueAreaAnswer; absorption: AbsorptionAnswer; absorptionProfile: AbsorptionProfileAnswer; candles: Candle[]; oi: OiBar[]; coverage: CoverageAnswer; recover: RecoveryReport;
+  bootstrap: EngineBootstrap; columns: ColumnsFrame & { preview?: boolean }; footprint: FootprintAnswer; prints: Print[]; liquidations: Liquidation[]; printSums: PrintSumsAnswer | null; flow: FlowFrame; flowMinutes: FlowMinutesFrame; sizes: SizesAnswer; profile: ProfileAnswer; oiProfile: OiProfileAnswer; range: RangeAnswer; valueAreas: ValueAreaAnswer; absorption: AbsorptionAnswer; absorptionProfile: AbsorptionProfileAnswer; candles: Candle[]; oi: OiBar[]; coverage: CoverageAnswer; recover: RecoveryReport;
 }
 
 export type FeedsIn =

@@ -2,10 +2,9 @@ import type { RpcCall } from './protocol.ts';
 
 /**
  * What the feeds worker's questions wait for while its recordings are read back (feeds.worker.ts). The others are answered at once: the
- * market list, the venues' own candles and open interest, and the taker flow, whose pane holds the live seconds back while its question is
- * out (app/flow-book.ts): it is asked again when the history lands.
+ * market list and the venues' own candles and open interest. Live flow updates still arrive independently of historical flow requests.
  */
-export const HISTORY_WAITS: ReadonlySet<RpcCall['method']> = new Set(['columns', 'footprint', 'prints', 'liquidations', 'printSums', 'sizes', 'profile', 'oiProfile', 'range', 'valueAreas', 'absorption', 'absorptionProfile', 'coverage', 'recover']);
+export const HISTORY_WAITS: ReadonlySet<RpcCall['method']> = new Set(['columns', 'footprint', 'prints', 'liquidations', 'printSums', 'flow', 'flowMinutes', 'sizes', 'profile', 'oiProfile', 'range', 'valueAreas', 'absorption', 'absorptionProfile', 'coverage', 'recover']);
 
 /**
  * The newest hours of the recordings the map's own load is answered from meanwhile (`Engine.preview`): the window the map opens on before

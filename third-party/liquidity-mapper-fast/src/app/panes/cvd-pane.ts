@@ -60,7 +60,7 @@ const PHONE_MIN_ROW = 60;
 const HISTORY_CAP_MS = 24 * 3_600_000;
 /** Older flow (minutes) is asked from a boundary of this many ms before the window. */
 const MINUTES_FROM_MS = 6 * 3_600_000;
-const SPAN_LABELS: Record<CvdSpan, string> = { map: t('Map'), '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '24h': '24h' };
+const SPAN_LABELS: Record<CvdSpan, string> = { map: t('Map'), '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '24h': '24h', '48h': '48h' };
 
 /** What the last frame drew, for the checks that look at the pane without reading its pixels. */
 export interface CvdSnapshot { rows: string[]; scroll: number; maxScroll: number; heights: { agg: number; price: number; rows: number[] }; spanMs: number; columns: number; empty: string | null; gutter: number;
@@ -289,6 +289,7 @@ export class CvdPane {
     this.onVisibility();
     if (view === this.#shownView) { this.#fitName(); if (flow && visible) this.invalidate(); return; }
     this.#shownView = view;
+    this.#syncControls();
     // Leaving the Sizes view lets its timeframe go (review 2026-11-25): back on it, the window chooses one afresh.
     if (view !== 'sizes') this.#sizeTf = null;
     // The view on the pane itself, for the stylesheet (a phone gives Trades' header one row of keys, the Flow view two).
@@ -308,7 +309,13 @@ export class CvdPane {
 
   get header(): HTMLElement { return this.controls; }
   /** The span the column draws: the setting, except that a phone's Flow view fills the area with no map to follow, so the map's span reads as an hour there. */
-  #span(): CvdSpan { const span = this.store.state.cvd.span; return isPhone() ? spanOnPhone(span) : span; }
+  #longSpan(): boolean {
+    return this.#view() === 'flow' && !!this.hub.source.flowMinutes && !location.pathname.startsWith('/liquidity/visitor/');
+  }
+  #span(): CvdSpan {
+    const chosen = this.store.state.cvd.span, span = chosen === '48h' && !this.#longSpan() ? '24h' : chosen;
+    return isPhone() ? spanOnPhone(span) : span;
+  }
   setPalette(name: string): void {
     this.#palette = paletteOf(name); this.#strip.setPalette(this.#palette); this.trades.setPalette(this.#palette);
     // A theme's frame changes the buttons' padding and borders, and so what fits beside the name.
@@ -454,10 +461,12 @@ export class CvdPane {
   }
   #syncControls(): void {
     const span = this.#span();
-    for (const [id, button] of this.#spanButtons) { const on = id === span; button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on)); }
+    for (const [id, button] of this.#spanButtons) { const on = id === span; button.hidden = id === '48h' && !this.#longSpan(); button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on)); }
+    for (const option of this.#spanSelect.options) option.hidden = option.disabled = option.value === '48h' && !this.#longSpan();
     if (this.#spanSelect.value !== span) this.#spanSelect.value = span;
   }
   #set(patch: Partial<CvdSettings>): void {
+    if (patch.span === '48h' && !this.#longSpan()) return;
     this.store.set({ cvd: { ...this.store.state.cvd, ...patch } });
     this.settingsChanged();
   }
@@ -776,7 +785,7 @@ export class CvdPane {
     const held = this.#sizeBars.get(this.#sizeTf ?? '');
     const unanswered = !!held && held.spot.answered === null && held.perp.answered === null;
     // A source that fails is asked again every few seconds: said so, rather than reading for ever (review 2026-11-25).
-    if (unanswered && held.spot.tally.answers + held.perp.tally.answers === 0 && held.spot.tally.failures + held.perp.tally.failures > 0) return t('The order sizes could not be read: asked again in a few seconds.');
+    if (unanswered && held.spot.tally.answers + held.perp.tally.answers === 0 && held.spot.tally.failures + held.perp.tally.failures > 0) return t('Order-size data is temporarily unavailable.');
     if (held && (held.spot.busy || held.perp.busy || unanswered)) return t('Reading the order sizes…');
     return t('No order sizes recorded for this window.');
   }
@@ -801,12 +810,20 @@ export class CvdPane {
     // A window reaching back before the seconds the page holds draws its older part from the minutes: asked from a six-hour boundary (so
     // zooming out does not ask again at every step) up to the hour after the latest of the seconds begins. That is where the seconds
     // were loaded from, not the clock: it stays put until the ring has held a day and a half, and then moves on by the hour.
-    const wanted = span === 'map' ? this.view.t0 : now - CVD_SPAN_MS[span], older = wanted < secondsFrom - 60_000;
-    let latest = -Infinity;
-    if (older) for (const id of flowIdsToLoad) { const first = this.hub.flow.get(id)?.span?.first; if (first !== undefined && first * 1000 > latest) latest = first * 1000; }
-    // Nothing traded in the last day (the seconds were asked for and none came): the minutes are asked for up to the hour that is coming.
-    if (older && latest === -Infinity && !this.hub.flow.missing(flowIdsToLoad, secondsFrom).length) latest = now;
-    if (older && latest > -Infinity) void this.hub.ensureFlowMinutes(flowIdsToLoad, Math.floor((wanted - 3_600_000) / MINUTES_FROM_MS) * MINUTES_FROM_MS, Math.ceil((latest + 120_000) / 3_600_000) * 3_600_000);
+    const wanted = span === 'map' ? this.view.t0 : now - CVD_SPAN_MS[span];
+    let earliestSecond = Infinity;
+    for (const id of flowIdsToLoad) {
+      const first = this.hub.flow.get(id)?.span?.first;
+      if (first !== undefined) earliestSecond = Math.min(earliestSecond, first * 1000);
+    }
+    const secondsReady = !this.hub.flow.missing(flowIdsToLoad, secondsFrom).length;
+    const older = wanted < secondsFrom - 60_000 || (secondsReady && wanted < earliestSecond - 60_000);
+    if (older && secondsReady && this.#view() === 'flow') {
+      const join = Number.isFinite(earliestSecond) ? earliestSecond : now;
+      const from = Math.floor((wanted - 60_000) / MINUTES_FROM_MS) * MINUTES_FROM_MS;
+      const to = Math.ceil((join + 120_000) / 3_600_000) * 3_600_000;
+      void this.hub.ensureFlowMinutes(flowIdsToLoad, from, to);
+    }
     let earliest = Infinity;
     for (const id of ids) { const first = this.hub.flow.track(id)?.first; if (first !== null && first !== undefined && first * 1000 < earliest) earliest = first * 1000; }
     // A phone's default span (the saved `map`: no chip was ever chosen) is up to an hour and no more than the flow holds, as the map's span is on a

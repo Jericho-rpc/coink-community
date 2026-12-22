@@ -1,6 +1,6 @@
 import { chartHistoryGet } from './coink-history-status.ts';
 import type { VenueStatus } from '../shared/engine.ts';
-import type { FlowFrame } from '../shared/flow.ts';
+import type { FlowFrame, FlowMinutesFrame } from '../shared/flow.ts';
 import { checkTape } from '../shared/tape.ts';
 import { TIMEFRAMES } from '../shared/series.ts';
 import { LongShortCache, type LsMetric, type LsSeries } from '../shared/long-short.ts';
@@ -147,7 +147,10 @@ export class BrowserSource implements DataSource, VenueControl {
   constructor(worker: Worker, { persist = true, coin = BTC, tier = 0, historyHours = DAY_HOURS, memory = 'desktop' }: { persist?: boolean; coin?: Coin; tier?: number; historyHours?: number; memory?: MemoryClass } = {}) {
     this.#coin = coin;
     const history = historyUrl(coin.coin);
-    if (history) this.#archive = new ArchiveClient(history);
+    if (history && historyHours > 0) {
+      this.#archive = new ArchiveClient(history);
+      this.flowMinutes = (ids, from, to) => this.#call({ method: 'flowMinutes', ids, from, to });
+    }
     this.#longShort = new LongShortCache(webGet, true, undefined, undefined, undefined, undefined, undefined, persist ? new IdbLsStore() : null);
     this.#worker = worker;
     let ready!: () => void, known!: () => void, failReady!: (error: Error) => void, failKnown!: (error: Error) => void;
@@ -357,6 +360,7 @@ export class BrowserSource implements DataSource, VenueControl {
   archiveMinStep(): number | null { return this.#archive?.minStepMs() ?? null; }
   /** Whether a view that includes now draws the long history before the page's own depth: when the service's hours carry no book minutes for the coin (ETH, SOL), nothing else fills it. */
   archiveLive(): boolean { return !this.#hourBooks && this.#archive?.first() != null; }
+  flowMinutes?: (ids: string[], from: number, to: number) => Promise<FlowMinutesFrame>;
   async flow(ids: string[], from: number, to: number): Promise<FlowFrame> { return this.#call({ method: 'flow', ids, from, to }); }
   async studyHours(ids:string[],perps:string[],cut:number){return this.#call({method:'studyHours',ids,perps,cut});}
   // Bypass the page's member-only ChartHistory decorators when sharing

@@ -21,6 +21,7 @@ import { groupStep, keptSplitNote, lastOnTip, toggleLevels } from '../levels-con
 import { traderSplit, type LiqSplit } from '../liq-url.ts';
 import { chipState, isGroupCell, lockedCell, paidChip, phoneColumns, phoneSplit, pressWhat, pressWho, WHAT_CHIPS, WHO_CELLS, type ChipPress, type WhatChip, type WhoCell } from '../liq-chips.ts';
 import { togglePlus } from '../plus/panel.ts';
+import { coinkSurface } from '../coink-surface.ts';
 import { pixelRatio, sharpens } from '../pixel-ratio.ts';
 
 /**
@@ -310,10 +311,10 @@ export class LiqPane {
     const key = `${member}|${shut}|${state.who}|${state.kinds.liq}${state.kinds.stops}${state.kinds.takes}|${state.kindsSplit}`;
     if (key === this.#chipKey) return;
     this.#chipKey = key;
-    this.#door.hidden = !shut; this.#groups.classList.toggle('gated', shut);
+    this.#door.hidden = !shut || coinkSurface(); this.#groups.classList.toggle('gated', shut && !coinkSurface());
     for (const [cell, button] of this.#cells) {
       const on = state.who === cell, locked = lockedCell(cell, member, shut);
-      button.hidden = shut && !isGroupCell(cell);
+      button.hidden = (shut && !isGroupCell(cell)) || (coinkSurface() && locked);
       button.classList.toggle('on', on); button.classList.toggle('locked', locked);
       button.setAttribute('aria-checked', String(on)); button.tabIndex = on ? 0 : -1;
       button.setAttribute('aria-label', locked ? t('{name}, data access required', { name: cellName(cell) }) : cellName(cell));
@@ -322,6 +323,7 @@ export class LiqPane {
     }
     for (const [chip, button] of this.#chips) {
       const on = chip === 'kinds' ? state.kindsSplit === 'on' : state.kinds[chip], locked = !member && paidChip(chip);
+      button.hidden = coinkSurface() && locked;
       button.classList.toggle('on', on); button.classList.toggle('kept', chip === 'kinds' && state.kindsSplit === 'kept'); button.classList.toggle('locked', locked);
       button.setAttribute('aria-pressed', String(on));
       button.setAttribute('aria-label', locked ? t('{name}, data access required', { name: chipTip(chip) }) : chipTip(chip));
@@ -490,7 +492,7 @@ export class LiqPane {
     // dedicated Plus TP summary bar is not already showing (once the dashed TP bar sits under the main bar, reclaiming the note's row keeps net
     // header height flat on phones).
     // A saved split of traders drawn as its left group (the tiers' comparison lock) says so, quietly, as a fallback does.
-    const lockSaid = lockedNote(state.liqLevels) ?? '';
+    const lockSaid = coinkSurface() ? '' : lockedNote(state.liqLevels) ?? '';
     const takeNote = fit.cols.some(v => takesBeside(v)) ? t('Take profits are dashed, on a scale of their own.') : '';
     if (fit.cols.length > 1) { this.#paintColumns(ctx, p, fit.cols, split, asked.right, W, H, [fit.note, lockSaid], takeNote); return; }
     const view = fit.cols[0]!, one = this.#setOf(view, asked.right), levels = one.levels;
