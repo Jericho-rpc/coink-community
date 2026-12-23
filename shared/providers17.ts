@@ -1,3 +1,4 @@
+import { validateSoso } from '../packages/data-market/sosovalue.ts';
 import rows from './finance17.json' with { type: 'json' };
 export const providers = [
   'CoinAnk',
@@ -6,6 +7,7 @@ export const providers = [
   'x402 Financial Data',
   'SiftingIO',
   'CryptoQuant',
+  'SoSoValue',
 ] as const;
 export type DataProvider = (typeof providers)[number];
 export type DataEndpoint = (typeof rows)[number];
@@ -57,9 +59,11 @@ export function targetURL(row: DataEndpoint, base: string, values: Record<string
       /^(?:api[_-]?key|authorization|signature)$/i.test(k)
     )
       throw Error('Invalid parameters');
+  if (row.source === 'SoSoValue') validateSoso(row.path, p);
   const path = row.path.replace(/\{([^}]+)\}/g, (_, k) => {
     const v = p[k];
-    if (!v || !/^[-a-zA-Z0-9.$@:_+]+$/.test(v) || /^\.+$/.test(v)) throw Error('Invalid path');
+    const macro = row.source === 'SoSoValue' && k === 'event';
+    if (!v || !(macro ? /^[^/\\%?#]+$/ : /^[-a-zA-Z0-9.$@:_+]+$/).test(v) || /^\.+$/.test(v)) throw Error('Invalid path');
     delete p[k];
     return encodeURIComponent(v);
   });

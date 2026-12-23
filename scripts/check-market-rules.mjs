@@ -4,7 +4,7 @@ const parse = name => JSON.parse(readFileSync(new URL(name,import.meta.url),'utf
 const base = '../packages/data-market/interpretation/';
 const manifest = parse(base+'manifest.json');
 const catalog = parse('../shared/finance17.json');
-const sources = {Vergex:'vergex',NOFXOS:'nofxos',CoinAnk:'coinank',CryptoQuant:'cryptoquant',SiftingIO:'sifting','x402 Financial Data':'financial-data'};
+const sources = {SoSoValue:'sosovalue',Vergex:'vergex',NOFXOS:'nofxos',CoinAnk:'coinank',CryptoQuant:'cryptoquant',SiftingIO:'sifting','x402 Financial Data':'financial-data'};
 assert.equal(new Set(catalog.map(r=>r.id)).size,catalog.length);
 assert.equal(Object.keys(manifest).length,catalog.length);
 const records=new Map();
