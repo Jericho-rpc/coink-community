@@ -63,3 +63,23 @@ for(const mode of ['repeat','cap','limited']) test('Equation retains earlier pag
   assert.equal(partial,true);
   assert.equal(rows.length,mode==='limited'?1:calls);
 });
+
+const fullPage = (oldestHours:number) =>
+  Array.from({length:50},(_,i)=>equationStory(50-i,i===49?oldestHours:(i+1)/60));
+
+for(const [label,payload,expectPartial] of [
+  ['missing next_cursor before 24h bound', {items:fullPage(12)}, true],
+  ['explicit null next_cursor before 24h bound', {items:fullPage(12), next_cursor:null}, false],
+  ['missing next_cursor reaching 24h bound', {items:fullPage(24)}, false],
+] as const) test('Equation full 50-item page handles '+label,async()=>{
+  let calls=0, partial=false;
+  const wire=new WireService('',async input=>{
+    if(!String(input).includes('api.eqn.news'))return Response.json({data:[]});
+    calls++;
+    return Response.json(payload);
+  },()=>start);
+  const rows=await wire.around('BTC',start,start+1,()=>{partial=true});
+  assert.equal(calls,1);
+  assert.equal(rows.length,50);
+  assert.equal(partial,expectPartial);
+});

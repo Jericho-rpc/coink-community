@@ -255,14 +255,24 @@ export class WireService {
     eq.searchParams.set('limit','50');
     const seen=new Set<string>();
     for(let page=0;page<3;page++){
-      const extra=await this.request(eq,false,json=>({
-        rows:reports(row(json).items,true),cursor:row(json).next_cursor,
-      }),true).catch(()=>undefined);
+      const extra=await this.request(eq,false,json=>{
+        const body=row(json), rawItems=body.items;
+        return {
+          rows:reports(rawItems,true),
+          full:Array.isArray(rawItems) && rawItems.length>=50,
+          hasCursor:Object.hasOwn(body,'next_cursor'),
+          cursor:body.next_cursor,
+        };
+      },true).catch(()=>undefined);
       if(!extra || extra.stale){incomplete?.();break;}
-      const {rows,cursor:raw}=extra.data;
+      const {rows,full,hasCursor,cursor:raw}=extra.data;
       items.push(...rows);
       if(rows.length && rows.at(-1)!.time<=from-86400000)break;
-      if(raw==null || raw==='')break;
+      if(!hasCursor){
+        if(full)incomplete?.();
+        break;
+      }
+      if(raw===null || raw==='')break;
       const next=text(raw);
       if(!rows.length || !next || next.length>512 || seen.has(next) || page===2){
         incomplete?.();
