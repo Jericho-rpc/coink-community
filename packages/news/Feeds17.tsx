@@ -121,7 +121,7 @@ export default function Feeds17(props: Controls & { onSummary?: (summary: NewsWi
         </button>}
         {storageError && <small role="alert">{t('无法保存，请检查浏览器存储空间','Could not save. Check browser storage.')}</small>}
       </div>
-      {desk && <div className="desk18-host" inert={!!story}><NewsDesk onLatest={setDeskText} active={props.active && !story} query={query} analyze={props.analyze} locate={props.locate}
+      {desk && <div className="desk18-host" inert={!!story}><NewsDesk onLatest={setDeskText} active={props.active && (props.minimized || !story)} query={query} analyze={props.analyze} locate={props.locate}
         readStory={(key, button) => { trigger.current = button; openStory(key); mark(key); }}/></div>}
       <div className="line17 n17tabs" hidden={desk}>
         {names.map((n, i) => (

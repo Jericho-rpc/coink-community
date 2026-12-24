@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { actionOf, assetsOf, buildDesk, isKey, leading, type DeskStory } from '../../packages/news/desk.ts';
 import { DeskWindow } from '../../packages/news/desk-window.ts';
-import { reactionFrom, readReaction } from '../../packages/news/reaction.ts';
+import { nextRead, reactionFrom, readReaction, type MarketReaction } from '../../packages/news/reaction.ts';
 
 const now = Date.UTC(2026, 0, 2, 12), MIN = 60_000;
 let id = 0;
@@ -11,19 +11,20 @@ const story = (title: string, more: Partial<DeskStory> = {}): DeskStory => ({ ke
 test('notices are classified by what a holder must act on', () => {
   for (const [title, action] of [['Upbit暂停AAA充提', 'halt'], ['AAA 提现服务恢复及提现支持终止预告通知', 'delist'], ['Upbit恢复AAA提现', 'resume'],
     ['Bithumb将上线AAA韩元市场', 'list'], ['Coinbase将暂停5种代币交易', 'halt'], ['某交易所被盗约102万美元并暂停提现', 'security'],
-    ['Binance Will List AAA (AAA)', 'list'], ['美联储维持利率不变', 'macro']] as const) assert.equal(actionOf(story(title)), action, title);
-  for (const title of ['发现Linux内核三处高危漏洞', 'Upbit被指靠上币赚手续费', 'Bybit上线交易奖励活动', '币安否认将下架AAA']) assert.equal(actionOf(story(title)), undefined, title);
+    ['Binance Will List AAA (AAA)', 'list'], ['美联储维持利率不变', 'macro'], ['币安否认被盗，确认暂停AAA提币', 'halt']] as const) assert.equal(actionOf(story(title)), action, title);
+  for (const title of ['发现Linux内核三处高危漏洞', 'Upbit被指靠上币赚手续费', 'Bybit上线交易奖励活动', '币安否认将下架AAA', '币安将下架AAA，官方否认', '据传Upbit上线AAA']) assert.equal(actionOf(story(title)), undefined, title);
 });
 
 test('headline codes are marked as inferred and ordinary capitals are ignored', () => {
   assert.deepEqual(assetsOf(story('Bithumb将终止AAA提币')), [{ code: 'AAA', inferred: true }]);
   assert.deepEqual(assetsOf(story('Upbit上线AAA', { symbols: ['AAAUSDT', 'BBB'] })), [{ code: 'AAA', inferred: false }, { code: 'BBB', inferred: false }]);
   assert.deepEqual(assetsOf(story('股票Coinbase(COIN)上涨')), []);
+  assert.deepEqual(assetsOf(story('美股走高，AAA/USDT上涨')), [{ code: 'AAA', inferred: true }]);
   assert.deepEqual(assetsOf(story('SEC与CFTC讨论ETF，CEO称AI重要')), []);
 });
 
 test('reasons are explicit, and social posts never enter through the watchlist', () => {
-  const items = buildDesk([story('AAA生态周报', { symbols: ['AAAUSDT'] }), story('hi AAA', { symbols: ['AAA'], source: 'someone [reply]', feed: 'equation' }), story('普通快讯'), story('大事', { importance: 3, sources: 6 })], ['AAAUSDT']);
+  const items = buildDesk([story('AAA生态周报', { symbols: ['AAAUSDT'] }), story('hi AAA', { symbols: ['AAA'], source: 'someone [reply]', feed: 'equation' }), story('RT @someone: crypto wallet hacked (AAA)', { feed: 'equation' }), story('大事', { importance: 3, sources: 6 })], ['AAAUSDT']);
   assert.deepEqual(items.map(i => i.reasons), [['watch'], [], [], ['major', 'sources']]);
   assert.equal(items.filter(isKey).length, 2);
 });
@@ -32,7 +33,7 @@ test('only an unambiguous notice from both providers is linked, and nothing is l
   const a = story('Upbit暂停AAA充提'), b = story('AAA 充提暂停公告', { feed: 'equation', key: 'eq-1', source: 'Upbit', time: now + 7000 });
   const [lead, ...rest] = leading(buildDesk([a, b], []));
   assert.equal(rest.length, 0); assert.equal(lead.story.key, a.key); assert.deepEqual(lead.related.map(r => r.key), ['eq-1']);
-  const separate: [string, Partial<DeskStory>][] = [['Upbit恢复AAA充提', {}], ['Upbit暂停BBB充提', {}], ['Bithumb暂停AAA充提', {}], ['Upbit暂停AAA交易', {}], ['Upbit暂停AAA充提', { time: now + 11 * MIN }], ['Upbit暂停AAA、BBB充提', {}]];
+  const separate: [string, Partial<DeskStory>][] = [['Upbit恢复AAA充提', {}], ['Upbit暂停BBB充提', {}], ['Bithumb暂停AAA充提', {}], ['Upbit暂停AAA交易', {}], ['Upbit暂停AAA提币', {}], ['Upbit暂停AAA充提', { time: now + 11 * MIN }], ['Upbit暂停AAA、BBB充提', {}]];
   for (const [title, more] of separate) assert.equal(leading(buildDesk([a, story(title, { feed: 'equation', ...more })], [])).length, 2, title);
   // Two candidates on one side: guessing would hide a report.
   assert.equal(leading(buildDesk([a, b, { ...b, key: 'eq-2', time: now + 9000 }], [])).length, 3);
@@ -80,6 +81,17 @@ test('the base price predates the report and unfinished horizons are not filled 
   assert.deepEqual(r.points, [{ minutes: 5, due: true, change: 1 }, { minutes: 15, due: false, change: undefined }, { minutes: 60, due: false, change: undefined }]);
   assert.equal(reactionFrom(series, now + 59_000, now + 5 * MIN)!.points[0].due, false, 'five minutes are counted from publication');
   assert.equal(reactionFrom(series.filter(b => b.open !== now - MIN), time, now + 10 * MIN), undefined, 'a missing base bar is not approximated');
+});
+
+test('each horizon is read when due even after failures, and retries are bounded', () => {
+  const at = (due: number, holes = false): MarketReaction => { const r = { base: 1, baseAt: now, points: [5, 15, 60].map((minutes, i) => ({ minutes, due: i < due, change: i < due && !holes ? 0 : undefined })) }; return { ...r, market: 'm', btc: { ...r, market: 'b' } }; };
+  assert.equal(nextRead(at(0), 'AAA', now, now + MIN, 0), 4 * MIN + 5000);
+  assert.equal(nextRead(undefined, 'AAA', now, now + 6 * MIN, 0), 30_000);
+  assert.equal(nextRead(undefined, 'AAA', now, now + 6 * MIN, 3), 9 * MIN + 5000, 'a failed 5m read still leaves the 15m read scheduled');
+  assert.equal(nextRead({ ...at(1), btc: at(1, true).btc }, 'AAA', now, now + 6 * MIN, 0), 30_000, 'a BTC gap is retried');
+  assert.equal(nextRead(at(3), 'AAA', now, now + 90 * MIN, 0), undefined);
+  assert.equal(nextRead(at(3, true), 'AAA', now, now + 90 * MIN, 3), undefined);
+  assert.equal(nextRead('none', 'AAA', now, now + 90 * MIN, 0), undefined);
 });
 
 test('reaction falls back to the swap, separates outage from no market, and never sends odd codes', async () => {

@@ -35,17 +35,20 @@
 .desk18-moves tbody tr:first-child :is(th, td) { font-weight: 600; }
 .desk18-moves [data-tone='up'] { color: var(--green); }
 .desk18-moves [data-tone='down'] { color: var(--red); }
+.desk18-moves [data-tone='pending'] { color: var(--dim); font-weight: 400; }
+#root .n17 .desk18-related button { padding: 2px 6px; color: var(--desk-accent); }
 .desk18-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 #root .n17 .desk18-actions :is(button, a) { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; min-height: 32px; color: var(--desk-accent); }
 .desk18-divider { padding: 10px 8px; color: var(--dim); font-size: 12.5px; border-bottom: var(--line); text-align: center; }
 #root .n17 .desk18-more { display: flex; margin: 16px auto; padding: 8px 18px; }
 @container (max-width: 640px) {
-  .desk18 article { grid-template-columns: minmax(0, 1fr); }
-  .desk18-assets { justify-content: flex-start; max-width: none; padding: 0 8px 10px 70px; }
+  .desk18-assets { max-width: 116px; padding-right: 12px; }
+  .desk18 article:not([data-open='true']) .desk18-assets button:nth-child(n + 3) { display: none !important; }
+  .desk18-gap { margin-inline: 12px; }
   .desk18-top, .desk18-scopes { padding-inline: 12px; }
   .desk18-body { padding-left: 8px; padding-right: 8px; }
   .desk18-moves :is(th, td) { padding-right: 12px; }
 }
 @media (pointer: coarse) { #root .n17 .desk18 :is(button, a) { min-height: 44px; } }
 /* The phone shell inverts pressed pills; keep the view switch on the shared selected tint, readable in every theme. */
-#root[data-shell] .app.app17 .n17 > .line17 .desk18-view[aria-pressed='true'] { background: var(--ui-select); color: var(--desk-accent); }
+#root[data-shell] .app.app17 .n17 > .line17:first-child button.desk18-view[aria-pressed='true'][aria-pressed] { background: var(--ui-select); }

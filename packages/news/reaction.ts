@@ -41,3 +41,13 @@ export async function readReaction(code: string, time: number, signal: AbortSign
   const [own, btc] = await Promise.all([load(http, code, time, now, signal), code === 'BTC' ? undefined : load(http, 'BTC', time, now, signal).catch(() => undefined)]);
   return own && { ...own, btc };
 }
+
+/** When to read again, or undefined when the panel is final. `value` is undefined after a failed read.
+ * A gap is retried a few times; the next horizon is always read when it falls due, whatever happened before. */
+export function nextRead(value: MarketReaction | 'none' | undefined, code: string, time: number, now: number, retries: number): number | undefined {
+  const holes = (r?: Reaction) => !r || r.points.some(p => p.due && p.change === undefined);
+  const gap = value !== 'none' && (holes(value) || code !== 'BTC' && holes(value?.btc));
+  const due = HORIZONS.map(m => time + m * MINUTE + 5000).find(at => at > now);
+  const waits = [gap && retries < 3 ? 30_000 : undefined, due && due - now].filter((n): n is number => !!n);
+  return waits.length ? Math.min(...waits) : undefined;
+}

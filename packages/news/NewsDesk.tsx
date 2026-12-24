@@ -8,7 +8,7 @@ import { storyText } from './MarketNews';
 import { matches } from './library';
 import type { DeskSource } from './desk-window';
 import { buildDesk, isKey, leading, type Action, type DeskItem, type Reason } from './desk';
-import { readReaction, type MarketReaction, type Reaction } from './reaction';
+import { nextRead, readReaction, type MarketReaction, type Reaction } from './reaction';
 
 const seenKey = 'news.desk.seen', favoritesKey = 'coink:market-favorites';
 type Scope = 'key' | 'watch' | 'exchange' | 'all';
@@ -112,8 +112,8 @@ export function NewsDesk({ active, query, analyze, locate, readStory, onLatest }
             <div className="desk18-assets">{i.assets.slice(0, 4).map(a => <button key={a.code} aria-pressed={asset === a.code} data-inferred={a.inferred} title={a.inferred ? t('代码由标题识别，非来源标注', 'Read from the headline, not tagged by the source') : t('只看这个币种', 'Filter by asset')} onClick={() => setAsset(asset === a.code ? '' : a.code)}>{a.code}</button>)}</div>
             {expanded && <div className="desk18-body">
               <p>{(s.feed === 'latest' ? s.summary || s.original : copy.body) || t('来源没有提供正文，请打开原文。', 'No body text from the source. Open the original.')}</p>
-              {i.related.map(r => <p key={r.key} className="desk18-related"><small>{clock(r.time)} · {name(r.feed)} · {r.source}</small>{storyText(r, en).title} <button onClick={e => readStory(r.key, e.currentTarget)}>{t('详情', 'Details')}</button></p>)}
-              {i.assets.slice(0, 3).map(a => <Moves key={a.code} code={a.code} time={s.time}/>)}
+              {i.related.map(r => <p key={r.key} className="desk18-related"><small>{clock(r.time)} · {name(r.feed)} · {r.source}</small>{storyText(r, en).title} <button onClick={e => readStory(r.key, e.currentTarget)}>{t('查看这条', 'Open this report')}</button></p>)}
+              {i.assets.slice(0, 3).map(a => <Moves key={a.code + s.time} code={a.code} time={s.time}/>)}
               <div className="desk18-actions">
                 <button onClick={() => locate(s.time, i.assets[0] && i.assets[0].code + 'USDT')}><Crosshair size={14}/>{t('定位 K 线', 'Show on chart')}</button>
                 <button onClick={e => readStory(s.key, e.currentTarget)}>{t('详情', 'Details')}</button>
@@ -135,20 +135,23 @@ function Moves({ code, time }: { code: string; time: number }) {
   const [attempt, again] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    readReaction(code, time, controller.signal).then(r => { if (!controller.signal.aborted) set(r ?? 'none'); }, () => { if (!controller.signal.aborted) set('error'); });
-    return () => controller.abort();
+    let timer: ReturnType<typeof setTimeout> | undefined, retries = 0, held: MarketReaction | 'none' | undefined;
+    const settle = (result: MarketReaction | 'none' | undefined) => {
+      if (controller.signal.aborted) return;
+      held = result ?? held;                                     // a failed refresh keeps the last good reading
+      set(held ?? 'error');
+      const now = Date.now(), wait = nextRead(result, code, time, now, retries);
+      if (wait === undefined) return;
+      retries = wait === 30_000 ? retries + 1 : 0;
+      timer = setTimeout(read, wait);
+    };
+    const read = () => void readReaction(code, time, controller.signal).then(r => settle(r ?? 'none'), () => settle(undefined));
+    read();
+    return () => { controller.abort(); clearTimeout(timer); };
   }, [code, time, attempt]);
-  useEffect(() => {
-    // Fill a pending horizon when it falls due instead of leaving it stale on screen.
-    if (typeof value !== 'object') return;
-    const next = value.points.find(p => !p.due || p.change === undefined && Date.now() < time + p.minutes * 60_000 + 180_000);
-    if (!next) return;
-    const timer = setTimeout(() => again(n => n + 1), Math.max(20_000, time + next.minutes * 60_000 + 5_000 - Date.now()));
-    return () => clearTimeout(timer);
-  }, [value, time]);
   if (value === 'none') return <p className="desk18-moves-note">{code} · {t('Binance 现货与 OKX 永续均无该时刻行情', 'No Binance spot or OKX perpetual price at that minute')}</p>;
   if (value === 'error') return <p className="desk18-moves-note">{code} · {t('行情读取失败', 'Price unavailable')} <button onClick={() => again(n => n + 1)}>{t('重试', 'Retry')}</button></p>;
-  const line = (label: string, r?: Reaction) => <tr><th scope="row">{label}</th><td data-tone={tone(r?.before)}>{pct(r?.before)}</td>{(r?.points ?? [5, 15, 60].map(minutes => ({ minutes, due: true, change: undefined }))).map(p => <td key={p.minutes} data-tone={tone(p.change)}>{!r ? '…' : p.due ? pct(p.change) : t('未到', 'Pending')}</td>)}</tr>;
+  const line = (label: string, r?: Reaction) => <tr><th scope="row">{label}</th><td data-tone={tone(r?.before)}>{pct(r?.before)}</td>{(r?.points ?? [5, 15, 60].map(minutes => ({ minutes, due: true, change: undefined }))).map(p => <td key={p.minutes} data-tone={r && !p.due ? 'pending' : tone(p.change)}>{!r ? '…' : p.due ? pct(p.change) : t('未到', 'Pending')}</td>)}</tr>;
   return <figure className="desk18-moves">
     <table>
       <thead><tr><th scope="col">{t('价格变动', 'Price change')}</th><th scope="col">{t('报道前 15 分', '15m before')}</th><th scope="col">{t('后 5 分', '5m after')}</th><th scope="col">{t('后 15 分', '15m after')}</th><th scope="col">{t('后 1 小时', '1h after')}</th></tr></thead>
