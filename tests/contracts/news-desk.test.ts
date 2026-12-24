@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { actionOf, assetsOf, buildDesk, isKey, leading, type DeskStory } from '../../packages/news/desk.ts';
+import { DeskWindow } from '../../packages/news/desk-window.ts';
+import { reactionFrom, readReaction } from '../../packages/news/reaction.ts';
+
+const now = Date.UTC(2026, 0, 2, 12), MIN = 60_000;
+let id = 0;
+const story = (title: string, more: Partial<DeskStory> = {}): DeskStory => ({ key: `event-${++id}`, id: String(id), time: now, title, summary: '', original: '', source: 'Example', url: '', symbols: [], sources: 1, feed: 'latest', ...more });
+
+test('notices are classified by what a holder must act on', () => {
+  for (const [title, action] of [['Upbit暂停AAA充提', 'halt'], ['AAA 提现服务恢复及提现支持终止预告通知', 'delist'], ['Upbit恢复AAA提现', 'resume'],
+    ['Bithumb将上线AAA韩元市场', 'list'], ['Coinbase将暂停5种代币交易', 'halt'], ['某交易所被盗约102万美元并暂停提现', 'security'],
+    ['Binance Will List AAA (AAA)', 'list'], ['美联储维持利率不变', 'macro']] as const) assert.equal(actionOf(story(title)), action, title);
+  for (const title of ['发现Linux内核三处高危漏洞', 'Upbit被指靠上币赚手续费', 'Bybit上线交易奖励活动']) assert.equal(actionOf(story(title)), undefined, title);
+});
+
+test('headline codes are marked as inferred and ordinary capitals are ignored', () => {
+  assert.deepEqual(assetsOf(story('Bithumb将终止AAA提币')), [{ code: 'AAA', inferred: true }]);
+  assert.deepEqual(assetsOf(story('Upbit上线AAA', { symbols: ['AAAUSDT', 'BBB'] })), [{ code: 'AAA', inferred: false }, { code: 'BBB', inferred: false }]);
+  assert.deepEqual(assetsOf(story('SEC与CFTC讨论ETF，CEO称AI重要')), []);
+});
+
+test('reasons are explicit, and social posts never enter through the watchlist', () => {
+  const items = buildDesk([story('AAA生态周报', { symbols: ['AAAUSDT'] }), story('hi AAA', { symbols: ['AAA'], source: 'someone [reply]', feed: 'equation' }), story('普通快讯'), story('大事', { importance: 3, sources: 6 })], ['AAAUSDT']);
+  assert.deepEqual(items.map(i => i.reasons), [['watch'], [], [], ['major', 'sources']]);
+  assert.equal(items.filter(isKey).length, 2);
+});
+
+test('only an unambiguous notice from both providers is linked, and nothing is lost', () => {
+  const a = story('Upbit暂停AAA充提'), b = story('AAA 充提暂停公告', { feed: 'equation', key: 'eq-1', source: 'Upbit', time: now + 7000 });
+  const [lead, ...rest] = leading(buildDesk([a, b], []));
+  assert.equal(rest.length, 0); assert.equal(lead.story.key, a.key); assert.deepEqual(lead.related.map(r => r.key), ['eq-1']);
+  const separate: [string, Partial<DeskStory>][] = [['Upbit恢复AAA充提', {}], ['Upbit暂停BBB充提', {}], ['Bithumb暂停AAA充提', {}], ['Upbit暂停AAA充提', { time: now + 11 * MIN }], ['Upbit暂停AAA、BBB充提', {}]];
+  for (const [title, more] of separate) assert.equal(leading(buildDesk([a, story(title, { feed: 'equation', ...more })], [])).length, 2, title);
+  // Two candidates on one side: guessing would hide a report.
+  assert.equal(leading(buildDesk([a, b, { ...b, key: 'eq-2', time: now + 9000 }], [])).length, 3);
+});
+
+const raw = (n: number, age: number) => ({ id: n, time: new Date(now - age).toISOString(), title: 'Report ' + n });
+test('the window pages once, then reads only what is new, and reports gaps', async () => {
+  let clock = now, calls = 0, mode: 'ok' | 'down' | 'jump' = 'ok';
+  const http = (async (input: string) => {
+    calls++;
+    if (mode === 'down') return new Response(null, { status: 429, headers: { 'retry-after': '120' } });
+    if (mode === 'jump') return Response.json({ data: [raw(900 + calls, -120_000)], next_cursor: 'j' + calls });
+    const cursor = new URL(input).searchParams.get('cursor');
+    return Response.json(cursor ? { data: [raw(1, 25 * 3600_000)], next_cursor: 'more' } : { data: [raw(3, 1000), raw(2, 3600_000)], next_cursor: 'a' });
+  }) as typeof fetch;
+  const desk = new DeskWindow('latest', http, () => clock);
+  const first = await Promise.all([desk.read(), desk.read()]);
+  assert.equal(calls, 2); assert.equal(first[0].complete, true); assert.deepEqual(first[0].data.map(s => s.id), ['3', '2']);
+  clock += 30_000; await desk.read(); assert.equal(calls, 3);
+  mode = 'down'; clock += 30_000; const stale = await desk.read();
+  assert.equal(stale.failed, true); assert.equal(stale.data.length, 2);
+  clock += 60_000; await desk.read(); assert.equal(calls, 4, 'Retry-After is honoured');
+  mode = 'jump'; clock += 90_000; assert.equal((await desk.read()).complete, false, 'a hole between new and held reports is not hidden');
+});
+
+const bars = (from: number, count: number, price: (i: number) => number) => Array.from({ length: count }, (_, i) => ({ open: from + i * MIN, close: price(i) }));
+test('the base price predates the report and unfinished horizons are not filled in', () => {
+  const time = now + 30_000;                                     // published mid-minute
+  const series = bars(now - 16 * MIN, 30, i => i < 16 ? 100 : 200);  // the minute containing the report already doubled
+  const r = reactionFrom(series, time, now + 10 * MIN)!;
+  assert.equal(r.base, 100); assert.equal(r.baseAt, now); assert.equal(r.before, 0);
+  assert.deepEqual(r.points, [{ minutes: 5, due: true, change: 1 }, { minutes: 15, due: false, change: undefined }, { minutes: 60, due: false, change: undefined }]);
+  assert.equal(reactionFrom(series.filter(b => b.open !== now - MIN), time, now + 10 * MIN), undefined, 'a missing base bar is not approximated');
+});
+
+test('reaction falls back to the swap, separates outage from no market, and never sends odd codes', async () => {
+  const candles = bars(now - 16 * MIN, 78, () => 10).map(b => [b.open, 0, 0, 0, b.close]);
+  const calls: string[] = [];
+  const http = (spot: () => Response) => async (url: string) => { calls.push(url); return url.includes('binance') ? url.includes('BTCUSDT') ? Response.json(candles) : spot() : Response.json({ code: '0', data: candles.toReversed() }); };
+  const signal = new AbortController().signal, clock = () => now + 90 * MIN;
+  const r = await readReaction('AAA', now, signal, http(() => new Response('{}', { status: 400 })), clock);
+  assert.equal(r?.market, 'OKX AAA-USDT-SWAP'); assert.equal(r?.points[2].change, 0); assert.equal(r?.btc?.market, 'Binance BTC/USDT');
+  await assert.rejects(readReaction('AAA', now, signal, http(() => new Response(null, { status: 503 })), clock));
+  calls.length = 0; assert.equal(await readReaction('A&symbol=B', now, signal, http(() => Response.json([])), clock), undefined); assert.equal(calls.length, 0);
+});

@@ -7,6 +7,7 @@ import { assertRequestAccess } from '../../server/request-access.ts';
 import { citedKeys, wireKey, type EventDetail, type WireResult } from '../../shared/wire.ts';
 import { WireService, WireUnavailable } from '../../server/wire.ts';
 import { mountX } from './x-routes.ts';
+import { DeskWindow } from './desk-window.ts';
 
 export interface WireConfig {
   COINK_1MS_API_KEY?: string;
@@ -51,6 +52,7 @@ export function mountWire(app:Application, workspace:string, config:WireConfig, 
     }
   };
   mountX(app);
+  const desk=[new DeskWindow('latest'),new DeskWindow('equation')];
   app.get('/api/news',(req,res)=>{
     const feed = z.enum(['latest','important','equation']).default('latest').parse(req.query.feed);
     const sort = z.enum(['importance','time']).default('importance').parse(req.query.sort);
@@ -64,6 +66,12 @@ export function mountWire(app:Application, workspace:string, config:WireConfig, 
     }
     return respond(res,()=>service.list(feed,query || undefined,sort));
   });
+  app.get('/api/news/desk',(_req,res)=>respond(res,async()=>{
+    const sources=await Promise.all(desk.map(source=>source.read()));
+    // One source down still leaves a usable desk; its gap is reported, not hidden.
+    if(sources.every(s=>s.failed&&!s.data.length))throw new WireUnavailable();
+    return {sources};
+  }));
   app.get('/api/news/events/:key',(req,res)=>respond(res,()=>detail(eventKey.parse(req.params.key))));
   app.get('/api/news/notes/:key',(req,res)=>{
     const key = eventKey.parse(req.params.key);
