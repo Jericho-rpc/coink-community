@@ -1,4 +1,5 @@
 
+import { watchRecovery } from '../../packages/ai-research/recovery-polling';
 import {getLanguage,useText} from '../language';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Plus, Play, Pause, Trash2, FileText, FlaskConical, Check, Pencil, Download, RefreshCw, ArrowRight } from 'lucide-react';
@@ -84,24 +85,25 @@ export default function StrategyStudio({ toast, goBacktest }: { toast: (text: st
   };
   useEffect(() => {
     if (!pendingCreation || creating.current) return;
-    const request = new AbortController(); setCreationChecking(true); setForgetAccepted(false);
-    void api<unknown>(`/strategies/creation/${pendingCreation.requestId}`,{signal:request.signal}).then(value => readStrategyCreationStatus(value,pendingCreation)).then(result => {
-      if (request.signal.aborted) return;
-      setCreationState(result.request.status);
-      if (result.strategy) { acceptCreated(result.strategy,pendingCreation.requestId); toast('已找回原策略，没有再次理解材料或创建副本'); }
-      else setCreationNotice(result.request.error || (result.request.status === 'running' ? '原请求仍在处理中，将继续核对结果。' : result.request.status === 'deleted' ? '原请求创建的策略已删除，没有重新创建。' : '原创建尚无可用结果，请先核对后再决定是否结束恢复。'));
-    }).catch(error => {
-      if (request.signal.aborted) return;
-      const missing = error instanceof ApiError && error.status === 404 && error.data?.code === 'strategy_creation_missing';
-      setCreationState(missing ? 'missing' : 'unknown'); setCreationNotice(missing ? '服务端尚无此编号的记录，可以使用原编号继续创建。' : `${(error as Error).message}；原材料与请求编号已保留，请恢复连接后核对。`);
-    }).finally(() => { if (!request.signal.aborted) setCreationChecking(false); });
-    return () => request.abort();
+    setForgetAccepted(false);
+    return watchRecovery(async signal => {
+      setCreationChecking(true);
+      try {
+        const raw = await api<unknown>(`/strategies/creation/${pendingCreation.requestId}`, {signal});
+        if (signal.aborted) return 'done';
+        const result = readStrategyCreationStatus(raw, pendingCreation);
+        setCreationState(result.request.status);
+        if (result.strategy) { acceptCreated(result.strategy,pendingCreation.requestId); toast('已找回原策略，没有再次理解材料或创建副本'); }
+        else setCreationNotice(result.request.error || (result.request.status === 'running' ? '原请求仍在处理中，将继续核对结果。' : result.request.status === 'deleted' ? '原请求创建的策略已删除，没有重新创建。' : '原创建尚无可用结果，请先核对后再决定是否结束恢复。'));
+        return result.request.status === 'running' ? 'running' : 'done';
+      } catch (error) {
+        if (signal.aborted) return 'done';
+        const missing = error instanceof ApiError && error.status === 404 && error.data?.code === 'strategy_creation_missing';
+        setCreationState(missing ? 'missing' : 'unknown'); setCreationNotice(missing ? '服务端尚无此编号的记录，可以使用原编号继续创建。' : `${(error as Error).message}；原材料与请求编号已保留，请恢复连接后核对。`);
+        return missing ? 'done' : 'unknown';
+      } finally { if (!signal.aborted) setCreationChecking(false); }
+    });
   }, [pendingCreation?.requestId, creationPoll]);
-  useEffect(() => {
-    if (!pendingCreation || creationState !== 'running' || creationChecking) return;
-    const timer = setInterval(() => { if (!document.hidden) setCreationPoll(x => x + 1); },5000);
-    return () => clearInterval(timer);
-  }, [pendingCreation?.requestId, creationState, creationChecking]);
   const submitCreation = async (request: PendingStrategyCreation) => {
     if (creating.current) return;
     let existing: PendingStrategyCreation | null;
@@ -118,7 +120,22 @@ export default function StrategyStudio({ toast, goBacktest }: { toast: (text: st
       setModal(''); setCreationPoll(x => x + 1); toast(`${(error as Error).message}；已保留原创建请求，可核对结果`);
     } finally { creating.current = false; setBusy(''); setCreationPoll(x=>x+1); }
   };
-  useEffect(() => { void load(); const timer = setInterval(() => {if(!document.hidden&&!listRequest.current)void load()}, 15000); return () => {clearInterval(timer);listRequest.current?.abort()}; }, [load]);
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden && navigator.onLine !== false && !listRequest.current) void load();
+    };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('online', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('online', refresh);
+      listRequest.current?.abort();
+      listRequest.current = null;
+    };
+  }, [load]);
   useEffect(() => { let alive = true; setEvents([]); setEventError(''); if (current) void api(`/strategies/${current.id}/events`).then(value=>readStrategyEvents(value,current.id)).then(result => { if (alive) setEvents(result.events); }).catch(e => { if (alive) setEventError((e as Error).message); }); return () => { alive = false; }; }, [current?.id, current?.version, current?.revision, current?.lastCheckAt, current?.updatedAt]);
   const run = async (action: string, body: Record<string, unknown> = {}, target = current) => {
     if (!target || busy || !listTrusted) return;
