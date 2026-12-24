@@ -12,7 +12,7 @@ import { readReaction, type MarketReaction, type Reaction } from './reaction';
 
 const seenKey = 'news.desk.seen', favoritesKey = 'coink:market-favorites';
 type Scope = 'key' | 'watch' | 'exchange' | 'all';
-type Props = { active: boolean; query: string; analyze: (s: string) => void; locate: (time: number, pair?: string) => void; readStory: (key: string, button: HTMLButtonElement) => void };
+type Props = { active: boolean; query: string; analyze: (s: string) => void; locate: (time: number, pair?: string) => void; readStory: (key: string, button: HTMLButtonElement) => void; onLatest: (text: string) => void };
 const pct = (v?: number) => v === undefined ? '—' : `${v > 0 ? '+' : ''}${(v * 100).toFixed(2)}%`;
 const tone = (v?: number) => v === undefined || Math.abs(v) < 0.00005 ? undefined : v > 0 ? 'up' : 'down';
 
@@ -26,7 +26,7 @@ function starred(): string[] {
 }
 const readSeen = () => { try { const n = Number(getScopedItem(seenKey)); return Number.isFinite(n) && n > 0 ? n : 0; } catch { return 0; } };
 
-export function NewsDesk({ active, query, analyze, locate, readStory }: Props) {
+export function NewsDesk({ active, query, analyze, locate, readStory, onLatest }: Props) {
   const t = useText(), en = useLanguage() === 'en';
   const [sources, setSources] = useState<DeskSource[]>(), [failed, setFailed] = useState(false), [version, retry] = useState(0);
   const [scope, setScope] = useState<Scope>('key'), [asset, setAsset] = useState(''), [open, setOpen] = useState(''), [shown, show] = useState(60);
@@ -35,11 +35,14 @@ export function NewsDesk({ active, query, analyze, locate, readStory }: Props) {
     if (!active) return;
     setStars(starred());
     const controller = new AbortController();
+    let busy = false;
     const load = () => {
-      if (document.hidden) return;
+      if (document.hidden || busy) return;
+      busy = true;
       api<{ sources: DeskSource[] }>('/news/desk', { signal: controller.signal })
         .then(r => { setSources(r.sources); setFailed(false); })
-        .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+        .catch(() => { if (!controller.signal.aborted) setFailed(true); })
+        .finally(() => { busy = false; });
     };
     load();
     const timer = setInterval(load, 30_000);
@@ -58,7 +61,7 @@ export function NewsDesk({ active, query, analyze, locate, readStory }: Props) {
 
   const items = useMemo(() => leading(buildDesk((sources ?? []).flatMap(s => s.data.map(story => ({ ...story, feed: s.feed }))), stars)), [sources, stars]);
   const inScope = useCallback((i: DeskItem, s: Scope) => s === 'all' || (s === 'key' ? isKey(i) : i.reasons.includes(s)), []);
-  const rows = items.filter(i => inScope(i, scope) && (!asset || i.assets.some(a => a.code === asset)) && (!query.trim() || matches(i.story, query)));
+  const rows = items.filter(i => inScope(i, scope) && (!asset || i.assets.some(a => a.code === asset)) && (!query.trim() || [i.story, ...i.related].some(s => matches(s, query))));
   const fresh = items.filter(i => i.story.time > seen), freshKey = fresh.filter(isKey).length;
   const gaps = (sources ?? []).filter(s => !s.complete || s.failed);
   const name = (feed: string) => feed === 'equation' ? t('方程式新闻', 'Equation News') : '1ms';
@@ -66,6 +69,9 @@ export function NewsDesk({ active, query, analyze, locate, readStory }: Props) {
   const REASONS: Record<Reason, string> = { watch: t('自选', 'Watchlist'), major: t('重大', 'Major'), important: t('重要', 'Important'), exchange: t('交易所公告', 'Exchange notice'), security: t('安全事件', 'Security'), sources: t('多家报道', 'Widely reported') };
   const ACTIONS: Record<Action, string> = { list: t('上线', 'Listing'), delist: t('下架/终止支持', 'Delisting'), halt: t('暂停', 'Halt'), resume: t('恢复', 'Resume'), security: t('安全', 'Security'), regulation: t('监管', 'Regulation'), macro: t('宏观', 'Macro'), move: t('异动', 'Move') };
   const scopes: [Scope, string][] = [['key', t('要点', 'Key')], ['watch', t('自选', 'Watchlist')], ['exchange', t('交易所公告', 'Exchanges')], ['all', t('全部', 'All')]];
+  const newestKey = items.find(isKey) ?? items[0];
+  const brief = newestKey ? newestKey.story.eventTitle || storyText(newestKey.story, en).title : '';
+  useEffect(() => onLatest(brief), [brief, onLatest]);
   const markSeen = () => { const newest = items[0]?.story.time ?? 0; setSeen(newest); try { setScopedItem(seenKey, String(newest)); } catch { /* This view still advances. */ } };
   const divider = seen ? rows.findIndex(i => i.story.time <= seen) : -1;
 
@@ -106,7 +112,7 @@ export function NewsDesk({ active, query, analyze, locate, readStory }: Props) {
             <div className="desk18-assets">{i.assets.slice(0, 4).map(a => <button key={a.code} aria-pressed={asset === a.code} data-inferred={a.inferred} title={a.inferred ? t('代码由标题识别，非来源标注', 'Read from the headline, not tagged by the source') : t('只看这个币种', 'Filter by asset')} onClick={() => setAsset(asset === a.code ? '' : a.code)}>{a.code}</button>)}</div>
             {expanded && <div className="desk18-body">
               <p>{(s.feed === 'latest' ? s.summary || s.original : copy.body) || t('来源没有提供正文，请打开原文。', 'No body text from the source. Open the original.')}</p>
-              {i.related.map(r => <p key={r.key} className="desk18-related"><small>{clock(r.time)} · {name(r.feed)} · {r.source}</small>{storyText(r, en).title}</p>)}
+              {i.related.map(r => <p key={r.key} className="desk18-related"><small>{clock(r.time)} · {name(r.feed)} · {r.source}</small>{storyText(r, en).title} <button onClick={e => readStory(r.key, e.currentTarget)}>{t('详情', 'Details')}</button></p>)}
               {i.assets.slice(0, 3).map(a => <Moves key={a.code} code={a.code} time={s.time}/>)}
               <div className="desk18-actions">
                 <button onClick={() => locate(s.time, i.assets[0] && i.assets[0].code + 'USDT')}><Crosshair size={14}/>{t('定位 K 线', 'Show on chart')}</button>
@@ -129,10 +135,17 @@ function Moves({ code, time }: { code: string; time: number }) {
   const [attempt, again] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    set(undefined);
     readReaction(code, time, controller.signal).then(r => { if (!controller.signal.aborted) set(r ?? 'none'); }, () => { if (!controller.signal.aborted) set('error'); });
     return () => controller.abort();
   }, [code, time, attempt]);
+  useEffect(() => {
+    // Fill a pending horizon when it falls due instead of leaving it stale on screen.
+    if (typeof value !== 'object') return;
+    const next = value.points.find(p => !p.due || p.change === undefined && Date.now() < time + p.minutes * 60_000 + 180_000);
+    if (!next) return;
+    const timer = setTimeout(() => again(n => n + 1), Math.max(20_000, time + next.minutes * 60_000 + 5_000 - Date.now()));
+    return () => clearTimeout(timer);
+  }, [value, time]);
   if (value === 'none') return <p className="desk18-moves-note">{code} · {t('Binance 现货与 OKX 永续均无该时刻行情', 'No Binance spot or OKX perpetual price at that minute')}</p>;
   if (value === 'error') return <p className="desk18-moves-note">{code} · {t('行情读取失败', 'Price unavailable')} <button onClick={() => again(n => n + 1)}>{t('重试', 'Retry')}</button></p>;
   const line = (label: string, r?: Reaction) => <tr><th scope="row">{label}</th><td data-tone={tone(r?.before)}>{pct(r?.before)}</td>{(r?.points ?? [5, 15, 60].map(minutes => ({ minutes, due: true, change: undefined }))).map(p => <td key={p.minutes} data-tone={tone(p.change)}>{!r ? '…' : p.due ? pct(p.change) : t('未到', 'Pending')}</td>)}</tr>;

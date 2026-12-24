@@ -12,12 +12,13 @@ test('notices are classified by what a holder must act on', () => {
   for (const [title, action] of [['Upbit暂停AAA充提', 'halt'], ['AAA 提现服务恢复及提现支持终止预告通知', 'delist'], ['Upbit恢复AAA提现', 'resume'],
     ['Bithumb将上线AAA韩元市场', 'list'], ['Coinbase将暂停5种代币交易', 'halt'], ['某交易所被盗约102万美元并暂停提现', 'security'],
     ['Binance Will List AAA (AAA)', 'list'], ['美联储维持利率不变', 'macro']] as const) assert.equal(actionOf(story(title)), action, title);
-  for (const title of ['发现Linux内核三处高危漏洞', 'Upbit被指靠上币赚手续费', 'Bybit上线交易奖励活动']) assert.equal(actionOf(story(title)), undefined, title);
+  for (const title of ['发现Linux内核三处高危漏洞', 'Upbit被指靠上币赚手续费', 'Bybit上线交易奖励活动', '币安否认将下架AAA']) assert.equal(actionOf(story(title)), undefined, title);
 });
 
 test('headline codes are marked as inferred and ordinary capitals are ignored', () => {
   assert.deepEqual(assetsOf(story('Bithumb将终止AAA提币')), [{ code: 'AAA', inferred: true }]);
   assert.deepEqual(assetsOf(story('Upbit上线AAA', { symbols: ['AAAUSDT', 'BBB'] })), [{ code: 'AAA', inferred: false }, { code: 'BBB', inferred: false }]);
+  assert.deepEqual(assetsOf(story('股票Coinbase(COIN)上涨')), []);
   assert.deepEqual(assetsOf(story('SEC与CFTC讨论ETF，CEO称AI重要')), []);
 });
 
@@ -31,7 +32,7 @@ test('only an unambiguous notice from both providers is linked, and nothing is l
   const a = story('Upbit暂停AAA充提'), b = story('AAA 充提暂停公告', { feed: 'equation', key: 'eq-1', source: 'Upbit', time: now + 7000 });
   const [lead, ...rest] = leading(buildDesk([a, b], []));
   assert.equal(rest.length, 0); assert.equal(lead.story.key, a.key); assert.deepEqual(lead.related.map(r => r.key), ['eq-1']);
-  const separate: [string, Partial<DeskStory>][] = [['Upbit恢复AAA充提', {}], ['Upbit暂停BBB充提', {}], ['Bithumb暂停AAA充提', {}], ['Upbit暂停AAA充提', { time: now + 11 * MIN }], ['Upbit暂停AAA、BBB充提', {}]];
+  const separate: [string, Partial<DeskStory>][] = [['Upbit恢复AAA充提', {}], ['Upbit暂停BBB充提', {}], ['Bithumb暂停AAA充提', {}], ['Upbit暂停AAA交易', {}], ['Upbit暂停AAA充提', { time: now + 11 * MIN }], ['Upbit暂停AAA、BBB充提', {}]];
   for (const [title, more] of separate) assert.equal(leading(buildDesk([a, story(title, { feed: 'equation', ...more })], [])).length, 2, title);
   // Two candidates on one side: guessing would hide a report.
   assert.equal(leading(buildDesk([a, b, { ...b, key: 'eq-2', time: now + 9000 }], [])).length, 3);
@@ -57,6 +58,19 @@ test('the window pages once, then reads only what is new, and reports gaps', asy
   mode = 'jump'; clock += 90_000; assert.equal((await desk.read()).complete, false, 'a hole between new and held reports is not hidden');
 });
 
+test('an updated story on page one does not stop paging before unread reports', async () => {
+  let clock = now, round = 0;
+  const event = (n: number, age: number, ev: number) => ({ ...raw(n, age), event: { id: ev } });
+  const http = (async (input: string) => {
+    const cursor = new URL(input).searchParams.get('cursor');
+    if (!round) return Response.json({ data: [event(1, 1000, 7)] });
+    return Response.json(cursor ? { data: [event(2, 500, 8), event(1, 1000, 7)] } : { data: [event(3, 0, 7)], next_cursor: 'p2' });
+  }) as typeof fetch;
+  const desk = new DeskWindow('latest', http, () => clock);
+  await desk.read(); round = 1; clock += 30_000;
+  assert.deepEqual((await desk.read()).data.map(s => s.key), ['event-7', 'event-8']);
+});
+
 const bars = (from: number, count: number, price: (i: number) => number) => Array.from({ length: count }, (_, i) => ({ open: from + i * MIN, close: price(i) }));
 test('the base price predates the report and unfinished horizons are not filled in', () => {
   const time = now + 30_000;                                     // published mid-minute
@@ -64,6 +78,7 @@ test('the base price predates the report and unfinished horizons are not filled 
   const r = reactionFrom(series, time, now + 10 * MIN)!;
   assert.equal(r.base, 100); assert.equal(r.baseAt, now); assert.equal(r.before, 0);
   assert.deepEqual(r.points, [{ minutes: 5, due: true, change: 1 }, { minutes: 15, due: false, change: undefined }, { minutes: 60, due: false, change: undefined }]);
+  assert.equal(reactionFrom(series, now + 59_000, now + 5 * MIN)!.points[0].due, false, 'five minutes are counted from publication');
   assert.equal(reactionFrom(series.filter(b => b.open !== now - MIN), time, now + 10 * MIN), undefined, 'a missing base bar is not approximated');
 });
 

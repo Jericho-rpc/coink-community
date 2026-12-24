@@ -13,7 +13,7 @@ export function reactionFrom(bars: readonly Bar[], time: number, now: number): R
   const change = (at: number) => { const v = closed.get(at); return v === undefined ? undefined : v / base - 1; };
   const earlier = closed.get(baseAt - 15 * MINUTE);
   return { base, baseAt, before: earlier === undefined ? undefined : base / earlier - 1,
-    points: HORIZONS.map(minutes => ({ minutes, due: baseAt + minutes * MINUTE <= now, change: change(baseAt + minutes * MINUTE) })) };
+    points: HORIZONS.map(minutes => ({ minutes, due: time + minutes * MINUTE <= now, change: change(baseAt + minutes * MINUTE) })) };
 }
 
 type Http = (url: string, init?: RequestInit) => Promise<Response>;

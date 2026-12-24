@@ -31,11 +31,12 @@ export default function Feeds17(props: Controls & { onSummary?: (summary: NewsWi
   const reportLatest = useCallback((feed: WireFeed | 'x', text: string) => {
     setBriefs(old => (old[feed] ?? '') === text ? old : { ...old, [feed]: text });
   }, []);
+  const [deskText, setDeskText] = useState('');
   const reportX = useCallback((text: string) => reportLatest('x', text), [reportLatest]);
   const selected: WireFeed | 'x' = tab === feeds.length ? 'x' : feeds[tab];
   const selectedLabel = names[tab], selectedText = briefs[selected] ?? '';
   const onSummary = props.onSummary;
-  useEffect(() => { onSummary?.({ label: selectedLabel, text: selectedText }); }, [onSummary, selectedLabel, selectedText]);
+  useEffect(() => { onSummary?.(desk ? { label: t('要点', 'Key news'), text: deskText } : { label: selectedLabel, text: selectedText }); }, [onSummary, selectedLabel, selectedText, desk, deskText]);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const reader = useRef<HTMLDivElement>(null);
   const back = useCallback(() => {
@@ -120,7 +121,7 @@ export default function Feeds17(props: Controls & { onSummary?: (summary: NewsWi
         </button>}
         {storageError && <small role="alert">{t('无法保存，请检查浏览器存储空间','Could not save. Check browser storage.')}</small>}
       </div>
-      {desk && <div className="desk18-host" inert={!!story}><NewsDesk active={props.active && !props.minimized && !story} query={query} analyze={props.analyze} locate={props.locate}
+      {desk && <div className="desk18-host" inert={!!story}><NewsDesk onLatest={setDeskText} active={props.active && !story} query={query} analyze={props.analyze} locate={props.locate}
         readStory={(key, button) => { trigger.current = button; openStory(key); mark(key); }}/></div>}
       <div className="line17 n17tabs" hidden={desk}>
         {names.map((n, i) => (
@@ -134,7 +135,7 @@ export default function Feeds17(props: Controls & { onSummary?: (summary: NewsWi
           <Column
             key={id}
             {...props}
-            active={props.active && (props.minimized ? selected === id : !story && !desk)}
+            active={props.active && !desk && (props.minimized ? selected === id : !story)}
             onLatest={reportLatest}
             readStory={(key, button) => {
               trigger.current = button;
@@ -147,7 +148,7 @@ export default function Feeds17(props: Controls & { onSummary?: (summary: NewsWi
           />
         ))}
         <XMonitor
-          active={props.active && (props.minimized ? selected === 'x' : !story && !desk)}
+          active={props.active && !desk && (props.minimized ? selected === 'x' : !story)}
           onLatest={reportX}
           visible={tab === feeds.length}
           label={names[feeds.length]}

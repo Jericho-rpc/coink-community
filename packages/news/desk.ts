@@ -29,6 +29,8 @@ export const venueOf = (s: Story) => VENUES.find(([, re]) => re.test(headline(s)
 
 export function actionOf(s: Story): Action | undefined {
   const t = headline(s);
+  // A denied or rumoured notice is not a notice.
+  if (/否认|辟谣|不实|传闻|谣言|据传|\b(?:den(?:y|ies|ied)|rumou?rs?|false claims?)\b/i.test(t)) return;
   // A theft at an exchange also halts withdrawals: the theft is the news. General IT security is not.
   if (/被盗|黑客|攻击|漏洞|钓鱼|盗取|\b(?:hack(?:ed|er|ers)?|exploit(?:ed)?|drained|stolen|phishing)\b/i.test(t) &&
       /加密货币|代币|被盗币|钱包|跨链|链上|协议|资金池|交易所|稳定币|DeFi|(?:被盗|盗取|损失)[^\n]{0,12}(?:美元|枚)|\b(?:crypto|token|wallet|bridge|protocol|blockchain)\b/i.test(t)) return 'security';
@@ -50,11 +52,15 @@ export function assetsOf(s: Story, action = actionOf(s)): Asset[] {
   };
   for (const symbol of s.symbols) add(assetCode(symbol), false);
   const title = s.title + '\n' + (s.en ?? '');
+  // A share ticker can equal an unrelated coin's code.
+  if (/股票|美股|港股|股价|股份|\b(?:shares?|stocks?|Nasdaq|NYSE)\b/i.test(title)) return [...found.values()].slice(0, 12);
   for (const re of [PAIR, PAREN]) for (const m of title.matchAll(re)) add(m[1], true);
   if (venueOf(s) && action && ['list', 'delist', 'halt', 'resume'].includes(action)) for (const m of title.matchAll(TOKEN)) if (!/(?:USDT|USDC|KRW)$/.test(m[1])) add(m[1], true);
   return [...found.values()].slice(0, 12);
 }
 
+/** Pausing deposits and pausing trading are different notices, even minutes apart for the same asset. */
+const subject = (s: Story) => [/充提|充值|充币|提币|提现|存取|deposit|withdraw/i, /交易|现货|合约|市场|trading|spot|futures|perpetual/i].map(re => re.test(headline(s)) ? 1 : 0).join('');
 const social = (s: Story) => /\[(?:reply|retweet|quote|回复|转发)\]/i.test(s.source + ' ' + s.title);
 export const RELATED_MS = 10 * 60_000;
 
@@ -80,7 +86,7 @@ function link(items: DeskItem[]) {
   const notices = items.filter(i => i.venue && i.assets.length && i.action && ['list', 'delist', 'halt', 'resume'].includes(i.action));
   const codes = (i: DeskItem) => i.assets.map(a => a.code).sort().join();
   const candidates = (i: DeskItem) => notices.filter(o => o.story.feed !== i.story.feed && o.venue === i.venue && o.action === i.action &&
-    codes(o) === codes(i) && Math.abs(o.story.time - i.story.time) <= RELATED_MS);
+    subject(o.story) === subject(i.story) && codes(o) === codes(i) && Math.abs(o.story.time - i.story.time) <= RELATED_MS);
   for (const item of notices) {
     const [only, ...rest] = candidates(item);
     if (!only || rest.length || candidates(only).length !== 1) continue;
