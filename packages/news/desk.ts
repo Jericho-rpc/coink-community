@@ -98,4 +98,7 @@ function link(items: DeskItem[]) {
 
 /** One row per linked pair: the earlier report leads, the later one stays reachable from it. */
 export const leading = (items: DeskItem[]) => items.filter(i => !i.related.some(r => r.time < i.story.time || r.time === i.story.time && r.key < i.story.key));
+/** Routine deposit and withdrawal notices from Korean venues. Delistings and trading halts are never part of it. */
+export const isKoreanTransfer = (i: DeskItem) => (i.venue === 'Upbit' || i.venue === 'Bithumb') &&
+  (i.action === 'halt' || i.action === 'resume') && /^(?:10|01|11)0$/.test(subject(i.story));
 export const isKey = (i: DeskItem) => i.reasons.length > 0;

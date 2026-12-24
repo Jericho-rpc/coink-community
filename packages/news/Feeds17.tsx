@@ -11,9 +11,10 @@ import { loadLibrary, matches, persistMarks, reconcileBookmarks, savedKey, saved
 import {useHistory} from './useHistory';
 import XMonitor from './XMonitor';
 import {NewsDesk} from './NewsDesk';
+import type {Market} from './reaction';
 const feeds: WireFeed[] = ['latest', 'important', 'equation'];
 export type NewsWindowSummary = { label: string; text: string };
-type Controls = { minimized?: boolean; toast: (message:string, kind:'success') => void; active: boolean; analyze: (s: string) => void; locate: (t: number, pair?:string) => void };
+type Controls = { minimized?: boolean; toast: (message:string, kind:'success') => void; active: boolean; analyze: (s: string) => void; locate: (t: number, pair?:string, market?:Market) => void };
 export default function Feeds17(props: Controls & { onSummary?: (summary: NewsWindowSummary) => void }) {
   const t = useText(),
     [query, search] = useState(''),

@@ -1230,9 +1230,9 @@ export default function App() {
                   toast={toast}
                   active={desk.active('news')}
                   analyze={analyze}
-                  locate={(time,pair) => {
+                  locate={(time,pair,market) => {
                     newsPair.current=pair;
-                    if(pair) requestChart(pair,['1M','1w'].includes(interval)?'1h':interval,{source:'binance',type:'perpetual'},true);
+                    if(pair) requestChart(pair,['1M','1w'].includes(interval)?'1h':interval,market??{source:'binance',type:'perpetual'},true);
                     desk.navigate('chart');
                     setNewsTime(time);
                   }}
