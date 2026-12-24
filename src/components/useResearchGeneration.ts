@@ -1,3 +1,4 @@
+import { watchRecovery } from '../../packages/ai-research/recovery-polling';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { currentStorageKey } from '../../shared/legacy-coink';
 import { api, send } from '../api';
@@ -56,20 +57,21 @@ export function useResearchGeneration(onComplete: (report: PublicResearchReport)
     return () => window.removeEventListener('storage', changed);
   }, [loadRecords, storageKey]);
   useEffect(() => {
+    setChecking(false);
     if (!request || busy) return;
-    const controller = new AbortController(); let inFlight = false;
-    const check = async () => {
-      if (inFlight) return; inFlight = true; setChecking(true);
+    return watchRecovery(async signal => {
+      setChecking(true);
       try {
-        const result = readResearchRequestResult(await api(`/research/requests/${request.requestId}`, { signal: controller.signal }), request);
-        if (!controller.signal.aborted && current.current?.requestId === request.requestId) accept(result);
+        const result = readResearchRequestResult(await api(`/research/requests/${request.requestId}`, {signal}), request);
+        if (signal.aborted || current.current?.requestId !== request.requestId) return 'done';
+        accept(result);
+        return result.status === 'running' ? 'running' : 'done';
       } catch (cause) {
-        if (!controller.signal.aborted) { setStatus('unknown'); setError((cause as Error).message); }
-      } finally { inFlight = false; if (!controller.signal.aborted) setChecking(false); }
-    };
-    void check(); const timer = setInterval(() => { if (status === 'running') void check(); }, 3000);
-    return () => { controller.abort(); clearInterval(timer); };
-  }, [request, busy, status, accept, poll]);
+        if (!signal.aborted) { setStatus('unknown'); setError((cause as Error).message); }
+        return 'unknown';
+      } finally { if (!signal.aborted) setChecking(false); }
+    });
+  }, [request, busy, accept, poll]);
   const generate = async (input: ReportInput) => {
     if (pending.current || checking || ['deleted', 'failed', 'interrupted'].includes(status)) return;
     pending.current = true; setBusy(true); setError('');
