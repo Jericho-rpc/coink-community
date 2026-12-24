@@ -27,3 +27,59 @@ test('ranking refills expired leaders from cached and revalidated candidates',as
   }
   assert.equal(calls,2);
 });
+
+const equationStory = (no:number, hours:number) => ({
+  no, time:new Date(start-hours*3600000).toISOString(), en:'BTC '+no,
+});
+
+test('Equation follows before through the 24h pre-event window and merges page overlap',async()=>{
+  const requests:URL[]=[];
+  const wire=new WireService('',async input=>{
+    const url=new URL(String(input));
+    if(url.hostname!=='api.eqn.news')return Response.json({data:[]});
+    requests.push(url);
+    return Response.json(requests.length===1
+      ? {items:[equationStory(2,1)],next_cursor:'older'}
+      : {items:[equationStory(2,1),equationStory(1,24)],next_cursor:'outside'});
+  },()=>start);
+  let partial=false;
+  const rows=await wire.around('BTC',start,start+1,()=>{partial=true});
+  assert.deepEqual(requests.map(u=>[u.searchParams.get('coin'),u.searchParams.get('before')]),
+    [['BTC',null],['BTC','older']]);
+  assert.deepEqual(rows.map(r=>r.key),['eq-2','eq-1']);
+  assert.equal(partial,false);
+});
+
+for(const mode of ['repeat','cap','limited']) test('Equation retains earlier pages when paging stops: '+mode,async()=>{
+  let calls=0,partial=false;
+  const wire=new WireService('',async input=>{
+    if(!String(input).includes('api.eqn.news'))return Response.json({data:[]});
+    calls++;
+    if(mode==='limited' && calls===2)return new Response(null,{status:429});
+    return Response.json({items:[equationStory(calls,calls)],next_cursor:mode==='repeat'?'same':String(calls)});
+  },()=>start);
+  const rows=await wire.around('BTC',start,start+1,()=>{partial=true});
+  assert.equal(calls,mode==='cap'?3:2);
+  assert.equal(partial,true);
+  assert.equal(rows.length,mode==='limited'?1:calls);
+});
+
+const fullPage = (oldestHours:number) =>
+  Array.from({length:50},(_,i)=>equationStory(50-i,i===49?oldestHours:(i+1)/60));
+
+for(const [label,payload,expectPartial] of [
+  ['missing next_cursor before 24h bound', {items:fullPage(12)}, true],
+  ['explicit null next_cursor before 24h bound', {items:fullPage(12), next_cursor:null}, false],
+  ['missing next_cursor reaching 24h bound', {items:fullPage(24)}, false],
+] as const) test('Equation full 50-item page handles '+label,async()=>{
+  let calls=0, partial=false;
+  const wire=new WireService('',async input=>{
+    if(!String(input).includes('api.eqn.news'))return Response.json({data:[]});
+    calls++;
+    return Response.json(payload);
+  },()=>start);
+  const rows=await wire.around('BTC',start,start+1,()=>{partial=true});
+  assert.equal(calls,1);
+  assert.equal(rows.length,50);
+  assert.equal(partial,expectPartial);
+});
