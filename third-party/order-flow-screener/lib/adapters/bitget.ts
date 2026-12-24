@@ -3,10 +3,13 @@
 // ============================================================
 
 import type { BitgetInstTypeV2, WebsocketClientV2, WsPublicTopicV2 } from "bitget-api";
+import { publicMarketJson } from "@/lib/public-data";
 import { num } from "./base";
 import { applyLevels, emitBook, parseBitgetTrades } from "./book";
 import { quietLogger, SieblyAdapter, type AckResult } from "./siebly";
 import type { Venue } from "@/lib/types/market";
+
+const FUNDING_INTERVAL_POLL_MS = 60_000;
 
 type BitgetTopic = { instType: BitgetInstTypeV2; topic: WsPublicTopicV2; instId: string };
 type BitgetMessage = { arg: { channel: string }; action?: string; data: unknown[] };
@@ -76,10 +79,64 @@ export class BitgetFuturesAdapter extends BitgetAdapter {
   protected readonly instType = "USDT-FUTURES";
   protected readonly marketType = "perpetual";
   protected readonly tradeIdPrefix = "bg";
+  private fundingIntervalHours: number | undefined;
+  private fundingTimer: ReturnType<typeof setInterval> | null = null;
+  private requests: AbortController | null = null;
 
   constructor(symbol: string) { super(symbol.toUpperCase().replace("_UMCBL", "")); }
 
   protected channels(): WsPublicTopicV2[] { return ["trade", "books", "ticker"]; }
+
+  connect(): void {
+    this.stopFundingIntervalPolling();
+    this.requests = new AbortController();
+    super.connect();
+    this.startFundingIntervalPolling();
+  }
+
+  disconnect(): void {
+    this.stopFundingIntervalPolling();
+    super.disconnect();
+  }
+
+  private stopFundingIntervalPolling(): void {
+    this.requests?.abort();
+    this.requests = null;
+    if (this.fundingTimer) clearInterval(this.fundingTimer);
+    this.fundingTimer = null;
+    this.fundingIntervalHours = undefined;
+  }
+
+  /** Bitget's ticker omits the funding interval; poll current-fund-rate for it. */
+  private startFundingIntervalPolling(): void {
+    const signal = this.requests?.signal;
+    if (!signal || this.fundingTimer || typeof fetch === "undefined") return;
+    let pending = false;
+    const poll = async () => {
+      if (signal.aborted || pending) return;
+      pending = true;
+      try {
+        const url = new URL("https://api.bitget.com/api/v2/mix/market/current-fund-rate");
+        url.search = new URLSearchParams({ symbol: this.symbol, productType: "usdt-futures" }).toString();
+        const body = await publicMarketJson<{
+          code?: string;
+          data?: Array<{ symbol?: string; fundingRateInterval?: string }>;
+        }>(url, { signal });
+        if (signal.aborted || body?.code !== "00000" || !Array.isArray(body.data)) return;
+        const row = body.data.find((item) => item?.symbol === this.symbol);
+        const hours = num(row?.fundingRateInterval);
+        if (hours === undefined || hours <= 0 || hours === this.fundingIntervalHours) return;
+        this.fundingIntervalHours = hours;
+        this.emitDerivatives({ fundingIntervalHours: hours });
+      } catch {
+        /* Keep the last known interval when the endpoint is unavailable. */
+      } finally {
+        pending = false;
+      }
+    };
+    void poll();
+    this.fundingTimer = setInterval(poll, FUNDING_INTERVAL_POLL_MS);
+  }
 
   protected handleTicker(rows: Array<Record<string, string | undefined>>): void {
     // holdingAmount is open interest in base units. Bitget has no public liquidation stream.
@@ -87,6 +144,7 @@ export class BitgetFuturesAdapter extends BitgetAdapter {
       this.emitDerivatives({
         openInterest: num(t.holdingAmount),
         fundingRate: num(t.fundingRate),
+        fundingIntervalHours: this.fundingIntervalHours,
         nextFundingTime: num(t.nextFundingTime),
         markPrice: num(t.markPrice),
         indexPrice: num(t.indexPrice),
