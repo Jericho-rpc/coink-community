@@ -12,7 +12,7 @@ test('notices are classified by what a holder must act on', () => {
   for (const [title, action] of [['Upbit暂停AAA充提', 'halt'], ['AAA 提现服务恢复及提现支持终止预告通知', 'delist'], ['Upbit恢复AAA提现', 'resume'],
     ['Bithumb将上线AAA韩元市场', 'list'], ['Coinbase将暂停5种代币交易', 'halt'], ['某交易所被盗约102万美元并暂停提现', 'security'],
     ['Binance Will List AAA (AAA)', 'list'], ['美联储维持利率不变', 'macro'], ['币安否认被盗，确认暂停AAA提币', 'halt']] as const) assert.equal(actionOf(story(title)), action, title);
-  for (const title of ['发现Linux内核三处高危漏洞', 'Upbit被指靠上币赚手续费', 'Bybit上线交易奖励活动', '币安否认将下架AAA', '币安将下架AAA，官方否认', '据传Upbit上线AAA']) assert.equal(actionOf(story(title)), undefined, title);
+  for (const title of ['发现Linux内核三处高危漏洞', 'Upbit被指靠上币赚手续费', 'Bybit上线交易奖励活动', '币安否认将下架AAA', '币安将下架AAA，官方否认', '币安将下架AAA，官方否认此事', 'Binance to delist AAA, exchange denies the report', '据传Upbit上线AAA']) assert.equal(actionOf(story(title)), undefined, title);
 });
 
 test('headline codes are marked as inferred and ordinary capitals are ignored', () => {
@@ -91,6 +91,7 @@ test('each horizon is read when due even after failures, and retries are bounded
   assert.equal(nextRead({ ...at(1), btc: at(1, true).btc }, 'AAA', now, now + 6 * MIN, 0), 30_000, 'a BTC gap is retried');
   assert.equal(nextRead(at(3), 'AAA', now, now + 90 * MIN, 0), undefined);
   assert.equal(nextRead(at(3, true), 'AAA', now, now + 90 * MIN, 3), undefined);
+  assert.equal(nextRead(at(2), 'AAA', now, now + 60 * MIN + 5000, 0), 1000, 'a reply that crossed the 60m mark is read again');
   assert.equal(nextRead('none', 'AAA', now, now + 90 * MIN, 0), undefined);
 });
 

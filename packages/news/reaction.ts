@@ -47,6 +47,8 @@ export async function readReaction(code: string, time: number, signal: AbortSign
 export function nextRead(value: MarketReaction | 'none' | undefined, code: string, time: number, now: number, retries: number): number | undefined {
   const holes = (r?: Reaction) => !r || r.points.some(p => p.due && p.change === undefined);
   const gap = value !== 'none' && (holes(value) || code !== 'BTC' && holes(value?.btc));
+  // A slow answer can cross a horizon while in flight; what it calls pending is already readable.
+  if (typeof value === 'object' && value.points.some(p => !p.due && time + p.minutes * MINUTE <= now)) return 1000;
   const due = HORIZONS.map(m => time + m * MINUTE + 5000).find(at => at > now);
   const waits = [gap && retries < 3 ? 30_000 : undefined, due && due - now].filter((n): n is number => !!n);
   return waits.length ? Math.min(...waits) : undefined;

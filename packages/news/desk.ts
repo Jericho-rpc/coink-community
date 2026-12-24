@@ -30,7 +30,7 @@ export const venueOf = (s: Story) => VENUES.find(([, re]) => re.test(headline(s)
 export function actionOf(s: Story): Action | undefined {
   // A rumoured or refuted notice is not a notice. A denial with its own object ("denies a hack, pauses AAA
   // withdrawals") removes only that clause; a bare one ("to delist AAA, exchange denies") refutes the rest.
-  if (/辟谣|不实|传闻|谣言|据传|(?:否认|\bden(?:y|ies|ied))\s*(?:$|[，,；;。\n])|\b(?:rumou?rs?|false claims?)\b/i.test(headline(s))) return;
+  if (/辟谣|不实|传闻|谣言|据传|(?:否认|\bden(?:y|ies|ied))\s*(?:$|[，,；;。\n]|了?(?:此|该|这|上述|相关|有关)|(?:it|this|the (?:report|claim|news))\b)|\b(?:rumou?rs?|false claims?)\b/i.test(headline(s))) return;
   const t = headline(s).replace(/[^，,；;。\n]+/g, clause => /否认|\bden(?:y|ies|ied)\b/i.test(clause) ? '\n' : clause);
   // A theft at an exchange also halts withdrawals: the theft is the news. General IT security is not.
   if (/被盗|黑客|攻击|漏洞|钓鱼|盗取|\b(?:hack(?:ed|er|ers)?|exploit(?:ed)?|drained|stolen|phishing)\b/i.test(t) &&
