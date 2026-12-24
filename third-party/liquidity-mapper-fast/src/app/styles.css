@@ -26,7 +26,7 @@
   --mark-cues: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M12 2.5l2.2 7.3 7.3 2.2-7.3 2.2-2.2 7.3-2.2-7.3L2.5 12l7.3-2.2z'/%3E%3C/svg%3E");
   --mark-books: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='4.5' height='15' rx='.8'/%3E%3Crect x='9.75' y='4.5' width='4.5' height='15' rx='.8'/%3E%3Crect x='16' y='4.5' width='4.5' height='15' rx='.8'/%3E%3C/svg%3E");
   --ui: #2f6bff; --bid: #0fa44a; --bid-soft: #cdeed8; --ask: #e0066f; --ask-soft: #ffd0e6; --gutter: 192px;
-  font: 12px/1.35 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 12px/1.35 Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
 }
 :root[data-theme="dark"] { color-scheme: dark; --ui: #5b9bff; }
@@ -474,7 +474,7 @@ html[data-layout="desktop"] .pane.heat .map-tools.compact :is(.map-select, .map-
 .cvd-strip[hidden] { display: none; }
 .cvd-strip canvas { display: block; width: 100%; cursor: default; }
 /* Why an exchange that has flow is not a row (the Spot / Perp filter, a switched-off chip, the row limit...), with a button that undoes it. */
-.cvd-notice { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; padding: 4px 8px 5px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 11px/15px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+.cvd-notice { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; padding: 4px 8px 5px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 11px/15px Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
 .cvd-notice[hidden] { display: none; }
 .cvd-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cvd-notice-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
@@ -510,15 +510,15 @@ html[data-layout="desktop"] .side-head > strong.cvd-views { max-width: none; ove
 .tls-title { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .tls-title:hover { color: var(--ui); }
 .tls-diamond { font-size: 10px; color: var(--candle-down); }
-.tls-floor { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; color: var(--muted); }
+.tls-floor { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, Geist, monospace; font-size: 10.5px; color: var(--muted); }
 .tls-spacer { flex: 1 1 auto; }
 .tls-btn { padding: 0 6px; font-size: 10.5px; line-height: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--muted); cursor: pointer; }
 .tls-btn:hover { color: var(--text); }
 .tls-sound.active { color: var(--ui); border-color: var(--ui); background: color-mix(in srgb, var(--ui) 12%, transparent); }
 .tls-close { font-size: 13px; padding: 0 5px; border-color: transparent; }
 .tls-list { display: flex; flex-direction: column; }
-.tls-empty { padding: 6px 8px; color: var(--muted); text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
-.tls-row { display: grid; grid-template-columns: auto 14px 10px auto minmax(18px, 1fr) auto auto; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; border-left: 3px solid transparent; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; cursor: pointer; }
+.tls-empty { padding: 6px 8px; color: var(--muted); text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, Geist, monospace; font-size: 11px; }
+.tls-row { display: grid; grid-template-columns: auto 14px 10px auto minmax(18px, 1fr) auto auto; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; border-left: 3px solid transparent; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, Geist, monospace; font-variant-numeric: tabular-nums; cursor: pointer; }
 .tls-row.tls-buy { border-left-color: var(--candle-up); background: color-mix(in srgb, var(--panel) 88%, var(--candle-up)); }
 .tls-row.tls-sell { border-left-color: var(--candle-down); background: color-mix(in srgb, var(--panel) 88%, var(--candle-down)); }
 .tls-row:hover { filter: brightness(1.06); }
@@ -548,7 +548,7 @@ html[data-layout="desktop"] .side-head > strong.cvd-views { max-width: none; ove
 .trades-inspector[hidden] { display: none; }
 .trades-inspector .ti-title { font-weight: 600; font-size: 12.5px; }
 .trades-inspector .ti-sub { color: var(--muted); margin-bottom: 6px; }
-.trades-inspector .ti-ref, .trades-inspector .ti-moves, .trades-inspector .ti-markets, .trades-inspector .ti-order { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.trades-inspector .ti-ref, .trades-inspector .ti-moves, .trades-inspector .ti-markets, .trades-inspector .ti-order { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, Geist, monospace; font-variant-numeric: tabular-nums; }
 .trades-inspector .ti-ref { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; }
 .trades-inspector .ti-moves { color: var(--muted); font-size: 11.5px; margin: 2px 0 8px; }
 .trades-inspector .ti-markets { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 14px; row-gap: 3px; }
@@ -740,7 +740,7 @@ dialog.coins p { margin: 4px 0; max-width: 46ch; }
 .panel-head h3 { margin: 0; flex: 1; font-size: 13px; font-weight: 650; letter-spacing: .005em; }
 /* Tooltips (tip.ts): one box in the top layer for the whole page. */
 /* The card the panes too short for a canvas box use (hovercard.ts): the same box as infobox.ts draws, with the same measures. */
-.hovercard { position: fixed; inset: 0 auto auto 0; margin: 0; width: max-content; max-width: 280px; padding: 4px 8px 4px; overflow: visible; border: 1px solid var(--muted); background: var(--panel); color: var(--text); font: 11px/16px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 2px 2px 0 rgba(0, 0, 0, .2); pointer-events: none; }
+.hovercard { position: fixed; inset: 0 auto auto 0; margin: 0; width: max-content; max-width: 280px; padding: 4px 8px 4px; overflow: visible; border: 1px solid var(--muted); background: var(--panel); color: var(--text); font: 11px/16px Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 2px 2px 0 rgba(0, 0, 0, .2); pointer-events: none; }
 /* Hidden until it is shown: by its own class, because a browser without :popover-open would drop a rule that names it and leave an empty box on the page. */
 .hovercard:not(.on) { display: none; }
 .hovercard .hc-row { display: flex; justify-content: space-between; gap: 14px; }
@@ -748,7 +748,7 @@ dialog.coins p { margin: 4px 0; max-width: 46ch; }
 /* A labelled line that may wrap: its text stays beside the label where it fits, and goes under it, wrapped, where it does not. */
 .hovercard .hc-row.hc-wrap { flex-wrap: wrap; }
 .hovercard .hc-row.hc-wrap .hc-value { white-space: normal; flex: 0 1 auto; margin-left: auto; text-align: left; font-family: inherit; }
-.hovercard .hc-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; white-space: nowrap; }
+.hovercard .hc-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, Geist, monospace; text-align: right; white-space: nowrap; }
 .hovercard .bold { font-weight: 600; }
 .hovercard .rule { margin-top: 3px; padding-top: 4px; border-top: 1px solid var(--line); }
 .hovercard .c-above { color: var(--ask); } .hovercard .c-below { color: var(--bid); } .hovercard .c-buy { color: var(--candle-up); } .hovercard .c-sell { color: var(--candle-down); } .hovercard .c-muted { color: var(--muted); }
@@ -761,7 +761,7 @@ dialog.coins p { margin: 4px 0; max-width: 46ch; }
 .author-card { display: flex; align-items: center; gap: 12px; }
 .author-card strong { font-size: 15px; }
 .author-card p { margin: 2px 0 0; color: var(--muted); }
-.avatar { width: 44px; height: 44px; border-radius: var(--radius); display: grid; place-items: center; background: var(--text); color: var(--bg); font: 700 20px/1 ui-sans-serif, system-ui, sans-serif; flex: 0 0 auto; }
+.avatar { width: 44px; height: 44px; border-radius: var(--radius); display: grid; place-items: center; background: var(--text); color: var(--bg); font: 700 20px/1 Geist, ui-sans-serif, system-ui, sans-serif; flex: 0 0 auto; }
 .author-body .lead { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
 .author-body .fine { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
 .author-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
@@ -770,7 +770,7 @@ dialog.coins p { margin: 4px 0; max-width: 46ch; }
 .author-link b { font-size: 13px; }
 .author-link span { color: var(--muted); font-size: 11px; }
 /* Screenshot (screenshot/editor.ts): a frozen copy of the page under a dim layer, and one floating toolbar. */
-dialog.shot { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; color: #f2f4f7; font: 12px/1.35 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+dialog.shot { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; color: #f2f4f7; font: 12px/1.35 Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
 dialog.shot::backdrop { background: transparent; }
 .shot-stage { position: absolute; left: 0; top: 0; display: block; touch-action: none; }
 .shot-hint { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none; text-align: center; text-shadow: 2px 2px 0 rgba(0, 0, 0, .45); }
@@ -1048,7 +1048,7 @@ dialog.tour .tour-card { z-index: 1; }
 .tour-drag-trail { position: absolute; box-sizing: border-box; }
 .tour-drag-trail.time { height: 0 !important; border-top: 3px dashed var(--ui); }
 .tour-drag-trail.price { width: 0 !important; border-left: 3px dashed var(--ui); }
-.tour-drag-word, .tour-drag-arrow { position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 10px; background: var(--ui); color: var(--on-ui, #fff); font: 700 12px/1.2 ui-sans-serif, system-ui, sans-serif; white-space: nowrap; }
+.tour-drag-word, .tour-drag-arrow { position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 10px; background: var(--ui); color: var(--on-ui, #fff); font: 700 12px/1.2 Geist, ui-sans-serif, system-ui, sans-serif; white-space: nowrap; }
 .tour-drag-word:empty { display: none; }
 .tour-drag-still { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 6px; }
 .tour-drag-still .tour-drag-arrow { position: static; }
@@ -1059,7 +1059,7 @@ button.icon-btn { display: inline-grid; place-items: center; padding: 3px 7px; }
 button.install { border-color: var(--ui); color: var(--ui); font-weight: 600; }
 button.install:hover { background: var(--ui); color: var(--bg); border-color: var(--ui); }
 button.install[hidden] { display: none; }
-button.help { width: 16px; height: 16px; padding: 0; margin: 0 6px 0 3px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 600 10px/14px ui-sans-serif, system-ui, sans-serif; text-align: center; vertical-align: middle; flex: 0 0 auto; }
+button.help { width: 16px; height: 16px; padding: 0; margin: 0 6px 0 3px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 600 10px/14px Geist, ui-sans-serif, system-ui, sans-serif; text-align: center; vertical-align: middle; flex: 0 0 auto; }
 button.help:hover, button.help.open { color: var(--bg); background: var(--text); border-color: var(--text); }
 ol.steps { margin: 6px 0 10px; padding-left: 20px; display: grid; gap: 8px; line-height: 1.45; }
 .help-body .lead { margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; }
@@ -1076,7 +1076,7 @@ ol.steps { margin: 6px 0 10px; padding-left: 20px; display: grid; gap: 8px; line
 .help-h { margin: 11px 0 0; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--text); outline: none; }
 .help-h + .panel-note { margin-top: 3px; }
 .help-fig { display: block; box-sizing: border-box; width: 100%; height: auto; margin: 6px 0 0; background: var(--bg); border: 1px solid var(--line); }
-.help-fig text { font: 11px ui-sans-serif, system-ui, sans-serif; fill: var(--muted); }
+.help-fig text { font: 11px Geist, ui-sans-serif, system-ui, sans-serif; fill: var(--muted); }
 .help-fig text.main { font-weight: 700; fill: var(--text); }
 /* The guide's animated figure shown in a help topic (Market orders): the guide's own figure, closer to its heading. */
 .help-guide-fig .fig { margin: 6px 0 0; }
@@ -1178,10 +1178,10 @@ ol.steps { margin: 6px 0 10px; padding-left: 20px; display: grid; gap: 8px; line
 .place-sketch .sk-ask { fill: var(--ask); opacity: .75; }
 .place-sketch .sk-off { opacity: .45; }
 .place-sketch .sk-off .sk-col { stroke: #e6a700; stroke-dasharray: 2 2; }
-.place-sketch .sk-word { fill: var(--text); font: 600 7px ui-sans-serif, system-ui, sans-serif; dominant-baseline: middle; stroke: var(--panel); stroke-width: 2px; paint-order: stroke; }
+.place-sketch .sk-word { fill: var(--text); font: 600 7px Geist, ui-sans-serif, system-ui, sans-serif; dominant-baseline: middle; stroke: var(--panel); stroke-width: 2px; paint-order: stroke; }
 .place-sketch .sk-up { text-anchor: middle; }
 .place-sketch .sk-left { text-anchor: start; }
-.place-sketch .sk-cap { fill: var(--muted); font: 7px ui-sans-serif, system-ui, sans-serif; text-anchor: middle; }
+.place-sketch .sk-cap { fill: var(--muted); font: 7px Geist, ui-sans-serif, system-ui, sans-serif; text-anchor: middle; }
 /* An exchange's mark (venue-marks.ts) beside its name: its brand colour and monogram, a notch in the corner for a spot market. Drawn, not an image. */
 .venue-mark { display: inline-grid; place-items: center; position: relative; flex: 0 0 auto; vertical-align: -2px; overflow: hidden; border-radius: min(2px, var(--radius));
   background: var(--mark-bg); color: var(--mark-fg); font-style: normal; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
@@ -1614,7 +1614,7 @@ html[data-frame="textmode"] .toolbar.cockpit .notify-key { width: 14px; }
 html[data-layout^="phone"] .script-row-tool > button { width: 26px; height: 22px; }
 /* The map legend's script lines keep their buttons over the map, under its corner tools' level (script-pane.ts placeLegendTools). */
 .pane.heat .script-legend-tools .script-row-tool { z-index: 3; }
-.script-source { display: block; box-sizing: border-box; width: 100%; min-height: 220px; margin: 6px 0; padding: 6px 8px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; resize: vertical; white-space: pre; overflow: auto; color: var(--text); background: var(--bg); border: 1px solid var(--line); }
+.script-source { display: block; box-sizing: border-box; width: 100%; min-height: 220px; margin: 6px 0; padding: 6px 8px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, Geist, monospace; tab-size: 2; resize: vertical; white-space: pre; overflow: auto; color: var(--text); background: var(--bg); border: 1px solid var(--line); }
 .script-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; }
 .script-option > input[type="number"], .script-option > input[type="text"], .script-option > select { width: 150px; font: inherit; }
 /* Go to (toolbar.ts openGoTo): a calendar, drawn. */
@@ -1735,7 +1735,7 @@ html:is([data-layout^="phone"], [data-bar="compact"]) .pane.heat .map-draw-phone
    canvas); only the names and eyes do. A press on a name shows that lane alone, its eye switches it off in place. */
 .pane .mo-lanes { position: absolute; left: 0; top: 0; right: 0; height: 0; pointer-events: none; z-index: 2; }
 .pane .mo-lane { position: absolute; left: 4px; display: flex; align-items: center; gap: 1px; pointer-events: auto; background: color-mix(in srgb, var(--panel) 84%, transparent); border-radius: var(--radius); }
-.pane .mo-lane button { min-width: 0; height: 16px; padding: 0 4px; border: 0; background: transparent; color: var(--text); font: 600 10.5px/16px ui-sans-serif, system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.pane .mo-lane button { min-width: 0; height: 16px; padding: 0 4px; border: 0; background: transparent; color: var(--text); font: 600 10.5px/16px Geist, ui-sans-serif, system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
 .pane .mo-lane button:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
 .pane .mo-lane button:focus-visible { outline: 1px solid var(--ui); outline-offset: -1px; }
 .pane .mo-lane.muted .mo-name { color: var(--muted); font-weight: 500; }

@@ -49,7 +49,7 @@ img, svg, canvas { vertical-align: middle; }
   --glass-raised: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.06));
 
   --font-ui: Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Geist, monospace;
   --radius-card: 14px;
   --radius: 10px;
   --radius-sm: 7px;

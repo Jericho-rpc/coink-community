@@ -15,6 +15,6 @@ export function mountHealth(app:Application, store:Store, diagnostics:ReturnType
     layers: { http: { status: 'available' }, authentication: { status: edition ? 'not-verified-by-this-probe' : 'local-only' },
       storage: { ...diagnostics.observation('storage'), validation: 'current-workspace-readability; not backup or recovery proof' },
       market: { status: 'unavailable', code: 'server_market_disabled', validation: 'browser-provided-chart-snapshots', scope: 'legacy-routes-only', replacement: '/api/v1/market' },
-      model: { ...modelCapabilityStatus(store.data.settings), validation: 'last versioned capability observation; health never calls a model' },
+      model: { ...modelCapabilityStatus(store.settingsSnapshot()), validation: 'last versioned capability observation; health never calls a model' },
       email: { status: edition ? 'not-probed' : 'not-applicable' }, scheduler: diagnostics.observation('scheduler') }, externalCalls: 0 }));
 }

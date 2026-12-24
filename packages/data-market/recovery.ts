@@ -30,6 +30,8 @@ export function prepareRecovery(db: SyncDatabase) {
     CREATE TABLE IF NOT EXISTS coink_resolution(id TEXT PRIMARY KEY, outcome TEXT NOT NULL, reference TEXT NOT NULL, resolved INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS coink_payment_checks(id TEXT PRIMARY KEY, issue TEXT, reason TEXT, checked INTEGER, retry INTEGER, attempts INTEGER DEFAULT 0);
     CREATE INDEX IF NOT EXISTS coink_order_recent ON coink_orders(owner,created);
+    CREATE INDEX IF NOT EXISTS coink_order_open ON coink_orders(owner,created DESC,id DESC)
+      WHERE state IN ('pending','paid_no_data') OR state IS NULL;
     CREATE INDEX IF NOT EXISTS coink_order_lookup ON coink_orders(owner,fingerprint,state);`);
 }
 export type Context = {id:string; route:string; params:string; payer:string; authorization:string; expires:number; resultUrl?:string; result?:string; amount:string; tx?:string; state:string; nonce:string};

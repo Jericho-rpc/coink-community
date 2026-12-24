@@ -5,11 +5,26 @@ import { label } from '../result-reader.ts';
 import { supplemental } from './supplemental.ts';
 
 const providers = {
+  sosovalue: () => import('./providers/sosovalue.json'),
   vergex: () => import('./providers/vergex.json'), nofxos: () => import('./providers/nofxos.json'),
   sifting: () => import('./providers/sifting.json'), coinank: () => import('./providers/coinank.json'),
   cryptoquant: () => import('./providers/cryptoquant.json'), 'financial-data': () => import('./providers/financial-data.json'),
 };
 type Language = 'zh'|'en';
+const sosoLabels:Record<string,string>={
+  currency_id:'币种 ID',sector:'所属板块',contracts:'合约地址',first_issue_time:'首次发行时间',explorers:'区块浏览器',significant_events:'重要事件',
+  change_pct_24h:'24 小时涨跌幅',turnover_24h:'24 小时成交额',turnover_rate:'换手率',marketcap:'市值',fdv:'完全稀释估值',
+  ath:'历史最高价',ath_date:'历史高点时间',down_from_ath:'距历史高点跌幅',cycle_low:'周期低点',cycle_low_date:'周期低点时间',up_from_cycle_low:'自周期低点涨幅',marketcap_rank:'市值排名',
+  token_allocation:'代币分配',token_unlock:'代币解锁',unlocked:'已解锁',total_locked:'锁定总量',unlock_timeline:'解锁时间表',vestings:'分批解锁',
+  page:'当前页',page_size:'每页条数',total:'可查总数',list:'本页记录',cost_to_move_up_usd:'上推 2% 所需金额',cost_to_move_down_usd:'下压 2% 所需金额',marketcap_dom:'市值占比',spotlight:'热点',
+  project_id:'项目 ID',fundraising_rounds:'融资轮次',round_id:'轮次 ID',valuation:'估值',investors:'投资方',is_lead_investor:'是否领投',investment_stats:'投资统计',portfolio:'投资组合',
+  total_net_inflow:'当日合计净流入',total_value_traded:'合计成交额',total_net_assets:'合计净资产',cum_net_inflow:'累计净流入',sponsor_fee:'管理费',net_inflow:'当日净流入',cum_inflow:'累计流入',net_assets:'净资产',mkt_price:'市场价格',prem_dsc:'溢折价',value_traded:'成交额',
+  weight:'权重',roi_7d:'7 日回报率',roi_1m:'1 个月回报率',roi_3m:'3 个月回报率',roi_1y:'1 年回报率',ytd:'年初至今回报率',mkt_status:'市场状态',circulating_marketcap:'流通市值',total_marketcap:'总市值',total_shares:'总股本',circulating_shares:'流通股数',pe_ttm:'滚动市盈率',pb:'市净率',
+  list_location:'上市地点',btc_holding:'比特币持有量',btc_acq:'比特币购入量',acq_cost:'购入成本',avg_btc_cost:'每枚比特币平均成本',
+  release_time:'发布时间',impression_count:'展示次数',like_count:'点赞数',reply_count:'回复数',retweet_count:'转发数',matched_currencies:'关联币种',media_info:'媒体附件',quote_info:'引用内容',episodes:'单集',multilanguageContent:'多语言内容',transcript:'文字稿',
+  latest_date:'最近发布日期',latest_value:'最近公布值',released_at:'发布时间',rate_ranges:'目标利率区间（基点）',meetings:'未来会议',meeting_date:'会议日期',probabilities:'对应区间的隐含概率',as_of:'生成时间',chart_name:'图表名称',time_field:'时间列',
+  total_market_cap:'加密资产总市值',total_market_cap_change_pct:'总市值 24 小时涨跌幅',total_volume_24h:'24 小时总成交额',eth_gas_gwei:'以太坊 Gas 建议价（低档）',btc_gas_sat_vb:'比特币建议费率中位数',
+};
 const zhTerms:Record<string,string> = {
   status:'处理状态',code:'状态码',message:'供应商信息',result:'查询结果',data:'数据',window:'统计窗口',
   datetime:'数据时间',blockheight:'区块高度',reserve:'储备量',reserve_usd:'储备美元价值',
@@ -161,6 +176,10 @@ export function describeField(rule:EndpointInterpretationRule|undefined,path:str
   let description='',unit:string|undefined,display:string|undefined;
   if(known && zh && own(zhTerms,name) && (name.length>1 || rule?.provider==='sifting' && sift(rule.path,name,true)))title=zhTerms[name];
   if(known){
+    if(zh && rule?.provider==='sosovalue'){
+      title=own(sosoLabels,name) ?? title;
+      if(name==='code' && key!=='code')title='指标代码';
+    }
     description=def.definition||'';
     unit=def.unit;
     if(rule?.provider==='sifting')description=sift(rule.path,name,zh)||description;
@@ -218,7 +237,7 @@ export function describeField(rule:EndpointInterpretationRule|undefined,path:str
   if(!fits || unknownEnum){description=zh?'格式或枚举与公开说明不一致，显示原值。':'Unexpected format or enum. Original value retained.';unit=undefined;display=String(value);}
   else if(!description)description=zh?'此字段的业务口径尚未核实，保留原始值。':'No verified business definition; original value retained.';
   if(known && def.enum?.length)description+=' · '+(zh?'可选值：':'Values: ')+def.enum.join(' / ');
-  if(verified && /^\d{13}$/.test(String(value)) && (unit==='ms'||/毫秒|millisecond/i.test(description)) && /time|stamp|asOf|^t$|^ts$|At$/i.test(name)){
+  if(verified && /^\d{13}$/.test(String(value)) && (unit==='ms'||/毫秒|millisecond/i.test(description)) && (rule?.provider==='sosovalue' || /time|stamp|asOf|^t$|^ts$|At$/i.test(name))){
     display=new Date(Number(value)).toLocaleString(zh?'zh-CN':'en',{timeZoneName:'short',fractionalSecondDigits:3,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
   }
   return {label:title,description,unit,display,verified:!!verified};

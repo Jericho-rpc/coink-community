@@ -6,7 +6,7 @@ const get=(n:number)=>rows.find(r=>r.id==='v17-'+n)!;
 
 test('billing modes separate wallet quotes from API access including free tiers',()=>{
   assert.equal(rows.filter(r=>matchesPlan(r,'x402')).length,235);
-  assert.equal(rows.filter(r=>matchesPlan(r,'api')).length,462);
+  assert.equal(rows.filter(r=>matchesPlan(r,'api')).length,500);
   assert.equal(rows.filter(freePlan).length,67);
   assert(rows.filter(freePlan).every(r=>r.method==='api' && r.source!=='CoinAnk'));
   assert(freePlan(get(601)));assert(!freePlan(get(621)));

@@ -13,6 +13,8 @@ The exact upstream LICENSE and NOTICE for v5.2.1 are included in `third-party/li
 
 The professional view adapts [Order Flow Screener v2.5.0](https://github.com/zadescoxp/order-flow-screener/tree/9cc565bdc7f732bc19cfdff5056af34eef45b951) under Apache-2.0 for shared market subscriptions, analytics, themes, alerts and recording. See `third-party/order-flow-screener/README.md` and `LICENSE`. Its Geist fonts retain their SIL Open Font License. Its ten public exchange SDKs are maintained by Tiago Siebler / [Siebly](https://siebly.io/) and distributed under MIT. Browser builds include the license texts at `/order-flow-assets/licenses.txt`. Exchange names and logos identify the data sources and do not imply endorsement.
 
+CoinK serves Geist and CoinK CJK from its own public assets. CoinK CJK is a renamed WOFF2 subset of [Noto Sans SC 2.004](https://github.com/notofonts/noto-cjk/blob/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/Variable/TTF/Subset/NotoSansSC-VF.ttf), covering GB2312 ideographs, Chinese punctuation and additional characters used by the bundled UI. The variable weight axis is retained. The upstream copyrights and SIL Open Font License 1.1 are shipped in public/Geist-OFL.txt and public/CoinK-CJK-OFL.txt.
+
 TradingAgents indicators and citations — Copyright 2026 Tauric Research, Apache-2.0. See [source and provenance](third-party/tradingagents/README.md) and [license](third-party/tradingagents/LICENSE).
 
 React, Express, Vite, Lucide and other dependencies retain their respective licenses and copyright notices. Their exact installed versions are recorded in package-lock.json; see each dependency's LICENSE/NOTICE files when redistributing dependency binaries or bundles.

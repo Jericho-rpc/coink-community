@@ -29,6 +29,7 @@ const sources: Record<string, [string, string, string]> = {
     '跨资产最新成交、历史行情与经济日历。可分别查看 API 和 x402 通道。',
     'Cross-asset trades, historical prices and economic events, with separate API and x402 listings.',
   ],
+  SoSoValue: ['https://sosovalue.com/zh/developer/docs/reference', '加密资产、ETF、指数、企业储备、投融资和宏观数据。', 'Crypto assets, ETFs, indices, corporate reserves, funding and macro data.'],
   CryptoQuant: [
     'https://docs.cryptoquant.com/',
     '交易所储备、资产净流量、矿工行为和链上市场指标。',

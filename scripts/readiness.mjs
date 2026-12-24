@@ -44,8 +44,8 @@ async function withMarket(dataDir,run){
 }
 await withMarket(moved,async(api,store)=>{
   assert.equal((await api('data-market/history')).orders.length,1);
-  const cat=await api('data-market/catalog');assert.equal(cat.routes.length,697);
-  assert(cat.routes.every(r=>r.ai));
+  const cat=await api('data-market/catalog');assert.equal(cat.routes.length,735);
+  assert(cat.routes.every(r=>r.ai===(r.source!=='SoSoValue')));
   const coin=()=>api('data-market/providers').then(r=>r.credentials.find(x=>x.source==='CoinAnk'));
   assert.equal((await coin()).personal,true); assert.equal((await coin()).consent,false);
   await api('data-market/consent',{source:'CoinAnk',enabled:true});

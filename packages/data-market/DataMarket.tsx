@@ -1,3 +1,4 @@
+import { nextSoso, sosoDefaults, sosoHint } from './sosovalue';
 import {BillingTabs,keySites,PlanDetail,PlanGuide} from './ProviderPlans';
 import {matchesPlan,planLabel,type Billing} from './provider-plans';
 import { Requests, MarketActions, Feedback } from '@coink/edition';
@@ -206,7 +207,7 @@ export default function DataMarket({
   const [q, find] = useState(search),
     [group, pick] = useState(''),
     [filtersOpen, toggleFilters] = useState(false),
-    [method, bill] = useState<Billing>(()=>search?'all':new URLSearchParams(location.search).get('provider')==='CryptoQuant'?'api':'x402'),
+    [method, bill] = useState<Billing>(()=>search?'all':['CryptoQuant','SoSoValue'].includes(new URLSearchParams(location.search).get('provider') || '')?'api':'x402'),
     [tier,setTier] = useState(''),
     [max, cap] = useState(''),
     [only, limit] = useState(false),
@@ -228,14 +229,16 @@ export default function DataMarket({
     lock = useRef(false),
     [message, note] = useState('');
   const title = (r: DataOffer) =>
-    zh
+    r.source === 'SoSoValue' ? (zh ? r.title : r.type) : zh
       ? index[r.id]?.zh || r.title
       : /[一-龥]/.test(r.title)
         ? r.path.split('/').pop() || r.title
         : r.title.replaceAll('&#39;', "'").split(' (')[0];
   const label = (r: DataOffer) => types[metric(r)]?.[zh ? 0 : 1] || title(r);
-  const defaults = (id: string): Params =>
-    (method==='free'||tier==='Basic') && catalog.some(row=>row.id===id&&row.source==='CryptoQuant'&&row.fields.includes('window'))
+  const defaults = (id: string): Params => {
+    const row = catalog.find(item => item.id === id);
+    if (row?.source === 'SoSoValue') return sosoDefaults(row.path);
+    return (method==='free'||tier==='Basic') && catalog.some(row=>row.id===id&&row.source==='CryptoQuant'&&row.fields.includes('window'))
       ? {window:'day'} : id === 'v17-10'
       ? {
           marketType: 'core_perp',
@@ -249,6 +252,7 @@ export default function DataMarket({
           offset: '0',
         }
       : {};
+  };
   const get = (id: string): State171 => states[id] || { params: saved[id] || defaults(id) };
   function patch(id: string, part: Partial<State171>) {
     update((all) => ({ ...all, [id]: { ...(all[id] || { params: saved[id] || defaults(id) }), ...part } }));
@@ -1203,6 +1207,8 @@ export default function DataMarket({
             [selected].map((row) => {
               const { id, status } = row,
                 { params, quote, result, previous, busy, message, more, details, unknown } = get(id);
+              const soso = row.source === 'SoSoValue';
+              const nextPage = soso && result && !previous ? nextSoso(row.path, params, result.json) : undefined;
               const change = (part: Params) => {
                 const next = { ...params, ...part };
                 for (const k in next) if (!next[k]) delete next[k];
@@ -1358,14 +1364,14 @@ export default function DataMarket({
                         {(more ? [...main, ...all.filter((k) => !main.includes(k))] : main).map((k) => (
                           <label key={k}>
                             <small title={k}>
-                              {fieldCaption(k, all, zh)}
+                              {(soso && sosoHint(k, row.path, zh)) || fieldCaption(k, all, zh)}
                               {req.includes(k) ? ' *' : ''}
                             </small>
                             <input
                               disabled={busy}
                               required={req.includes(k)}
                               value={params[k] || ''}
-                              type={k === 'start' && row.source==='SiftingIO' ? 'date' : 'text'}
+                              type={(soso && k.endsWith('_date')) || k === 'start' && row.source==='SiftingIO' ? 'date' : 'text'}
                               placeholder={
                                 k === 'symbol'
                                   ? row.source === 'SiftingIO'
@@ -1459,6 +1465,12 @@ export default function DataMarket({
                             {previous ? t('上一次查询', 'Previous result') : t('查询结果', 'Result')}
                           </strong>
                           <small>{new Date(result.at).toLocaleString()}</small>
+                          {soso && (result.json as {data?:unknown})?.data === null &&
+                            <small>{t('查询成功，供应商本次返回空值。','Success. The provider returned null.')}</small>}
+                          {nextPage && <button type="button" disabled={busy} onClick={() => {
+                            change(nextPage);
+                            patch(id, {more:true});
+                          }}>{t('填入下一页参数 · 再次查询消耗额度','Fill next page · querying uses quota')}</button>}
                           <button onClick={() => showPair(row)}>{t('查看与对照', 'View and compare')}</button>
                         </div>
                       )}

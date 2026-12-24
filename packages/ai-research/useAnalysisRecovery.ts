@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { watchRecovery } from './recovery-polling';
 import { api, readSavedAnalysis, type AnalysisEvent } from '../../src/api';
 import { scopedStorageKey } from '../../src/storage';
 import { ANALYSIS_FLIGHT_EVENT, clearPendingAnalysis, localAnalysisFlight, pendingAnalysisBlocks, readPendingAnalyses, savePendingAnalysis, type PendingAnalysis, type AnalysisRecoveryRequest } from '../../src/analysis-recovery';
@@ -11,7 +12,6 @@ export function useAnalysisRecovery(busy: boolean, owner?: string, sessionId?: s
   const [requests, setRequests] = useState<AnalysisRecoveryRequest[]>(restored.requests), [storageError, setStorageError] = useState(restored.error);
   const [states, setStates] = useState<Record<string, AnalysisRecoveryState>>({}), [poll, setPoll] = useState(0);
   const [checking, setChecking] = useState(false), [notice, setNotice] = useState('');
-  const current = useRef(states); current.current = states;
   const refresh = () => {
     try { const value = readPendingAnalyses(prefix); setRequests(old => JSON.stringify(old) === JSON.stringify(value) ? old : value); setStorageError(''); return true; }
     catch { setStorageError(storageMessage); return false; }
@@ -27,17 +27,18 @@ export function useAnalysisRecovery(busy: boolean, owner?: string, sessionId?: s
     if (!requests.length) { setChecking(false); setStates({}); return; }
     const ids = new Set(requests.map(row => row.requestId));
     setStates(old => Object.fromEntries(Object.entries(old).filter(([id]) => ids.has(id))));
-    const controller = new AbortController(); let inFlight = false;
-    const check = async (all = false) => {
-      if (inFlight) return;
-      const pending = requests.filter(row => !localAnalysisFlight(row.requestId) && (all || !current.current[row.requestId] || ['unknown', 'running'].includes(current.current[row.requestId].status)));
-      if (!pending.length) { setChecking(false); return; }
-      inFlight = true; setChecking(true);
+    setChecking(false);
+    const remaining = new Set(ids);
+    return watchRecovery(async signal => {
+      const pending = requests.filter(row => remaining.has(row.requestId) && !localAnalysisFlight(row.requestId));
+      if (!pending.length) return 'done';
+      setChecking(true);
+      let running = false;
       const read = async (row: AnalysisRecoveryRequest) => {
-        if (controller.signal.aborted) return;
+        if (signal.aborted) return;
         let next: AnalysisRecoveryState;
         try {
-          const value = await api(`/analysis-requests/${row.requestId}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+          const value = await api(`/analysis-requests/${row.requestId}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) });
           if (value.requestId !== row.requestId || !['running', 'saved', 'not_found', 'deleted', 'failed', 'interrupted'].includes(value.status)) throw new Error('恢复响应与原分析不一致，请重新核对。');
           next = { status: value.status, draft:typeof value.draft==='string'?value.draft:undefined,canResume:value.canResume===true, ...(value.status === 'saved' ? { result: readSavedAnalysis(value, row) } : {}), ...(typeof value.error === 'string' ? { error: value.error } : {}), ...(value.operation === 'chart-undo' || value.operation === 'chart-redo' ? {operation:value.operation} : {}) };
         } catch (cause) { next = { status: 'unknown', error: (cause as Error).message }; }
@@ -45,18 +46,19 @@ export function useAnalysisRecovery(busy: boolean, owner?: string, sessionId?: s
         // duplicate dispatch or auto-open a result until that stream detaches.
         if (localAnalysisFlight(row.requestId)) next = { status: 'running' };
         else if (next.status === 'not_found' && 'createdAt' in row && Date.now() - row.createdAt * 1000 < 15000) next = { status: 'unknown' };
-        if (!controller.signal.aborted) setStates(old => ({ ...old, [row.requestId]: next }));
+        if (signal.aborted) return;
+        if (next.status === 'running' || (next.status === 'unknown' && !next.error)) running = true;
+        else if (next.status !== 'unknown') remaining.delete(row.requestId);
+        setStates(old => ({ ...old, [row.requestId]: next }));
       };
-      for (let index = 0; index < pending.length && !controller.signal.aborted; index += 3) {
+      for (let index = 0; index < pending.length && !signal.aborted; index += 3) {
+        if (document.hidden || navigator.onLine === false) break;
         await Promise.all(pending.slice(index, index + 3).map(read));
       }
-      inFlight = false; if (!controller.signal.aborted) setChecking(false);
-    };
-    const tick = () => { if (!document.hidden && navigator.onLine !== false) void check(); };
-    void check(true); const timer = setInterval(tick, 3000);
-    document.addEventListener('visibilitychange', tick);
-    window.addEventListener('online', tick);
-    return () => { controller.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', tick); window.removeEventListener('online', tick); };
+      if (!signal.aborted) setChecking(false);
+      if (!remaining.size) return 'done';
+      return running ? 'running' : 'unknown';
+    });
   }, [signature, busy, poll, prefix]);
   // A validated saved result is a link to history, not an in-flight request.
   // Use one decision for rendering and the final storage check immediately before dispatch.

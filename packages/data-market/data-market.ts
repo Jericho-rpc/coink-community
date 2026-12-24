@@ -1,3 +1,4 @@
+import { reserveSoso, checkSoso, SosoError } from './sosovalue.ts';
 import {checkBase} from './reconcile-base.ts';
 import {choice, selectReading, type Reading} from './selection.ts';
 import type { OriginalPayload } from './interpretation/types.ts';
@@ -28,6 +29,11 @@ import {
 } from '../../shared/data-market.ts';
 import { finance, offer, config, controls, keys, apiTarget, displayEnabled } from '../../server/providers17.ts';
 import { direct, quoteTarget, providers } from '../../shared/providers17.ts';
+function sendProviderError(res: import('express').Response, e: SosoError) {
+  if (e.wait) res.set('Retry-After', String(e.wait));
+  res.status(e.status === 429 || e.status === 502 ? e.status : 422)
+    .json({error: e.message, providerStatus: e.status});
+}
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const address = /^0x[a-fA-F0-9]{40}$/;
 const input = z
@@ -374,6 +380,8 @@ export function dataMarket(
           throw Error('今日数据源额度已耗尽 / Daily limit reached');
         }
       });
+      const sosoId = a.source === 'SoSoValue' ? hash(target.headers['x-soso-api-key']) : undefined;
+      if (sosoId) reserveSoso(sosoId, now);
       const r = await fetch(target.url, {
         headers: target.headers,
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -381,6 +389,7 @@ export function dataMarket(
       });
       if (!r.ok) {
         status = 'HTTP ' + r.status;
+        if (sosoId) checkSoso(sosoId, r, await readJson(r, 65536).catch(() => null));
         throw Error(
           r.status === 429
             ? '额度或频率限制 / Rate limited'
@@ -391,8 +400,9 @@ export function dataMarket(
       // Full XBRL bundles can exceed 5 MB after decompression. Use the same
       // bounded size as the corresponding pay-per-call response.
       const bundle=a.source==='SiftingIO' && a.path==='/v1/fnd/stocks/{ticker}/financials';
-      const json = await readJson(r,bundle?8000000:2000000,true);
-      const credential=(target.headers.Authorization??target.headers.apikey??target.headers['X-API-Key']??'').replace(/^Bearer /,'');
+      const json = await readJson(r, bundle || sosoId ? 8000000 : 2000000, !sosoId);
+      if (sosoId) checkSoso(sosoId, r, json);
+      const credential=(target.headers.Authorization??target.headers.apikey??target.headers['X-API-Key']??target.headers['x-soso-api-key']??'').replace(/^Bearer /,'');
       if(credential&&(JSON.stringify(json).includes(credential)||originals.get(json)?.text.includes(credential)))throw Error('供应商响应包含敏感信息 / Sensitive provider response');
       assertRequestAccess();
       signal?.throwIfAborted();
@@ -403,7 +413,7 @@ export function dataMarket(
         typeof json !== 'object' ||
         json.success === false ||
         json.error ||
-        json.data === null ||
+        (!sosoId && json.data === null) ||
         !Object.keys(json).length ||
         (a.source === 'CoinAnk' && json.success !== true)
       )
@@ -611,7 +621,7 @@ export function dataMarket(
     });
     app.post('/api/data-market/consent', (req, res) => {
       const { source, enabled } = z
-        .object({ source: z.enum(['CoinAnk', 'SiftingIO', 'CryptoQuant']), enabled: z.boolean() })
+        .object({ source: z.enum(['CoinAnk', 'CryptoQuant', 'SiftingIO', 'SoSoValue']), enabled: z.boolean() })
         .strict()
         .parse(req.body);
       db((d) =>
@@ -629,7 +639,7 @@ export function dataMarket(
       res.json({
         providers: [...new Set(settings(req,ownerId(owner())).map(a=>a.source))],
         credentials: db((d) => config(d, ownerId(owner())))
-          .filter((c) => ['CoinAnk','CryptoQuant','SiftingIO'].includes(c.source)&&(!(process.env.COINK_PRIVATE_SOURCES??'').split(',').includes(c.source)||finance.some(r=>r.source===c.source&&(!allowed||allowed(req,'market',r.id)))))
+          .filter((c) => ['CoinAnk', 'CryptoQuant', 'SiftingIO', 'SoSoValue'].includes(c.source)&&(!(process.env.COINK_PRIVATE_SOURCES??'').split(',').includes(c.source)||finance.some(r=>r.source===c.source&&(!allowed||allowed(req,'market',r.id)))))
           .map((c) => {
             const offers=settings(req,ownerId(owner())).filter(r=>r.source===c.source&&r.method==='api');
             const routes=new Set(offers.map(r=>r.id));
@@ -639,17 +649,17 @@ export function dataMarket(
       }),
     );
     app.post('/api/data-market/verify',async(req,res)=>{
-      const source=z.enum(['CoinAnk','CryptoQuant','SiftingIO']).parse(req.body.source),who=ownerId(owner());
+      const source=z.enum(['CoinAnk', 'CryptoQuant', 'SiftingIO', 'SoSoValue']).parse(req.body.source),who=ownerId(owner());
       if(!db(d=>config(d,who).find(x=>x.source===source)?.personal))return void res.sendStatus(400);
-      const r=finance.find(x=>x.source===source&&x.method==='api'&&(source==='CoinAnk'?x.id==='v17-144':source==='CryptoQuant'?x.id==='v17-264':x.id==='v17-595'));
+      const r=finance.find(x=>x.source===source&&x.method==='api'&&(source==='CoinAnk'?x.id==='v17-144':source==='CryptoQuant'?x.id==='v17-264':source==='SoSoValue'?x.id==='v17-1337':x.id==='v17-595'));
       if(!r)return void res.sendStatus(404);
-      try{await readApi(req,who,r.id,source==='CoinAnk'?{symbol:'BTCUSDT',exchange:'Binance',productType:'SWAP'}:source==='CryptoQuant'?{window:'day',limit:'1'}:{limit:'1'});res.json({ok:true})}
-      catch{res.status(422).json({error:'请核对密钥、套餐及验证端点权限 / Check key and plan access'})}
+      try{await readApi(req,who,r.id,source==='CoinAnk'?{symbol:'BTCUSDT',exchange:'Binance',productType:'SWAP'}:source==='CryptoQuant'?{window:'day',limit:'1'}:source==='SoSoValue'?{}:{limit:'1'});res.json({ok:true})}
+      catch(e){if(e instanceof SosoError)return sendProviderError(res,e);res.status(422).json({error:'请核对密钥、套餐及验证端点权限 / Check key and plan access'})}
     });
     app.post('/api/data-market/providers', (req, res) => {
       const body = z
         .object({
-          source: z.enum(['CoinAnk', 'CryptoQuant', 'SiftingIO']),
+          source: z.enum(['CoinAnk', 'CryptoQuant', 'SiftingIO', 'SoSoValue']),
           value: z.union([
             z.literal(''),
             z
@@ -706,6 +716,7 @@ export function dataMarket(
       try {
         res.json(await readApi(req, who, id, params));
       } catch (e) {
+        if (e instanceof SosoError) return sendProviderError(res, e);
         const msg = (e as Error).message;
         res
           .status(502)

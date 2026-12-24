@@ -71,6 +71,24 @@ try{
   await go('/chart');
   await text(/知道了|Dismiss/).click();
   await page.locator('iframe[name="coink-map:community"]').waitFor();
+  await page.locator('.app17').evaluate(app=>{
+    const probe=document.createElement('span');
+    probe.id='font-check';
+    probe.textContent='BTC/USDC 订单簿';
+    app.append(probe);
+    probe.getBoundingClientRect();
+    return document.fonts.ready.then(()=>{});
+  });
+  const fontSession=await page.context().newCDPSession(page);
+  await fontSession.send('DOM.enable');
+  await fontSession.send('CSS.enable');
+  const {root:fontRoot}=await fontSession.send('DOM.getDocument');
+  const {nodeId:fontNode}=await fontSession.send('DOM.querySelector',{nodeId:fontRoot.nodeId,selector:'#font-check'});
+  const {fonts}=await fontSession.send('CSS.getPlatformFontsForNode',{nodeId:fontNode});
+  assert(fonts.some(font=>font.isCustomFont&&font.familyName==='Geist'));
+  assert(fonts.some(font=>font.isCustomFont&&font.familyName==='CoinK CJK'&&font.glyphCount===3));
+  await fontSession.detach();
+  await page.locator('#font-check').evaluate(node=>node.remove());
   await go('/ai');
   await text(/^模型设置$|^Model settings$/).click();
   await text(/管理模型目录|Manage model catalog/).waitFor();

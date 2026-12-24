@@ -1,17 +1,19 @@
+import { sosoKeys } from './sosovalue';
 import {useLanguage,useText} from '@coink/ui/language';
 import type {DataEndpoint} from '../../shared/providers17';
 import {billing,coinLevel,cqPlans,freePlan,planLabel,resolutions,type Billing} from './provider-plans';
 import './provider-plans.css';
 
 export const keySites: Record<string,string> = {
-  CoinAnk:'https://coinank.com',CryptoQuant:'https://cryptoquant.com/settings/api',SiftingIO:'https://sifting.io',
+  SoSoValue:sosoKeys, CoinAnk:'https://coinank.com',CryptoQuant:'https://cryptoquant.com/settings/api',SiftingIO:'https://sifting.io',
 };
-const links:Record<string,string>={CoinAnk:'https://api-cn.doc.coinank.com/',SiftingIO:'https://sifting.io/pricing',CryptoQuant:'https://docs.cryptoquant.com/guides/plans-and-limits'};
+const links:Record<string,string>={SoSoValue:'https://sosovalue-1.gitbook.io/sosovalue-api-doc/rate-limit',CoinAnk:'https://api-cn.doc.coinank.com/',SiftingIO:'https://sifting.io/pricing',CryptoQuant:'https://docs.cryptoquant.com/guides/plans-and-limits'};
 export function PlanGuide({source}:{source:string}){
   const t=useText();
   if(!links[source])return null;
   return <div className="dm-plan-guide">
-    {source==='CoinAnk'?t('按 API 套餐 1–4 分级。请确认密钥对应的 API 等级，网页会员不代表 API 权限。','API tiers 1–4. Check your API entitlement separately from website membership.'):
+    {source==='SoSoValue'?t('使用个人 API Key。v1 文档限额为每把密钥每分钟 20 次、每月 10 万次。验证和翻页查询也计次，以控制台为准。','Bring your own API key. v1: 20 requests/minute and 100,000/month per key, including verification and page queries. Check your console for your quota.'):
+      source==='CoinAnk'?t('按 API 套餐 1–4 分级。请确认密钥对应的 API 等级，网页会员不代表 API 权限。','API tiers 1–4. Check your API entitlement separately from website membership.'):
       source==='SiftingIO'?t('按市场开通。Free 每个市场每月 10,000 次 REST、每分钟 60 次，支持实时行情和该市场已有历史。Builder 每月 25 万次，Pro 500 万次，Ultra 不限月次数。','Plans are per market. Free: 10,000 REST calls/month, 60/min, live prices and available history. Builder: 250k/month; Pro: 5M; Ultra: no monthly cap.'):
       t('Basic 免费：市场日线，近 30 天，10 次/分钟，每月 1 万积分。Advanced：市场小时线，1 年，60 次/分钟。Professional：含链上日线，1 年，120 次/分钟。Premium：全部可用周期和历史，800 次/分钟。积分不等于请求次数。','Basic: free daily market data, 30 days, 10/min and 10k credits/month. Advanced: hourly market data, 1 year, 60/min. Professional: includes daily on-chain data, 1 year, 120/min. Premium: all available windows and history, 800/min. Credits are not calls.')}
     {' '}<a href={links[source]} target="_blank" rel="noreferrer">{t('官方范围与限制','Official limits')} ↗</a>
