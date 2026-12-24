@@ -250,12 +250,36 @@ export class WireService {
       cursor=next;
     }
     // Include Equation as well as reports that arrived after the last REST cache fill.
-    const eq=new URL(equation); eq.searchParams.set('coin',asset);eq.searchParams.set('limit','50');
-    const extra=await this.request(eq,false,json=>reports(row(json).items,true),true).catch(()=>undefined);
-    if(!extra || extra.stale)incomplete?.();
-    else {
-      if(extra.data.length===50 && extra.data.at(-1)!.time>from)incomplete?.();
-      items.push(...extra.data);
+    const eq=new URL(equation);
+    eq.searchParams.set('coin',asset);
+    eq.searchParams.set('limit','50');
+    const seen=new Set<string>();
+    for(let page=0;page<3;page++){
+      const extra=await this.request(eq,false,json=>{
+        const body=row(json), rawItems=body.items;
+        return {
+          rows:reports(rawItems,true),
+          full:Array.isArray(rawItems) && rawItems.length>=50,
+          hasCursor:Object.hasOwn(body,'next_cursor'),
+          cursor:body.next_cursor,
+        };
+      },true).catch(()=>undefined);
+      if(!extra || extra.stale){incomplete?.();break;}
+      const {rows,full,hasCursor,cursor:raw}=extra.data;
+      items.push(...rows);
+      if(rows.length && rows.at(-1)!.time<=from-86400000)break;
+      if(!hasCursor){
+        if(full)incomplete?.();
+        break;
+      }
+      if(raw===null || raw==='')break;
+      const next=text(raw);
+      if(!rows.length || !next || next.length>512 || seen.has(next) || page===2){
+        incomplete?.();
+        break;
+      }
+      seen.add(next);
+      eq.searchParams.set('before',next);
     }
     const unique=new Map<string,Story>();
     for(const s of [...items,...this.recent.values()]) {
