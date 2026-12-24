@@ -1,4 +1,3 @@
-@font-face{font-family:Geist;src:url('/Geist.woff2') format('woff2');font-weight:100 900;font-display:swap}
 #root .app17{--v-card:color-mix(in srgb,var(--ink) 4%,var(--paper));--v-line:color-mix(in srgb,var(--ink) 8%,transparent);--v-face:Geist,'PingFang SC','Microsoft YaHei',sans-serif;font-family:var(--v-face);font-variant-numeric:tabular-nums}
 #root .app17 :is(button,select,input,textarea,.d17-host,.rd,.n17,.m17){font-family:var(--v-face);font-variant-numeric:tabular-nums}
 #root .app17 :is(button,select,input,textarea){transition:background-color .15s,color .15s,border-color .15s}

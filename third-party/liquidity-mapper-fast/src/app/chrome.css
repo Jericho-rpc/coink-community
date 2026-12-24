@@ -14,9 +14,9 @@
   --edge: #8b8e93; --edge-lit: #8b8e93; --hi: #ffffff; --lo: #e4e5e6; --face: #fbfbfb; --title: #f7f7f8; --well: #ffffff; --bar: #1b1d21; --bar-text: #ffffff; --shadow: rgba(0, 0, 0, 0.11);
   font-variant-numeric: tabular-nums;
 }
-:root[data-frame="bevel"] { --radius: 0px; font-family: Tahoma, "MS Sans Serif", "Microsoft Sans Serif", Arial, sans-serif; font-size: 11px; line-height: 13px; }
+:root[data-frame="bevel"] { --radius: 0px; font-family: Tahoma, "MS Sans Serif", "Microsoft Sans Serif", Arial, Geist, sans-serif; font-size: 11px; line-height: 13px; }
 :root[data-frame="paper"] { --radius: 5px; }
-:root[data-frame="textmode"] { --radius: 0px; font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; }
+:root[data-frame="textmode"] { --radius: 0px; font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", Geist, monospace; }
 
 /* ==== shared by every frame ======================================================================================================= */
 .seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); }

@@ -6,9 +6,17 @@
   <meta name="theme-color" content="#0b0b0d">
   <meta name="referrer" content="no-referrer">
   <title>Coink</title>
+  <!-- The CoinK server serves shared fonts from the parent app. -->
+  <link rel="stylesheet" href="/coink-fonts.css" vite-ignore>
   <link rel="icon" href="./coink.svg" type="image/svg+xml">
   <link rel="alternate" type="text/markdown" href="./script-reference.md" title="Script language reference">
-  <style>body{margin:0;background:#0b0b0d;color:#ccc}#coink-credit{font:11px system-ui}#coink-credit a{color:inherit}</style>
+  <style>
+    body { margin: 0; background: #0b0b0d; color: #ccc; }
+    #coink-credit { font-size: 11px; }
+    #coink-credit a { color: inherit; }
+    html[data-palette=obsidian] #coink-terminal { font-family: Inter, Geist, system-ui, sans-serif; }
+    :root #coink-terminal #coink-credit { font-family: Geist, system-ui, sans-serif; }
+  </style>
 </head>
 <body id="coink-terminal">
   <div id="app"></div>
