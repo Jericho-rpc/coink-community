@@ -56,6 +56,9 @@ try{
     if(u.pathname==='/api/data-market/history')return r.fulfill({json:{orders:[order],queries:[],page:1}});
     if(u.pathname==='/api/data-market/recover')return r.fulfill({json:{state:'confirmed',json:JSON.parse(raw),original:{format:'json',text:raw},
       coverage:{rows:0,fields:[],omitted:true,truncated:false}}});
+    if(u.pathname==='/api/news/desk')return r.fulfill({json:{sources:[
+      {feed:'latest',data:[{...item,importance:3}],checked:now,complete:true,from:now-86400000,failed:false},
+      {feed:'equation',data:equation,checked:now,complete:false,from:now-3600000,failed:false}]}});
     if(u.pathname.startsWith('/api/news')){
       if(!listed && u.pathname.endsWith('/events/report-17'))return r.fulfill({status:503,json:{error:'unavailable'}});
       const result=u.pathname.endsWith('/events/report-17')?{key:item.key,title:item.title,first:now,firstSource:item.source,reports:[item]}:
@@ -140,6 +143,18 @@ try{
     el.getBoundingClientRect().right<=innerWidth+1));
   await page.setViewportSize({width:1440,height:900});
   await go('/news');
+  // The key-news desk is the default view; every column check below runs after switching to the feeds.
+  const desk=page.locator('.desk18');
+  await desk.getByText(/近 24 小时 1 条要点|1 key in 24 hours/).waitFor();
+  await desk.getByText(/只覆盖到|covers back to/).waitFor();
+  const lead=desk.locator('.desk18-row').filter({hasText:'Saved BTC headline'});
+  await lead.click();
+  assert.equal(await lead.getAttribute('aria-expanded'),'true');
+  await desk.getByText(/行情读取失败|Price unavailable/).waitFor();
+  await desk.getByRole('button',{name:/标记已看|Mark as seen/}).click();
+  await page.reload();
+  await desk.getByText(/上次查看后 0 条要点|0 key since you last looked/).waitFor();
+  await page.getByRole('button',{name:/^(分栏快讯|Feeds)$/}).click();
   const story=page.locator('article[data-story="report-17"]');
   await story.getByText(/^(利多|Bullish)$/).waitFor();
   await story.getByText('Macro').waitFor();
@@ -228,7 +243,7 @@ try{
   await story.locator('[aria-pressed="true"]').waitFor();
   listed=false;
   await page.reload();
-  await page.locator('.n17 > .line17:not(.n17tabs) button[aria-pressed]').click();
+  await page.locator('.n17 > .line17:not(.n17tabs)').getByRole('button',{name:/^(收藏|Saved)$/}).click();
   await story.getByText('Saved BTC headline').first().waitFor();
   await story.getByText(/^(详情|Details)$/).click();
   await page.locator('.wire-story h1').waitFor();
